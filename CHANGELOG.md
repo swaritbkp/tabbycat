@@ -1,6 +1,13 @@
 # Changelog
 
 
+
+## 0.9.1 (Dec 28, 2026): personal data, closed off
+- Masking now also covers UPI ids, card and bank account numbers, IFSC codes, passport and voter ID numbers,
+  lowercase PAN and Aadhaar written with dashes; amounts and ages are untouched (tests for both).
+- Tool spans no longer record arguments or results (a booking's name and email could have reached a trace).
+- Tap values are masked in the transcript too.
+
 ## 0.9.0 (Dec 28, 2026): one brain on the server
 - Principal review (docs/REVIEW.md): 6.5 of 10, with three critical findings. All fixed in this release.
 - The agent loop: `POST /sessions/{id}/turn` (perceive, decide, act, check, respond), explicit stages and moves,

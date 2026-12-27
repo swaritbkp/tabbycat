@@ -418,3 +418,59 @@ def test_every_stage_has_quick_replies_or_an_input():
         s.stage, s.draft, s.mc = st, {"age": 30, "unit": {"field": "spend", "value": 30, "period": None}}, {"at": 0}
         chips, box = loop.chips(s)
         assert chips or box.kind != "none", st
+
+
+# ---------------------------------------------------------------- personal data
+
+@pytest.mark.parametrize("raw,mask", [
+    ("mail a.b@gmail.com", "[email]"), ("pay me at rahul@okicici", "[upi]"), ("my PAN abcde1234f", "[pan]"),
+    ("card 4111 1111 1111 1111", "[card]"), ("4111111111111111", "[card]"), ("acct 1234567890123", "[account]"),
+    ("IFSC HDFC0001234", "[ifsc]"), ("aadhaar 2345-6789-0123", "[id]"), ("+91 98765 43210", "[phone]"),
+    ("passport K1234567", "[passport]"), ("voter ABC1234567", "[voter-id]")])
+def test_personal_identifiers_are_masked(raw, mask):
+    from hello60.guard import redact_pii
+    assert mask in redact_pii(raw)
+
+
+def test_amounts_and_ages_are_not_masked():
+    from hello60.guard import redact_pii
+    for t in ("I spend 45000 a month", "1.5 lakh, 12,50,000, ₹1,00,00,000", "retire at 55 with 2 kids"):
+        assert redact_pii(t) == t
+
+
+def test_identifiers_typed_anywhere_never_reach_the_transcript_or_a_reply():
+    ch = to_free(Chat())
+    secrets = ["rahul@okicici", "4111 1111 1111 1111", "HDFC0001234", "K1234567", "ABCDE1234F"]
+    ch("my upi is rahul@okicici and card 4111 1111 1111 1111, ifsc HDFC0001234, passport K1234567, "
+       "PAN ABCDE1234F. How much emergency fund do I need?")
+    ch.tap("menu", value="rahul@okicici")
+    s = REPO.get(ch.sid)
+    stored = json.dumps([s.transcript, s.questions, s.discovery]) + ch.said
+    assert not [x for x in secrets if x.lower() in stored.lower()]
+
+
+def test_tool_spans_never_record_arguments(monkeypatch):
+    from hello60 import tracing
+    spans = []
+
+    class Span:
+        def __init__(self):
+            self.attrs = {}
+
+        def set_attribute(self, k, v):
+            self.attrs[k] = v
+
+    class Tracer:
+        def start_as_current_span(self, name, **kw):
+            import contextlib
+
+            @contextlib.contextmanager
+            def cm():
+                sp = Span()
+                spans.append(sp)
+                yield sp
+            return cm()
+    monkeypatch.setattr(tracing, "_tracer", Tracer())
+    traced = tracing.tool("book_meeting", "x")(lambda s, slot, mode, name, email: "ok")
+    assert traced(None, "slot", "call", "Asha Verma", "asha@example.com") == "ok"
+    assert "asha" not in json.dumps(spans[0].attrs).lower()

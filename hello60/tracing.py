@@ -7,6 +7,7 @@ Keys live only in a local .env; never commit them.
 from __future__ import annotations
 
 import contextvars
+import functools
 import os
 from contextlib import contextmanager
 
@@ -42,11 +43,31 @@ if os.getenv("FI_API_KEY") and os.getenv("FI_SECRET_KEY"):
 
 
 def tool(name: str, description: str = ""):
-    """Mark a calculator or tool call as a traced tool span."""
+    """Mark a calculator or tool call as a traced tool span.
+
+    Only the tool's name, description, outcome and the session id are recorded, never its arguments or result:
+    those can hold what a person typed, or the name and email given to book a meeting."""
     def wrap(fn):
         if _tracer is None:
             return fn
-        return _tracer.tool(name=name, description=description or (fn.__doc__ or "").strip()[:200])(fn)
+        desc = description or (fn.__doc__ or "").strip()[:200]
+
+        @functools.wraps(fn)
+        def run(*a, **kw):
+            with _tracer.start_as_current_span(name, fi_span_kind="tool") as span:
+                sid = current_session.get()
+                if sid:
+                    span.set_attribute("session.id", sid)
+                span.set_attribute("tool.name", name)
+                span.set_attribute("tool.description", desc)
+                try:
+                    out = fn(*a, **kw)
+                    span.set_attribute("hello60.outcome", "ok")
+                    return out
+                except Exception as e:
+                    span.set_attribute("hello60.outcome", type(e).__name__)
+                    raise
+        return run
     return wrap
 
 

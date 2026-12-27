@@ -41,3 +41,13 @@ written to the transcript, the logs, a trace or a model prompt, and the form is 
 goes. An email or phone number typed into the chat itself is redacted before it is stored and never echoed back.
 Every agent reply passes a privacy check that redacts any email, phone, PAN or Aadhaar number. `/metrics` needs the
 host token. Saves use an optimistic lock, so a stale write raises instead of overwriting.
+
+## What is masked, and where (0.9.1)
+`guard.redact_pii` masks email addresses, UPI ids, PAN, Aadhaar, card numbers, bank account numbers, IFSC codes,
+Indian phone numbers, passport and voter ID numbers. Amounts, ages and lakh or crore figures are left alone. It runs
+on every piece of text a person types before it is stored (questions, coach answers, the money check, held
+questions, the transcript, including the value of any tap), before any model call, and on every reply the agent
+sends. Tool spans record only the tool's name, outcome and session id, never arguments or results, so a booking's
+name and email can't reach a trace. Logs carry no message text. Names and emails given on the contact card go
+only to the contacts table. Names typed into free text are not masked automatically; they reach only the host's
+brief, which the host sees anyway.

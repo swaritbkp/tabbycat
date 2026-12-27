@@ -797,7 +797,7 @@ def handle(t: Turn, inp: TurnIn) -> None:
 
 def _record(s: Session, inp: TurnIn, before: str, t: Turn, log: dict, ms: int) -> None:
     said = ("[contact form]" if inp.contact else
-            f"[tap] {inp.action}{(':' + inp.value) if inp.value and inp.action not in ('share',) else ''}"
+            f"[tap] {inp.action}{(':' + redact_pii(inp.value)) if inp.value and inp.action != 'share' else ''}"
             if inp.action else redact_pii((inp.text or "")[:500]))
     s.transcript.append({
         "turn": s.turn_seq, "at": datetime.now(UTC).isoformat(timespec="seconds"), "from": before, "to": s.stage,

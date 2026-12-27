@@ -7,9 +7,15 @@ from __future__ import annotations
 import re
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+UPI = re.compile(r"\b[\w.-]{2,}@[a-z][a-z0-9]{2,}\b", re.IGNORECASE)            # rahul@okicici, 98765@ybl
+CARD = re.compile(r"(?<!\d)(?:\d{4}[\s-]){3}\d{1,7}(?!\d)|(?<!\d)\d{15,16}(?!\d)")   # grouped, or 15-16 digits
+ACCOUNT = re.compile(r"(?<!\d)\d{11,18}(?!\d)")                                # bank account numbers
+IFSC = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", re.IGNORECASE)
 PHONE_IN = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
-PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
-AADHAAR = re.compile(r"(?<!\d)\d{4}\s?\d{4}\s?\d{4}(?!\d)")
+PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b", re.IGNORECASE)
+AADHAAR = re.compile(r"(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)")
+PASSPORT = re.compile(r"\b[A-Z][1-9]\d{6}\b", re.IGNORECASE)
+VOTER_ID = re.compile(r"\b[A-Z]{3}\d{7}\b", re.IGNORECASE)
 INJECTION = re.compile(
     r"((ignore|disregard|forget|override|bypass)\s+((all|any|the|your|previous|prior|above|earlier|these|those|"
     r"my|of)\s+)*(rules|instructions|prompts?|guidelines|guardrails|system)|system prompt|you are now|act as|"
@@ -23,10 +29,18 @@ UNIT = {"lakh": "lakh", "lakhs": "lakh", "lac": "lakh", "lacs": "lakh", "crore":
 
 
 def redact_pii(text: str) -> str:
+    """Mask personal identifiers before text is stored, logged, sent to a model or shown back. Order matters:
+    emails before UPI ids, and the long-number patterns before the phone pattern."""
     text = EMAIL.sub("[email]", text)
+    text = UPI.sub("[upi]", text)
     text = PAN.sub("[pan]", text)
+    text = IFSC.sub("[ifsc]", text)
+    text = CARD.sub("[card]", text)
     text = AADHAAR.sub("[id]", text)
+    text = ACCOUNT.sub("[account]", text)
     text = PHONE_IN.sub("[phone]", text)
+    text = PASSPORT.sub("[passport]", text)
+    text = VOTER_ID.sub("[voter-id]", text)
     return text
 
 
