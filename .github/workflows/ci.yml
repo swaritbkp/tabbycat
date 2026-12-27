@@ -40,6 +40,8 @@ jobs:
         env: {DATABASE_URL: "postgresql://postgres:ci@localhost:5432/hello60_test"}
       - name: evals (fails on any miss)
         run: python -m evals.run_evals
+      - name: conversation evals (golden, Pankaj's ten, red team, robustness, every persona; fails on any miss)
+        run: python -m evals.run_conversations
 
   security:
     runs-on: ubuntu-latest

@@ -95,7 +95,7 @@ class Turn:
         self.out.append(Msg(kind="me", text=words, origin="person"))
 
     def problem(self, e: service.Problem) -> None:
-        self.tool_say(str(e.message)[:1].upper() + str(e.message)[1:], tone="warn")
+        self.tool_say(str(e.message)[:1].upper() + str(e.message)[1:], tone="warn", sources=["service"])
 
 
 # ---------------------------------------------------------------- quick replies and the input box, from state
@@ -315,7 +315,7 @@ def readback(t: Turn) -> None:
         s.second_look = [i.model_dump() for i in service.second_look.build(s.person)]
     if pending:
         bad = next(x for x in out if x.needs_confirm)
-        t.tool_say(bad.text)
+        t.tool_say(bad.text, sources=["read_back"])
         s.draft["edit"] = True
         return ask(t, {"monthly_spend": "spend", "monthly_saving": "save", "savings_so_far": "saved"}[bad.field])
     state.move(s, "readback")
@@ -365,13 +365,14 @@ def answer(t: Turn, words: str, hint: str | None = None, during: str | None = No
         t.problem(e)
         return False
     t.intent = "question" if r.topic else "question:host"
+    src = ["answer_question"]
     if r.general:
-        t.tool_say(r.general.text, cites=r.general.cites)
+        t.tool_say(r.general.text, cites=r.general.cites, sources=src)
     if r.yours:
-        t.tool_say(r.yours.text, label="For you", tone="yours", cites=r.yours.cites,
+        t.tool_say(r.yours.text, label="For you", tone="yours", cites=r.yours.cites, sources=src,
                    origin="model" if r.reworded else "tool", template=r.template if r.reworded else None)
     if r.adviser and (not quiet or r.topic is None):
-        t.tool_say(r.adviser.text, label=f"Worth asking {first()}", tone="host", cites=r.adviser.cites)
+        t.tool_say(r.adviser.text, label=f"Worth asking {first()}", tone="host", cites=r.adviser.cites, sources=src)
     return True
 
 
@@ -394,8 +395,8 @@ def offer_coach(t: Turn) -> None:
 def show_coach(t: Turn, q: dict, reflect: bool = True) -> None:
     state.move(t.s, "coach")
     if reflect and q.get("reflect"):
-        t.tool_say(q["reflect"])
-    t.tool_say(q["text"], label=f"Question {q['turn']} of {q['max_turns']}")
+        t.tool_say(q["reflect"], sources=["coach_next"])
+    t.tool_say(q["text"], label=f"Question {q['turn']} of {q['max_turns']}", sources=["coach_next"])
 
 
 def coach_step(t: Turn) -> None:
@@ -403,7 +404,7 @@ def coach_step(t: Turn) -> None:
     if q["done"]:
         r = q.get("reflect")
         if r and r not in ("Thank you.", "Shukriya."):
-            t.tool_say(r)
+            t.tool_say(r, sources=["coach_next"])
         else:
             t.say("coach.done", first=host())
         return to_menu(t)
@@ -505,7 +506,7 @@ def mc_submit(t: Turn) -> None:
 
 
 def on_mc_text(t: Turn, raw: str) -> None:
-    _, kind, opts = MC[t.s.mc["at"]]
+    fid, kind, opts = MC[t.s.mc["at"]]
     if nlu.is_skip(raw):
         return mc_set(t, None)
     if kind == "text":
@@ -520,6 +521,10 @@ def on_mc_text(t: Turn, raw: str) -> None:
             return
         if not r.sure:
             t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
+            return
+        if fid == "emis" and t.s.person and nlu.rupees(r) > t.s.person.monthly_spend:   # checked now, not at the end
+            t.tool_say("Your monthly spend already includes EMIs, so EMIs can't be larger than it. Please check "
+                       "either number.", tone="warn", sources=["service"])
             return
         return mc_set(t, r.text)
     hit = next((v for v, label in opts if label.lower() == raw.strip().lower() or v == raw.strip()), None)

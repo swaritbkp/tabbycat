@@ -11,6 +11,7 @@ if [ -n "${TEST_DATABASE_URL:-}" ]; then
   echo "== tests on Postgres"; DATABASE_URL="$TEST_DATABASE_URL" python3 -m pytest -q
 fi
 echo "== evals";       python3 -m evals.run_evals | tail -1
+echo "== conversations"; python3 -m evals.run_conversations 2>/dev/null | grep -v "^{" | tail -2
 if command -v pip-audit >/dev/null; then echo "== pip-audit"; pip-audit -r requirements.lock --progress-spinner off; fi
 if command -v bandit >/dev/null; then echo "== bandit"; bandit -q -r hello60 evals -ll; fi
 echo "== secrets"
