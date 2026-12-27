@@ -14,7 +14,7 @@ After a money talk, people come up with their own questions and already hold mon
 5. A discovery coach asks up to three open questions, one at a time, picked from their own numbers, the way a planner would.
 6. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
 
-**Phone screens:** open http://localhost:8000/ (or `/e/<event-id>` from the talk's QR code). One question per screen, a read-back before any result, a life strip that shows the freedom-age range from today to 90, and booking in three fields. No sign-up, under 300 KB, plain JS with no build step. Design and research: [docs/SCREENS.md](docs/SCREENS.md).
+**Phone side: a conversation with the agent.** Open http://localhost:8000/ (or `/e/<event-id>` from the talk's QR code). Hello60 asks in chat; people type the way they speak ("about 45k a month", "dedh lakh") or tap quick replies. It reads answers back, keeps a question asked mid-way and answers it after the result, shows Sixty as a card with the life strip, talks the result through, runs the discovery coach's follow-up questions, answers their own questions, and runs the money check and booking, all in one chat. No sign-up, under 300 KB, plain JS with no build step. Design and research: [docs/SCREENS.md](docs/SCREENS.md).
 
 It works for a mutual fund distributor or bank RM (main version) and a SEBI-registered adviser (scoped version); only the licence settings change.
 

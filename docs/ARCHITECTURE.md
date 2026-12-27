@@ -42,7 +42,7 @@ flowchart TB
 | `limits.py`, `obs.py` | Abuse limits; request ids, logs, idempotency, error envelopes |
 | `config_check.py` | Typed validation of every YAML file with cross-references; the app will not start on a bad file |
 | `store.py`, `pgstore.py` | One `Repo` interface; in-memory or Postgres |
-| `web.py`, `static/` | Phone screens: one page with a JSON boot block, plain JS (`app.js`), CSS and a self-hosted font; strict security headers; talks only to the JSON API |
+| `web.py`, `static/` | Phone side: one chat page with a JSON boot block, plain JS (`app.js`, the conversation engine), CSS and a self-hosted font; strict security headers; talks only to the JSON API, so every number still comes from the calculators |
 
 ## Attendee sequence
 1. `POST /sessions` → random session id; consent recorded.

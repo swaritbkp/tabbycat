@@ -19,4 +19,5 @@
 16. **Cache pure calculators** (Dec 27): the year-by-year method is about 10x the work of version 1; results are cached by the person's current answers (bounded at 4,096), so a brief drafts in under 1 ms warm and the 120-person load test stays under its limit on Postgres.
 17. **Phone screens in plain JS, no framework or build step** (Dec 27): one page, about 70 KB of our own code, served by the same app. Nothing to install for Pankaj, nothing to break on a judge's phone, and a strict security policy is easy to keep.
 18. **No sign-up, value before any ask** (Dec 27, after studying Duolingo, Groww and CRED): people see their own Sixty before any request for a name or email.
+19. **The agent is the interface** (Dec 27, Swarit: "The input has to be a conversation... That was our moat."): the form screens are replaced by one chat. The client reads amounts only to reply in the moment; the server's read-back and calculators stay the only source of numbers.
 

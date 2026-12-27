@@ -119,3 +119,34 @@ A strict pass over the built screens in a phone-sized browser (390 × 844), as a
 | No signal when the venue Wi-Fi drops; little feedback on taps | An offline notice that says answers are safe; a short vibration on confirm, booking and results (Android); pressed states on rows |
 
 Still to check: a physical Android phone and an iPhone on 4G before the demo (T-16).
+
+## Conversation redesign (Dec 27): the agent is the interface
+
+Swarit, on seeing the form screens: "The input has to be a conversation. The output also has to act like an agent and talk back... That was our moat." The backend agent (read-back, discovery coach, own-question answers) was intact; the screens hid it behind form pages and buttons. The phone side is now one conversation.
+
+**Shape.** One chat, newest at the bottom. Hello60's messages on the left in Letter white; the person's on the right in Ink. A composer at the bottom takes free typing; quick replies above it offer the likely answers (ages, lakh and crore, month or year, the equity choices, Skip). Results arrive as cards inside the chat: the read-back, Sixty with the life strip, the money check lists, the booking slots and the confirmation.
+
+**The conversation.**
+1. Hello60 greets, names the host, says it's five quick things and no sign-up, and that it's AI with the host checking every answer.
+2. Five answers, typed as people speak ("about 45k a month", "I'm 29", "dedh lakh"). Hello60 replies to each in a few words with the amount it heard. An unclear amount gets one question with two taps. A question typed mid-way ("what's a good SIP?") is kept and answered after the result, and Hello60 says so.
+3. A read-back card: "Here's what I heard", with That's right and Change something.
+4. The Sixty card. Hello60 then talks back about it in plain words: the range, the goal, and the gap if there is one.
+5. The discovery coach takes over: up to three open questions, each with Hello60's reflection on what it heard, all skippable.
+6. Own questions any time: common questions as quick replies, or free typing. Answers come in Hello60's voice: in general, for you, and what to ask the host.
+7. Money check as a short run of questions (cash, EMIs, take-home pay, income type, term cover, health cover, dependants, household), each skippable, ending in the three lists.
+8. Booking inside the chat: a slot card, then name and email in the composer, then a consent card and Book. A confirmation card with the calendar file.
+
+**What stays the same.** Every number still comes from the calculators through the API; the client adds no numbers of its own beyond reading back what was typed. Every topic answer still passes the server's guard and the host's licence words. No sign-up.
+
+**Plan review.**
+
+| Score | Risk in the first chat plan | Change |
+|---|---|---|
+| 8.5 | Chat can be slower than a form for numbers | Quick replies for every likely answer; the composer stays focused; one tap settles units |
+| | Free text is ambiguous | A local reading for the reply line, then the server's read-back card before any result |
+| | A long money check in chat drags | Eight short questions, each with Skip and "That's enough", result at any point |
+| | Chat screens look like every messenger | The inland-blue palette, the Anek type and the life strip card stay; no avatars of people, no stickers |
+| | The keyboard covers new messages | The composer sits on the visual viewport and the log scrolls to the newest message |
+| | Screen readers miss new messages | The log is a polite live region; cards carry text equivalents |
+| | A refresh loses the chat | The transcript and step are kept on the phone and redrawn |
+| 10 | All of the above | Build |

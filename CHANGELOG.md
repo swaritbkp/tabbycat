@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 (Dec 27, 2026)
+- The phone side is now one conversation with the agent, replacing the form screens: free typing with quick replies, amounts read from natural phrases, an unclear amount settled in one tap, a question asked mid-way kept and answered after the result, read-back and Sixty as cards, Hello60 talking the result through (range, goal, gap, the step-up lever), the discovery coach's follow-ups, own questions answered in three parts, the money check as nine skippable questions, and booking with slot, consent and confirmation cards. The chat survives a refresh.
+- scripts/ui_walk.py walks the whole conversation in a phone-sized browser and fails on any console error.
+
 ## 0.6.1 (Dec 27, 2026)
 - UI review of the phone screens (7.5 before, 10 after; docs/SCREENS.md): number pad with thousand, lakh and crore buttons; money check in three steps; fewer topic chips with earlier answers folded; clearer freedom wording with the goal on the strip and a band past 75; welcome shows the strip idea instead of numerals; host card on booking; offline notice; vibration on key moments; class clash and hidden-element fixes.
 
