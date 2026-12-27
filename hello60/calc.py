@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import functools
 from collections import OrderedDict
-from dataclasses import astuple, dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path as _Path
 from typing import Literal
 
@@ -75,18 +75,21 @@ class Person:
     nri_returned: bool = False
 
 
+_PERSON_FIELDS = tuple(f.name for f in fields(Person))   # cache key: the answers as they are now
+
+
 def _memo(fn):
     """Cache a pure calculator by the person's current values and its other arguments (bounded, newest kept).
     A person whose answers change gets a new key, so a cached value is never stale."""
     cache: OrderedDict = OrderedDict()
 
     @functools.wraps(fn)
-    def wrapper(p, *args):
-        key = (astuple(p), args)
+    def wrapper(p, *args, **kwargs):
+        key = (tuple(getattr(p, f) for f in _PERSON_FIELDS), args, tuple(sorted(kwargs.items())))
         if key in cache:
             cache.move_to_end(key)
             return cache[key]
-        value = fn(p, *args)
+        value = fn(p, *args, **kwargs)
         cache[key] = value
         if len(cache) > 4096:
             cache.popitem(last=False)
@@ -190,11 +193,18 @@ def corpus_needed(p: Person, stop_age: int, band: str) -> float:
     """Money needed at stop_age to pay spending from stop_age to 90, paid at the start of each year.
     Sequence risk (R-SEQUENCE-RISK): the first SEQUENCE_YEARS years earn the low band whatever the band."""
     n = PLAN_TO_AGE - stop_age
+    living, medical = retirement_base_today(p, stop_age)        # same sums as annual_spend_at, hoisted out of the loop
+    emi = 12 * p.emis if p.emis and p.emi_end_age is not None else 0.0
+    r_low, r_band = blended("low", POST_EQUITY_SHARE), blended(band, POST_EQUITY_SHARE)
     total, factor = 0.0, 1.0
     for t in range(max(0, n)):
-        total += annual_spend_at(p, stop_age + t, stop_age) / factor
-        r = blended("low" if t < SEQUENCE_YEARS else band, POST_EQUITY_SHARE)
-        factor *= 1 + r
+        at_age = stop_age + t
+        y = at_age - p.age
+        spend = 12 * (living * (1 + INFLATION) ** y + medical * (1 + MEDICAL_INFLATION) ** y)
+        if emi and at_age < p.emi_end_age:
+            spend += emi
+        total += spend / factor
+        factor *= 1 + (r_low if t < SEQUENCE_YEARS else r_band)
     return total
 
 

@@ -14,6 +14,8 @@ After a money talk, people come up with their own questions and already hold mon
 5. A discovery coach asks up to three open questions, one at a time, picked from their own numbers, the way a planner would.
 6. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
 
+**Phone screens:** open http://localhost:8000/ (or `/e/<event-id>` from the talk's QR code). One question per screen, a read-back before any result, a life strip that shows the freedom-age range from today to 90, and booking in three fields. No sign-up, under 300 KB, plain JS with no build step. Design and research: [docs/SCREENS.md](docs/SCREENS.md).
+
 It works for a mutual fund distributor or bank RM (main version) and a SEBI-registered adviser (scoped version); only the licence settings change.
 
 ## Why it doesn't make things up
@@ -45,7 +47,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/AGENT_DESIGN.md]
 git clone https://github.com/swaritbkp/tabbycat && cd tabbycat
 cp .env.example .env          # optional: everything works offline with nothing filled in
 make install
-make run                      # http://localhost:8000/docs
+make run                      # phone screens: http://localhost:8000/   API: http://localhost:8000/docs
 # try: POST /sessions/demo/priya, then POST /sessions/{id}/question, GET /sessions/{id}/next-question
 # host dashboard: http://localhost:8000/host (sign in with HELLO60_HOST_TOKEN)
 ```
@@ -73,10 +75,11 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 160 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 169 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 eval cases; exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
+make ui          # optional: walk every phone screen in a browser and save screenshots
 ```
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), the evals, pip-audit on pinned versions, bandit and a secret scan.
 

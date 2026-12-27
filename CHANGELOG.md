@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (Dec 27, 2026)
+- Phone screens (T-10): welcome, five questions and one optional tap, read-back, Sixty with the life strip and step-up switch, ask, prepare the call, money check, booking and confirmation. Plain JS and CSS, self-hosted Anek Latin font, 159 KB first load (about 110 KB with compression), strict Content Security Policy, works on bad Wi-Fi (answers kept on the phone, retries in place), phone back gesture, reduced motion, screen-reader text for the strip.
+- The result now carries the freedom range with a 10% yearly step-up, the person's age and stop age, and the gap and extra saving for the stop age.
+- Calculators' cache accepts keyword arguments and builds its key faster; the retirement-need loop does less work per year (same results to the rupee).
+- The load test now starts a real server process, so it times the app rather than the test client.
+- docs/SCREENS.md: research on nine apps, design tokens, screens and the review; scripts/ui_walk.py walks every screen in a browser.
+
 ## 0.5.0 (Dec 27, 2026)
 - Calculators version 2: planning methods replace rules of thumb. Emergency fund by income type and household (3 to 12 months); term cover by family needs (support until the youngest is 25, less spouse income, plus loans, minus cash and non-retirement savings) with a life value check; health cover by city tier, family and age, own base kept apart from employer cover, super top-up for the rest; wider return bands (shares 7 to 13%, fixed 5.5 to 7.5%); sequence risk (first five years after stopping at low returns); retirement spending with 10% health inflation, child costs ending and EMIs only if they run past the stop age; EMI-to-income levels and a spending-above-income flag; already-free check.
 - Money check takes optional income, household, income type, city, youngest dependant's age, spouse income, retirement savings, child costs, EMI end age and moved-back-from-abroad; unknowns fall back to the cautious choice.

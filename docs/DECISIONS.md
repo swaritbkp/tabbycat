@@ -17,3 +17,6 @@
 15. **Retirement money is not for the family's emergency** (Dec 27): term cover nets off cash and non-retirement savings only, never EPF, PPF or NPS.
 
 16. **Cache pure calculators** (Dec 27): the year-by-year method is about 10x the work of version 1; results are cached by the person's current answers (bounded at 4,096), so a brief drafts in under 1 ms warm and the 120-person load test stays under its limit on Postgres.
+17. **Phone screens in plain JS, no framework or build step** (Dec 27): one page, about 70 KB of our own code, served by the same app. Nothing to install for Pankaj, nothing to break on a judge's phone, and a strict security policy is easy to keep.
+18. **No sign-up, value before any ask** (Dec 27, after studying Duolingo, Groww and CRED): people see their own Sixty before any request for a name or email.
+

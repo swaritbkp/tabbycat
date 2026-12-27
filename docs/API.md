@@ -23,7 +23,7 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 | POST /sessions?event_id= | - | `{session_id}` | Random id; consent time recorded |
 | POST /sessions/demo/{persona_id} | - | session_id, persona, their question | Made-up persona from demo/personas.json; answers already confirmed |
 | POST /sessions/{id}/answers | age, monthly_spend, monthly_spend_period, monthly_saving, monthly_saving_period, savings_so_far, stop_age, equity_chip? | read_back lines, all_clear | Money as typed ("1.5L"); an ambiguous number like "1.5" blocks /confirm until re-entered |
-| POST /sessions/{id}/confirm | - | sixty_a, sixty_b, freedom range, caveat | 409 if answers are missing or unconfirmed |
+| POST /sessions/{id}/confirm | - | sixty_a, sixty_b, freedom range, freedom range with a 10% yearly step-up, stop_age, gap_today and extra_monthly for the stop age, caveat | 409 if answers are missing or unconfirmed |
 | POST /sessions/{id}/question | text, topic_hint? | topic or null, general, yours, host part, classifier | Up to 10 per person; saved for the brief |
 | GET /sessions/{id}/next-question | - | done, turn, max_turns, reflect, question_id, area, kind, text | Discovery coach: one open question at a time, at most 3 |
 | POST /sessions/{id}/discovery | question_id, answer?, skip? | the next question | Only the current question; answers go only to the host's brief, PII redacted |

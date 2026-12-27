@@ -13,7 +13,7 @@ Owners: **P** Pankaj (agent and app), **S** Swarit (domain, rules, testers, vide
 | T-07 | Gateway live (model key, guardrails, budget) | S + P | Dec 29 | PII and injection guardrails on; per-event budget set; failover model set; app still answers with the key removed |
 | T-08 | Rules library verified | S (sources found by C, Dec 27) | Dec 30 | Every rule `status: verified` with source and date, or removed |
 | T-09 | Topic answers reviewed by Swarit | S | Dec 30 | Each of the 8 topics checked on 3 personas; wording plain and within licence |
-| T-10 | Phone screens (server-rendered, under 300 KB, no login) | P | Jan 1 | Scan to Sixty in under 90 seconds on slow 4G; read-back and month or year switch work; disclaimers always visible |
+| T-10 | Phone screens (server-rendered, under 300 KB, no login) | C | Dec 27 ✓ | Scan to Sixty in under 90 seconds on slow 4G; read-back and month or year switch work; disclaimers always visible |
 | T-11 | Host dashboard: briefs, edit, approve | C | Dec 27 ✓ | Token-protected; approve sends email; edit keeps calc ids |
 | T-12 | Abuse limits | C | Dec 27 ✓ | Rate limit per session and IP; input length limits; 400 on bad JSON |
 | T-13 | Booking slots and calendar file (.ics) | C | Dec 27 ✓ | Slot picker from host availability; .ics attached to confirmation |

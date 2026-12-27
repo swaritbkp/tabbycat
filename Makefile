@@ -4,6 +4,7 @@ test:     ; python3 -m pytest -q
 evals:    ; python3 -m evals.run_evals
 baseline: ; python3 -m evals.run_evals --baseline
 run:      ; uvicorn hello60.app:app --reload --port 8000
+ui:       ; python3 scripts/ui_walk.py      # needs make run, playwright and CHROMIUM=/path/to/chromium
 db:       ; docker compose up -d db && psql "$$DATABASE_URL" -f db/schema.sql
 fmt:      ; ruff check --fix . && ruff format .
 check:    ; ruff check . && python3 -m hello60.config_check && python3 scripts/check_docs.py

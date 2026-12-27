@@ -59,6 +59,14 @@ class SixtyOut(BaseModel):
     freedom_earliest: int | None
     freedom_latest: int | None
     freedom_mid: int | None
+    # Same, if saving rises 10% a year (the step-up switch on the result screen)
+    freedom_step_up_earliest: int | None = None
+    freedom_step_up_latest: int | None = None
+    freedom_step_up_mid: int | None = None
+    age: int | None = None
+    stop_age: int | None = None
+    gap_today: float | None = None              # gap at the person's own stop age, today's rupees (calc id GAP)
+    extra_monthly: float | None = None          # extra saving a month that closes it
     caveat: str
 
 

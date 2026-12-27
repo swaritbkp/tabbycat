@@ -18,6 +18,7 @@ def run_planning_engine(p: calc.Person) -> dict:
         "sixty_a": calc.sixty(p),
         "sixty_b": calc.sixty(p, step_up=calc.STEP_UP),
         "freedom": calc.freedom_range(p),
+        "freedom_step_up": {b: calc.freedom_age(p, b, step_up=calc.STEP_UP) for b in ("high", "mid", "low")},
         "gap": calc.gap_to_goal(p),
     }
 

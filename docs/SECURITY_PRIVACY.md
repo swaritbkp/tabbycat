@@ -13,6 +13,12 @@
 - **Secrets:** `.env` only, git-ignored and not loaded under tests; never in code, traces or chat. CI scans for committed keys.
 - **Supply chain:** exact versions in `requirements.lock`; CI runs pip-audit on them and bandit on the code.
 
+## Phone screens
+- Content Security Policy: scripts, styles, fonts and requests from the same site only; no inline scripts or style attributes (layout values are set through the DOM); no framing. Also `nosniff` and `no-referrer`.
+- The boot data is JSON inside a non-executing script tag, with `<` escaped, so a host name cannot break out of it (tested).
+- No sign-up. Answers stay in the browser tab's session storage and the server session; "Delete my answers" calls the delete endpoint and clears the tab.
+- Name and email are asked only to book or to receive numbers by email, with the consent text above the button.
+
 ## Abuse limits (T-12, `hello60/limits.py`)
 | Limit | Default | Env override | Answer |
 |---|---|---|---|

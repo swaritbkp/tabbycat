@@ -27,6 +27,7 @@ flowchart TB
   DB --> FU[followup.py: email + .ics]
   APP --> ST[(store.py memory / pgstore.py Postgres)]
   APP -.-> TR[tracing.py: traceAI spans]
+  WEB[web.py + static/: phone screens] --> APP
 ```
 
 | Module | Job |
@@ -41,6 +42,7 @@ flowchart TB
 | `limits.py`, `obs.py` | Abuse limits; request ids, logs, idempotency, error envelopes |
 | `config_check.py` | Typed validation of every YAML file with cross-references; the app will not start on a bad file |
 | `store.py`, `pgstore.py` | One `Repo` interface; in-memory or Postgres |
+| `web.py`, `static/` | Phone screens: one page with a JSON boot block, plain JS (`app.js`), CSS and a self-hosted font; strict security headers; talks only to the JSON API |
 
 ## Attendee sequence
 1. `POST /sessions` → random session id; consent recorded.
@@ -57,7 +59,7 @@ flowchart TB
 `db/schema.sql`: a session is one JSON document; `contacts` is the only table with personal data; deleting a session cascades to its contact, booking and briefs; `bookings.slot` is unique, so two servers can't double-book; `consent_log` keeps session id, purpose, action and time only.
 
 ## Reliability and scale
-- Stateless API; sessions in Postgres. A talk of 300 people is roughly 2,000 requests in 10 minutes. The load test runs 120 people at once (480 requests) and checks every answer is 200 and the server-side time per request: 95th percentile under 250 ms. Postgres uses a connection pool (`HELLO60_DB_POOL_MAX`, default 10).
+- Stateless API; sessions in Postgres. A talk of 300 people is roughly 2,000 requests in 10 minutes. The load test starts a real server in its own process and sends 120 journeys from 24 threads at once (600 requests); every answer must be 200, and the wait per request must stay under 250 ms at the 95th percentile and 200 ms at the median. Postgres uses a connection pool (`HELLO60_DB_POOL_MAX`, default 10).
 - Model calls: 3 s connect, 8 s read, one retry, fallback models, breaker after 3 failures for 60 s, 20 calls per person. The failure tests feed random timeouts, 503s and junk output and check every answer still comes back clean.
 - In-memory counters (rate limits, breaker, idempotency) are per server and bounded in size. With several servers, move them to Redis; booking stays safe because the slot is unique in Postgres.
 - `/health` for liveness, `/ready` for readiness (config and storage), with optional parts reported as degraded.

@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from . import brief as brief_mod
@@ -47,10 +48,11 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.5.0")
+app = FastAPI(title="Hello60", version="0.6.0")
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
-app.add_middleware(RequestLog)                  # outermost: every request gets an id and one log line
+app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
+app.add_middleware(GZipMiddleware, minimum_size=1024)   # outermost: compress pages, scripts and large JSON
 app.add_exception_handler(RequestValidationError, bad_json_is_400)
 app.add_exception_handler(Exception, unhandled)
 CAVEAT = "Ranges use assumed returns and 6% inflation. They are illustrations, not promises."
@@ -197,6 +199,9 @@ def confirm(session_id: str):
     f = r["freedom"]
     return SixtyOut(session_id=session_id, sixty_a=rng(r["sixty_a"]), sixty_b=rng(r["sixty_b"]),
                     freedom_earliest=f["earliest"], freedom_latest=f["latest"], freedom_mid=f["mid"],
+                    freedom_step_up_earliest=r["freedom_step_up"]["high"],
+                    freedom_step_up_latest=r["freedom_step_up"]["low"], freedom_step_up_mid=r["freedom_step_up"]["mid"],
+                    age=s.person.age, stop_age=s.person.stop_age, gap_today=r["gap"]["gap_today"], extra_monthly=r["gap"]["extra_monthly"],
                     caveat=CAVEAT + " " + calc.assumptions_summary(s.person))
 
 
@@ -390,3 +395,7 @@ def approve(brief_id: str, body: ApproveIn | None = None):
 from .dashboard import router as dashboard_router
 
 app.include_router(dashboard_router)
+
+from . import web
+
+web.mount(app)

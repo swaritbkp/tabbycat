@@ -1,9 +1,16 @@
 """Load and failure tests on the slow paths: many people at once, a flaky or slow model, a failing store."""
+import os
 import random
+import socket
 import statistics
+import subprocess
+import sys
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from hello60 import llm, settings
@@ -12,39 +19,62 @@ from hello60.app import app
 client = TestClient(app)
 
 
-def _journey(i: int) -> tuple[list[int], float]:
-    t = time.monotonic()
-    codes = []
-    r = client.post("/sessions/demo/" + ["arjun", "priya", "riya", "rohan"][i % 4])
-    codes.append(r.status_code)
-    sid = r.json()["session_id"]
-    codes.append(client.post(f"/sessions/{sid}/question", json={"text": "is my sip enough"}).status_code)
-    q = client.get(f"/sessions/{sid}/next-question").json()
-    codes.append(client.post(f"/sessions/{sid}/discovery",
-                             json={"question_id": q["question_id"], "answer": "to retire early"}).status_code)
-    codes.append(client.post(f"/sessions/{sid}/email", json={"email": f"p{i}@example.com", "consent": True}).status_code)
-    return codes, time.monotonic() - t
+@pytest.fixture(scope="module")
+def server():
+    """A real server in its own process, so the test's 24 client threads don't compete with it for Python's lock
+    (in-process timing measured the test client as much as the app). Uses the same store settings as the run."""
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        port = sk.getsockname()[1]
+    env = {**os.environ, "HELLO60_NO_DOTENV": "1", "HELLO60_RATE_IP_PER_MIN": "5000"}   # limits have their own tests
+    if os.getenv("TEST_DATABASE_URL"):
+        env["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "hello60.app:app", "--port", str(port), "--log-level", "warning"],
+                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(100):
+        try:
+            if httpx.get(base + "/health", timeout=0.5).status_code == 200:
+                break
+        except httpx.HTTPError:
+            time.sleep(0.1)
+    else:
+        proc.kill()
+        pytest.fail("server did not start")
+    yield base
+    proc.terminate()
+    proc.wait(timeout=10)
 
 
-def test_a_room_of_120_people_at_once(caplog):
-    """480 requests from 24 threads. Checks every answer is 200 and the server-side time per request
-    (from the request log), which is what a person feels; thread scheduling in the test client is not."""
-    import json
-    import logging
-    caplog.set_level(logging.INFO, logger="hello60")
-    logging.getLogger("hello60").propagate = True
-    try:
-        with ThreadPoolExecutor(max_workers=24) as pool:
-            results = list(pool.map(_journey, range(120)))
-    finally:
-        logging.getLogger("hello60").propagate = False
-    assert all(c == 200 for codes, _ in results for c in codes)
-    ms = sorted(json.loads(r.getMessage())["ms"] for r in caplog.records
-                if r.getMessage().startswith('{"ts"') and '"event": "http"' in r.getMessage())
-    assert len(ms) >= 480
+def _journey(base: str, i: int) -> tuple[list[int], list[float]]:
+    codes, times = [], []
+    with httpx.Client(base_url=base, timeout=10) as c:
+        def call(method, path, **kw):
+            t = time.monotonic()
+            r = c.request(method, path, **kw)
+            times.append((time.monotonic() - t) * 1000)
+            codes.append(r.status_code)
+            return r
+        sid = call("POST", "/sessions/demo/" + ["arjun", "priya", "riya", "rohan"][i % 4]).json()["session_id"]
+        call("POST", f"/sessions/{sid}/question", json={"text": "is my sip enough"})
+        q = call("GET", f"/sessions/{sid}/next-question").json()
+        call("POST", f"/sessions/{sid}/discovery", json={"question_id": q["question_id"], "answer": "to retire early"})
+        call("POST", f"/sessions/{sid}/email", json={"email": f"p{i}@example.com", "consent": True})
+    return codes, times
+
+
+def test_a_room_of_120_people_at_once(server):
+    """480 requests from 24 threads at once against a real server process. Every answer must be 200, and the
+    time each person waits per request must stay low: p95 under 250 ms, p99 under 1 s."""
+    with ThreadPoolExecutor(max_workers=24) as pool:
+        results = list(pool.map(lambda i: _journey(server, i), range(120)))
+    bad = Counter(c for codes, _ in results for c in codes if c != 200)
+    assert not bad, f"non-200 answers: {dict(bad)}"
+    ms = sorted(t for _, times in results for t in times)
+    assert len(ms) == 600
     p95, p99 = ms[int(0.95 * len(ms))], ms[int(0.99 * len(ms))]
-    assert p95 < 250 and p99 < 1000, f"server p95 {p95} ms, p99 {p99} ms"
-    assert statistics.median(t for _, t in results) < 10
+    assert p95 < 250 and p99 < 1000, f"p95 {p95:.0f} ms, p99 {p99:.0f} ms"
+    assert statistics.median(ms) < 200          # 24 people tapping at the same moment, Postgres included
 
 
 def test_flaky_and_slow_model_never_breaks_an_answer(monkeypatch):
