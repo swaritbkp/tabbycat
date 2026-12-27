@@ -200,3 +200,57 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 @media (min-width: 600px) { .msg { max-width: 76%; } }
+
+/* Progress ring (header), badge stamps, deeper look cards. Booking is outside the ring on purpose. */
+.ring { position: relative; flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: none; display: grid; place-items: center; color: var(--ink); }
+.ring svg { position: absolute; inset: 2px; width: 40px; height: 40px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 4; }
+.ring .track { stroke: var(--rule); }
+.ring .fill { stroke: var(--marigold); stroke-linecap: round; stroke-dasharray: 0 100; transition: stroke-dasharray .7s var(--ease); }
+.ring b { position: relative; font-size: 13px; font-weight: 700; letter-spacing: -.2px; }
+.ring b::after { content: "%"; font-size: 8px; font-weight: 600; }
+.ring.full b::after { content: ""; }
+.ring:active { background: rgba(22, 39, 91, .08); }
+
+/* A badge is a postage stamp: perforated edge, marigold frame, on the inland-letter blue */
+.stamp {
+  position: relative; max-width: 300px; padding: 7px; background: var(--letter);
+  -webkit-mask: radial-gradient(circle at 5px 5px, #0000 3.2px, #000 3.8px) -5px -5px / 10px 10px round, linear-gradient(#000 0 0) content-box;
+  mask: radial-gradient(circle at 5px 5px, #0000 3.2px, #000 3.8px) -5px -5px / 10px 10px round, linear-gradient(#000 0 0) content-box;
+  transform: rotate(-1.2deg); animation: stamp-in .5s var(--ease) both; filter: drop-shadow(0 1px 0 rgba(22, 39, 91, .08));
+}
+.stamp .in { position: relative; padding: 14px 16px 14px; border: 2px solid var(--marigold); }
+.stamp b { display: block; font-size: 20px; line-height: 24px; font-weight: 700; font-stretch: 112%; padding-right: 36px; }
+.stamp p { margin-top: 4px; font-size: 15px; line-height: 21px; color: var(--ink-soft); }
+.stamp .next { margin-top: 10px; color: var(--ink); font-weight: 560; }
+.stamp .pct { position: absolute; top: 10px; right: 12px; font-size: 13px; font-weight: 700; color: #8A5600; }
+@keyframes stamp-in { from { opacity: 0; transform: rotate(-6deg) scale(1.15); } to { opacity: 1; transform: rotate(-1.2deg) scale(1); } }
+.stamps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 8px 0 14px; }
+.stamp.mini { max-width: none; transform: none; animation: none; background: var(--marigold-wash); filter: none; }
+.stamp.mini.locked { background: var(--inland); }
+.stamp.mini .in { padding: 10px 12px; }
+.stamp.mini b { font-size: 15px; line-height: 19px; padding: 0; }
+.stamp.locked .in { border-color: var(--rule); color: var(--ink-soft); border-style: dashed; }
+.sheet-h { margin: 16px 0 0; font-size: 16px; font-weight: 640; }
+.steps { margin: 4px 0 0; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid rgba(183, 205, 217, .7); }
+.steps li i { width: 18px; height: 18px; border-radius: 9px; border: 2px solid var(--rule); }
+.steps li.part i { border-color: var(--marigold); background: linear-gradient(90deg, var(--marigold-wash) 50%, transparent 50%); }
+.steps li.done i { border-color: var(--leaf); background: var(--leaf); }
+.steps li small { color: var(--ink-soft); }
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
+
+.risk .meter { margin-top: 12px; font-size: 14px; color: var(--ink-soft); }
+.risk .bar { height: 10px; margin-top: 4px; border-radius: 5px; background: var(--inland); overflow: hidden; }
+.risk .bar i { display: block; height: 100%; border-radius: 5px; background: var(--ink); }
+.risk .meter + .meter .bar i { background: var(--marigold); }
+.risk > p.small { margin-top: 10px; }
+.portfolio .total { margin: 2px 0 10px; font-size: 26px; line-height: 30px; font-weight: 700; }
+.portfolio .mix { display: flex; height: 14px; gap: 2px; border-radius: 7px; overflow: hidden; }
+.portfolio .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; padding: 0; list-style: none; font-size: 14px; }
+.portfolio .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: 0; }
+.a-equity { background: var(--ink); } .a-debt { background: var(--leaf); } .a-gold { background: var(--marigold); }
+.a-other { background: var(--ink-soft); } .a-mixed { background: var(--rule); }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.picks .chip { padding: 8px 14px; }
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } .ring .fill { transition: none; } }

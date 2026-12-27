@@ -93,6 +93,7 @@
   // ---------- the page: header, the conversation, quick replies and the composer ----------
   app.innerHTML = `
     <header class="head"><span class="mark" aria-hidden="true"><i></i></span><div class="who"><h1>Hello60</h1><span>${esc(first)}'s money talk</span></div>
+      <button class="ring" type="button" id="ring" aria-label="Your progress" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16" pathLength="100"/></svg><b id="ring-pct">0</b></button>
       <button class="menu" type="button" id="menu" aria-label="Menu">${ICON.menu}</button></header>
     <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
     <div class="dock" id="dock">
@@ -188,14 +189,92 @@
         if (!S.sid) { const r = await api("/sessions?event_id=" + encodeURIComponent(BOOT.event_id), { method: "POST" }); S.sid = r.session_id; save(); }
         const key = uuid();
         const out = await api(`/sessions/${S.sid}/turn`, { method: "POST", key, body: { ...body, turn: S.last?.turn ?? null, turn_id: key } });
-        S.last = { turn: out.turn, stage: out.stage, chips: out.chips, input: out.input }; save();
-        for (const m of out.messages) {
-          if (m.kind === "say") await typing(Math.min(850, 260 + (m.text || "").length * 5));
-          push(m);
-        }
-        if (out.messages.some((m) => m.card === "sixty" || m.card === "booked" || m.card === "check")) buzz();
-        show();
+        await render(out);
       } catch (e) { await oops(e, () => send(body)); }
+    });
+  }
+  async function render(out) {
+    S.last = { turn: out.turn, stage: out.stage, chips: out.chips, input: out.input }; save();
+    for (const m of out.messages) {
+      if (m.kind === "say") await typing(Math.min(850, 260 + (m.text || "").length * 5));
+      push(m);
+    }
+    if (out.messages.some((m) => ["sixty", "booked", "check", "risk", "portfolio"].includes(m.card))) buzz();
+    await progress(out.progress);
+    show();
+  }
+
+  // ---------- progress: the ring, a stamp for each badge, and confetti for the good moments ----------
+  const ring = $("#ring");
+  function drawRing(p) {
+    if (!p || (!p.pct && !p.badges?.length)) return;
+    ring.hidden = false;
+    $(".fill", ring).style.setProperty("stroke-dasharray", `${p.pct} 100`);
+    $("#ring-pct").textContent = p.pct; ring.classList.toggle("full", p.pct >= 100);
+    ring.setAttribute("aria-label", `Your progress: ${p.pct}% done, ${p.badges.length} of ${p.all_badges} badges`);
+  }
+  async function progress(p) {
+    if (!p) return;
+    S.progress = p; save(); drawRing(p);
+    if (p.new?.length) {
+      await wait(250);
+      p.new.forEach((b, i) => push({ kind: "card", card: "badge", data: { ...b, next: i === p.new.length - 1 ? p.next : null, pct: p.pct } }));
+      live.textContent = `Badge earned: ${p.new.map((b) => b.name).join(", ")}. ${p.pct}% done.`;
+      if (p.confetti) confetti();
+    }
+  }
+  ring.onclick = () => {
+    const p = S.progress; if (!p) return;
+    const steps = p.steps.map((x) => `<li class="${x.done >= 1 ? "done" : x.done > 0 ? "part" : ""}"><i aria-hidden="true"></i><span>${esc(x.label)}</span><small>${x.done >= 1 ? "Done" : x.done > 0 ? Math.round(x.done * 100) + "%" : ""}</small></li>`).join("");
+    const got = new Set(p.badges.map((b) => b.id));
+    const all = [["sixty", "Sixty unlocked"], ["honest", "Honest answers"], ["safety", "Safety net checked"], ["know", "Know yourself"], ["xray", "Portfolio x-ray"], ["full", "Full picture"], ["pro", "Planned with a pro"]];
+    openSheet(`${p.pct}% done`, `<ol class="steps">${steps}</ol>
+      <h3 class="sheet-h">Badges, ${p.badges.length} of ${p.all_badges}</h3>
+      <div class="stamps">${all.map(([id, name]) => `<div class="stamp mini${got.has(id) ? "" : " locked"}"><div class="in"><b>${esc(name)}</b><span class="sr">${got.has(id) ? "earned" : "not yet"}</span></div></div>`).join("")}</div>
+      ${p.next ? `<p class="soft small">Next: ${esc(p.next.label)}${p.next.minutes ? `, about ${p.next.minutes} min` : ""}. Booking a call with ${esc(first)} isn't part of the 100%.</p>` : ""}`);
+  };
+  function confetti() {
+    if (reduced) return;
+    const c = document.createElement("canvas"); c.className = "confetti"; c.setAttribute("aria-hidden", "true");
+    document.body.appendChild(c);
+    const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    c.width = W * dpr; c.height = H * dpr;
+    const g = c.getContext("2d"); g.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement);
+    const colours = ["--marigold", "--ink", "--leaf", "--marigold-wash"].map((v) => css.getPropertyValue(v).trim());
+    const bits = Array.from({ length: 110 }, () => ({
+      x: W / 2 + (Math.random() - 0.5) * 80, y: H * 0.32, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 9 - 3,
+      w: 6 + Math.random() * 6, h: 3 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: pick(colours),
+    }));
+    const t0 = performance.now();
+    (function frame(t) {
+      const age = t - t0; g.clearRect(0, 0, W, H);
+      bits.forEach((b) => { b.vy += 0.25; b.vx *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        g.save(); g.globalAlpha = Math.max(0, 1 - age / 1800); g.translate(b.x, b.y); g.rotate(b.r); g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); g.restore(); });
+      if (age < 1800) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  }
+
+  // ---------- the optional CAS statement: sent straight to the server, never kept on this phone ----------
+  async function sendStatement(form) {
+    return guard(async () => {
+      chips([]);
+      const data = new FormData(form); data.append("turn", String(S.last?.turn ?? ""));
+      form.querySelectorAll("input, button").forEach((x) => (x.disabled = true));
+      try {
+        const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 45000);
+        const r = await fetch(`/sessions/${S.sid}/statement`, { method: "POST", body: data, signal: ctl.signal, headers: { Accept: "application/json" } });
+        clearTimeout(timer);
+        const body = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
+        form.reset();
+        if (!r.ok) throw Object.assign(new Error(r.status === 413 ? "That file is too large for a statement. Please upload the PDF as it came by email." : problem(body, r.status)), { status: r.status });
+        form.outerHTML = `<p class="soft small">Sent. The file and password aren't kept, on this phone or on our side.</p>`;
+        await render(body);
+      } catch (e) {
+        form.reset(); form.querySelectorAll("input, button").forEach((x) => (x.disabled = false));
+        form.querySelector("button[type=submit]").disabled = true;
+        local(e.name === "AbortError" ? "That took too long. Please try again, or tap what you own instead." : e.message, "warn"); show();
+      }
     });
   }
   function show() {
@@ -297,11 +376,56 @@
         <button class="btn" type="submit" disabled>${d.mode === "book" ? `Book ${esc(fmtSlot(d.slot))}` : "Email me my numbers"}</button>
         <p class="soft small">Your name and email go only to ${esc(first)}, never into this chat.</p>
       </form></div>`,
+    badge: (d) => `<div class="stamp" role="status"><div class="in"><span class="pct">${d.pct}%</span><b>${esc(d.name)}</b><p>${esc(d.means)}</p>${d.next ? `<p class="next">Next: ${esc(d.next.label)}${d.next.minutes ? `, about ${d.next.minutes} min` : ""}</p>` : ""}</div></div>`,
+    risk: (d) => `<div class="card risk"><h2>${esc(d.name)}</h2><p class="soft">${esc(d.means)}</p>
+      <div class="meter"><span>What your plan can absorb</span><div class="bar"><i data-css="width:${Math.max(3, d.capacity)}%"></i></div></div>
+      <div class="meter"><span>What you're comfortable with</span><div class="bar"><i data-css="width:${Math.max(3, d.willingness)}%"></i></div></div>
+      <p class="soft small">The lower of the two sets your profile${d.set_by === "both" ? "; here they agree" : ""}.</p></div>`,
+    portfolio: (d) => {
+      const names = { equity: "Equity", debt: "Debt and deposits", gold: "Gold", other: "Other", mixed: "Mix not known" };
+      const order = Object.entries(d.share || {}).sort((a, b) => b[1] - a[1]);
+      return `<div class="card portfolio"><h2>What you own</h2>${d.total ? `<p class="total">${amt(d.total)}</p>` : ""}
+        ${order.length ? `<div class="mix" role="img" aria-label="${esc(order.map(([k, v]) => `${names[k]} ${Math.round(v * 100)}%`).join(", "))}">${order.map(([k, v]) => `<i class="a-${k}" data-css="flex:${v}"></i>`).join("")}</div>
+        <ul class="legend">${order.map(([k, v]) => `<li><i class="a-${k}" aria-hidden="true"></i>${esc(names[k])} <b>${Math.round(v * 100)}%</b></li>`).join("")}</ul>` : ""}
+        <dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+        ${d.more ? `<p class="soft small">And ${d.more} more.</p>` : ""}${d.as_of ? `<p class="soft small">From your statement dated ${esc(d.as_of)}.</p>` : ""}</div>`;
+    },
+    holdings_pick: (d) => `<div class="card"><h2>What do you have?</h2><div class="picks" role="group" aria-label="What you own">${d.kinds.map((k) => `<button class="chip" type="button" aria-pressed="false" data-kind="${esc(k.id)}">${esc(k.label)}</button>`).join("")}</div>
+      <button class="btn" type="button" data-act="done" disabled>Done</button></div>`,
+    statement: (d) => `<div class="card"><h2>Your CAS statement</h2>
+      <form class="contact" data-act="cas" novalidate>
+        <label class="field"><span>The PDF, up to ${d.max_mb} MB</span><input name="file" type="file" accept="application/pdf,.pdf" required></label>
+        <label class="field"><span>Its password</span><input name="password" type="password" autocomplete="off" maxlength="64" spellcheck="false"></label>
+        <label class="consent"><input type="checkbox" name="ok"><span>Read it once to show me what I own. Keep only fund names, categories and values; delete the file and password straight away.</span></label>
+        <button class="btn" type="submit" disabled>Read my statement</button>
+        <p class="soft small">CAMS and KFintech: the password you chose when asking for it. NSDL and CDSL: your PAN in capitals, then your birth date as DDMMYYYY.</p>
+      </form></div>`,
     booked: (d) => `<div class="card booked"><h2>You're booked</h2><p class="when">${esc(fmtSlot(d.slot))}</p>
       <p>${esc({ call: "Phone call", video: "Video call", in_person: "In person" }[d.mode] || "Call")} with ${esc(host)}, ${esc(BOOT.host_label)}.</p>
       <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
   };
   const WIRE = {
+    holdings_pick: (el) => {
+      const done = el.querySelector("[data-act=done]");
+      const live = () => S.last?.stage === "hold_pick" && el === log.lastElementChild;
+      if (!live()) { $$("button", el).forEach((b) => (b.disabled = true)); return; }
+      $$("[data-kind]", el).forEach((b) => (b.onclick = () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); done.disabled = !$$("[aria-pressed=true]", el).length; }));
+      done.onclick = () => {
+        if (busy) return;
+        const on = $$("[data-kind][aria-pressed=true]", el);
+        $$("button", el).forEach((b) => (b.disabled = true));
+        me(on.map((b) => b.textContent).join(", "));
+        send({ action: "hold_pick", value: on.map((b) => b.dataset.kind).join(",") });
+      };
+    },
+    statement: (el) => {
+      const form = el.querySelector("[data-act=cas]");
+      const live = () => S.last?.stage === "cas" && el === log.lastElementChild;
+      if (!live()) { form.outerHTML = `<p class="soft small">This statement card has closed.</p>`; return; }
+      const go = form.querySelector("button[type=submit]"), ok = form.querySelector("[name=ok]"), file = form.querySelector("[name=file]");
+      form.oninput = form.onchange = () => (go.disabled = !(ok.checked && file.files.length));
+      form.onsubmit = (e) => { e.preventDefault(); if (!busy && !go.disabled) sendStatement(form); };
+    },
     sixty: (el, m) => {
       const d = m.data;
       el.querySelector("[data-act=stepup]").onclick = () => {
@@ -383,7 +507,7 @@
       closeSheet(); restart(); live.textContent = "Your answers are deleted.";
     };
   }
-  function restart(silent = false) { S = fresh(); save(); log.innerHTML = ""; chips([]); composerFor(null); if (!silent) send({ action: "hello" }); }
+  function restart(silent = false) { S = fresh(); save(); log.innerHTML = ""; ring.hidden = true; chips([]); composerFor(null); if (!silent) send({ action: "hello" }); }
 
   // ---------- bottom sheet ----------
   let lastFocus = null;
@@ -419,6 +543,7 @@
   // ---------- start, or carry on where they left off ----------
   if (S.log.length && S.sid) {
     S.log.forEach(draw);
+    drawRing(S.progress);
     $$(".strip.draw", log).forEach((x) => x.classList.remove("draw"));
     show();
     send({ action: "resume" });          // the server's buttons for where the conversation is now
