@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 (Dec 27, 2026)
+Pankaj's review (one test each, tests/test_pankaj.py, tests/test_docs_match.py, parser cases):
+- Nothing unasked is assumed: skipped money-check answers stay unknown and are said as unknown; ranges replace guesses; the phone no longer sends a default income type or dependants count; the money check asks for city.
+- Monthly spend includes EMIs, counted once; EMIs above spend are refused; zero take-home is said plainly.
+- Income typed at the spending or saving question is noticed and the question asked again; typed skip, no idea and nothing are understood; corrections like "actually I spend 60k" update the answer and rework the result.
+- A question typed during the coach is answered or saved for the host, never thanked as an answer.
+- LIC, small cap, mid cap, FD or SIP and other product questions go to the host.
+- Near the stop age with little saved, or when the gap would need more than the whole spend each month: a kind hand-off instead of a monthly figure.
+- First screen shows the registration, "not investment advice" and consent; "checks anything emailed to you" replaces "checks every answer"; the super top-up line and "planning fact" are gone.
+- One frozen rule set (assumptions version 3); spec, formulas and worked examples updated and tested against it. The number guard now compares units, so ₹5 lakh can't become ₹5 crore.
+Also: a coach that follows themes people raise and answers in Hinglish; host event funnel and call-first order; QR poster per event; meeting reminders; 30-day deletion of unbooked answers; signed host session; share-with-family card; chat kept on the phone for 7 days; mic button; a draft after-tax view, off until the tax rules are verified.
+
 ## 0.7.1 (Dec 27, 2026)
 - Chat parsing moved to hello60/static/parse.js with 30 node unit cases in CI (ranges take the middle, CTC and package read as yearly, "no idea" is not zero, several numbers prefer the one with a unit).
 - Dockerfile (non-root, health check, one worker in memory or two with Postgres), docker compose with the app, and a CI job that builds and starts the image; RUNBOOK section on putting it online.

@@ -20,4 +20,7 @@
 17. **Phone screens in plain JS, no framework or build step** (Dec 27): one page, about 70 KB of our own code, served by the same app. Nothing to install for Pankaj, nothing to break on a judge's phone, and a strict security policy is easy to keep.
 18. **No sign-up, value before any ask** (Dec 27, after studying Duolingo, Groww and CRED): people see their own Sixty before any request for a name or email.
 19. **The agent is the interface** (Dec 27, Swarit: "The input has to be a conversation... That was our moat."): the form screens are replaced by one chat. The client reads amounts only to reply in the moment; the server's read-back and calculators stay the only source of numbers.
-
+20. **Nothing unasked is assumed** (Dec 27, Pankaj's review): money-check answers that were not given stay unknown and are said as unknown; ranges replace guesses (emergency months); this replaces decision 13's "cautious choice" defaults (metro, salaried, no dependants, zero cover).
+21. **Monthly spend includes EMIs** (Dec 27, Pankaj): the chat asks for everything the home spends, so EMIs are never added on top; they come out of the retirement base and the family-support figure, since loans are covered separately.
+22. **Hand-off over a hopeless number** (Dec 27, Pankaj): when saving more can't realistically close the gap, the person hears a kind hand-off and the figure goes only to the host's brief.
+23. **One frozen rule set** (Dec 27, Pankaj): config/assumptions.yaml version 3 is the only source; the spec and formulas pages are tested against it.

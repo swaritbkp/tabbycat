@@ -27,7 +27,7 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 | POST /sessions/{id}/question | text, topic_hint? | topic or null, general, yours, host part, classifier | Up to 10 per person; saved for the brief |
 | GET /sessions/{id}/next-question | - | done, turn, max_turns, reflect, question_id, area, kind, text | Discovery coach: one open question at a time, at most 3 |
 | POST /sessions/{id}/discovery | question_id, answer?, skip? | the next question | Only the current question; answers go only to the host's brief, PII redacted |
-| POST /sessions/{id}/second-look | liquid_cash, emis, loans_outstanding, term_cover, health_own, health_employer, dependants; optional: monthly_income, household, income_type, city, youngest_dependant_age, spouse_income, retirement_savings, child_costs, emi_end_age, nri_returned | items (keep, review, ask) with cites | Unknowns fall back to the cautious choice; 422 on unreadable amounts or impossible combinations (retirement savings above savings, child costs above spend, single parent with no dependants) |
+| POST /sessions/{id}/second-look | all optional: liquid_cash, emis, loans_outstanding, term_cover, health_own, health_employer, dependants, monthly_income, household, income_type, city, youngest_dependant_age, spouse_income, retirement_savings, child_costs, emi_end_age, nri_returned | items (keep, review, ask) with cites | Left out, empty, "skip" or "no idea" stays unknown and is said as unknown (never assumed); "0" or "nothing" is zero; 422 on unreadable amounts or impossible combinations (retirement savings above savings, child costs or EMIs above spend, single parent with no dependants) |
 | POST /sessions/{id}/booking | slot_iso, mode, name, email, consent | booked, brief_id | Slot must come from /slots; 409 if taken |
 | GET /sessions/{id}/booking.ics | - | calendar file | After booking |
 | POST /sessions/{id}/email | email, consent | saved, brief_id | Answer by email without booking |
@@ -38,6 +38,8 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 |---|---|---|---|
 | GET /host/briefs?status= | - | briefs | `Authorization: Bearer <HELLO60_HOST_TOKEN>` |
 | POST /host/briefs/{id}/approve | answer_text?, send_anyway? (JSON) | status, email | Edited answers are checked (422 with warnings); 409 if already approved or sent |
-| GET /host | - | dashboard (HTML) | Sign-in page if not signed in |
+| GET /host | - | dashboard (HTML): event funnel, briefs in call-first order with reasons | Sign-in page if not signed in |
+| GET /host/poster | event_id | redirect to that event's poster | Signed in; letters, numbers, - and _ |
+| GET /host/poster/{id} | - | printable A4 poster with the event's QR code and link | Signed in |
 | POST /host/login | token (form) | redirect | Sets an HttpOnly, SameSite=Strict cookie for 12 hours; 10 tries per 10 minutes |
 | POST /host/briefs/{id}/send | answer_text, confirm? (form) | redirect or a warning page | Warns on new numbers or forbidden words; tick "Send anyway" to override |

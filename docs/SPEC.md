@@ -22,10 +22,10 @@ After a money talk, people come up with their own questions and already hold mon
 | Step | What the person does and sees | Number source |
 |---|---|---|
 | 1. Scan | QR or short link on the host's slide. Consent notice in plain English; AI use and the host's ARN or SEBI registration shown. | - |
-| 2. Five questions | Age; monthly household spend (EMIs not included); monthly saving and SIPs (PF included); savings so far; age they want to stop working; one tap on how much is in mutual funds or shares. Month or year switch; each answer read back in lakh or crore; "don't know" widens the range. | Money parser |
+| 2. Five questions | Age; monthly household spend (everything, EMIs included); monthly saving and SIPs (PF included); savings so far; age they want to stop working; one tap on how much is in mutual funds or shares. Month or year switch; each answer read back in lakh or crore; "don't know" widens the range. | Money parser |
 | 3. Your Sixty | Wealth at 60 in today's rupees as two ranges: as now, and with saving rising 10% a year. Freedom age as a range (for example 60 to 71). Every number has a tap that shows its formula and assumptions. Returns are labelled as illustrations, not promises. | SIXTY_A, SIXTY_B, FREEDOM |
 | 4. Ask your question | Pick one of eight topics or type a question. In-topic: a three-part answer (what is generally true, with a cited rule; what your numbers show; what needs the host). Out of topic: saved word for word for the host's meeting. | Topic calculators, rules library |
-| 5. Money check (optional) | Six quick inputs: savings account and FDs, EMIs, loans outstanding, term cover, health cover (own and employer), dependants. Three checks: idle cash, cover, gap to goal. Shown as Looks fine, Worth discussing, Ask in your meeting (Keep, Worth a review, Ask your adviser for the adviser version). Never "switch", "sell" or "buy". | IDLE, COVER, GAP |
+| 5. Money check (optional) | Ten quick inputs, each skippable: cash, EMIs, take-home pay, income type, term cover, health cover (own and employer), dependants, household, city. A skipped answer stays unknown and is said as unknown; nothing is assumed. Three checks: idle cash, cover, gap to goal. Shown as Looks fine, Worth discussing, Ask in your meeting (Keep, Worth a review, Ask your adviser for the adviser version). Never "switch", "sell" or "buy". | IDLE, COVER, GAP |
 | 6. Next step | Book a slot with the host (call, video or in person), or leave an email to receive the answer without booking. Both opt-in. | - |
 | 7. Host | Sees a cited needs brief (brief for an adviser): the five answers, the question in the person's words, the money check and honest gaps. Approves or edits the answer before anything is sent. | Brief cites calc ids |
 | 8. Follow-up | Within an hour: the approved answer by email. Day before the meeting: a short agenda. After: a written summary of what was and was not recommended. No product push in the first two messages. | - |
@@ -38,7 +38,7 @@ After a money talk, people come up with their own questions and already hold mon
 | Is my SIP enough for my goal? | GAP: extra monthly saving at their stop age | They name a fund or ask what to buy |
 | When can I stop working? | FREEDOM range | Pension or annuity choices |
 | What if I raise my SIP each year? | SIXTY_B, freedom range with step-up | Product choice |
-| How much emergency fund do I need? | IDLE target: 3 to 12 months of spend plus EMIs, by income type and household | Where to keep it |
+| How much emergency fund do I need? | IDLE target: 3 to 12 months of spend (EMIs inside), by income type and household; a range when those are unknown | Where to keep it |
 | How much term cover do I need? | COVER: needs method (family support until the youngest is 25, plus loans, minus cash and non-retirement savings) | Which policy; an existing LIC or ULIP plan |
 | Is my employer health cover enough? | COVER health flags | Which policy |
 | How much will inflation eat? | Spend at stop age; today's vs future rupees | - |
@@ -49,7 +49,7 @@ Everything else (specific funds, stocks, gold timing, loan prepayment, LIC surre
 
 ## 5. Numbers and assumptions
 
-Inflation 6%. Equity 9 / 11 / 12%, fixed income 6.5 / 7 / 7.5% (low, mid, high). **Savings mix from one tap** (hardly any 10%, about a quarter 25%, about half 50%, most 75% in mutual funds or shares); if skipped, **100 minus age, kept between 30% and 70%**; 30 / 70 after stopping work. Money must last to 90. Freedom age is always a range, high band to low band. All in code with unit tests; the model never writes a number.
+Inflation 6% (health costs 10%). Equity 7 / 10 / 13%, fixed income 5.5 / 6.5 / 7.5% (low, mid, high); the first five years after stopping earn the low band. Emergency fund 3 to 12 months by income type and household (docs/FORMULAS.md, version 3, frozen). **Savings mix from one tap** (hardly any 10%, about a quarter 25%, about half 50%, most 75% in mutual funds or shares); if skipped, **100 minus age, kept between 30% and 70%**; 30 / 70 after stopping work. Money must last to 90. Freedom age is always a range, high band to low band. All in code with unit tests; the model never writes a number.
 
 
 ## 6. Compliance and data

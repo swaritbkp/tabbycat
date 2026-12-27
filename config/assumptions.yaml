@@ -1,6 +1,8 @@
-# Hello60 assumptions, version 2 (Dec 27, 2026). Shown on screen as illustrations, not promises.
+# Hello60 assumptions, version 3 (Dec 27, 2026), frozen: docs/FORMULAS.md and docs/SPEC.md state these values
+# and tests/test_docs_match.py fails if they drift. Version 3 = version 2 values + Pankaj's rules (nothing assumed,
+# spend includes EMIs, hand-off when saving can't close the gap). Shown on screen as illustrations, not promises.
 # Each block names the rule in rules/rules.yaml that explains and sources it. Tests pin the defaults.
-version: 2
+version: 3
 inflation: 0.06                 # living costs a year. R-INFLATION-6 (CPI 6.17% in Nov 2026)
 medical_inflation: 0.10         # health costs a year, long run. R-MEDICAL-INFLATION (Aon: 13% 2025, 11.5% 2026)
 medical_share: 0.08             # share of retirement spending that is health costs. R-RETIRE-SPEND
@@ -20,7 +22,7 @@ step_up: 0.10                   # path B: monthly saving rises 10% a year
 freedom_max_age: 75
 child_costs_end_age: 22         # child-specific costs (school, college) end when the youngest turns this age
 
-# Emergency fund: months of (household spend + EMIs). R-EMERGENCY-MONTHS
+# Emergency fund: months of household spend (EMIs are inside spend). R-EMERGENCY-MONTHS
 emergency_months:
   salaried:      {single: 3, dual_income: 4, sole_earner: 6, single_parent: 9}
   variable:      {single: 6, dual_income: 6, sole_earner: 9, single_parent: 12}
