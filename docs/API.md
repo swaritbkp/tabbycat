@@ -17,7 +17,7 @@
 | POST /sessions/{id}/email | email, consent | saved, brief_id | Answer without booking |
 | DELETE /sessions/{id} | - | deleted | DPDP delete |
 | GET /host/briefs?status= | - | briefs | Bearer token |
-| POST /host/briefs/{id}/approve?answer_text= | - | status, email | Sends the approved answer |
+| POST /host/briefs/{id}/approve | answer_text?, send_anyway? (JSON) | status, email | Edited answers are checked (422 with warnings); 409 if already approved or sent |
 | GET /host | - | host dashboard (HTML) | Sign in with the host token; cookie is HttpOnly and SameSite=Strict |
 | POST /host/briefs/{id}/send | answer_text, confirm? | redirect | Warns if the edited answer adds a number or a forbidden word; "Send anyway" to override |
 | GET /sessions/{id}/next-question | - | done, turn, max_turns, reflect, question_id, area, kind, text | Discovery coach: one open question at a time, at most 3; 409 before answers are confirmed |

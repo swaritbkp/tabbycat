@@ -78,6 +78,8 @@ def _spend_budget() -> bool:
     if sid is None:
         return True
     with _calls_lock:
+        if len(_calls) > 50_000:            # sessions last an evening; drop old counters, never grow forever
+            _calls.clear()
         n = _calls.get(sid, 0)
         if n >= SESSION_BUDGET:
             return False

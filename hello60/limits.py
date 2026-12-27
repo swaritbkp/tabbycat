@@ -44,6 +44,9 @@ class Limiter:
     def allow(self, key: str, limit: int, window: int, now: float | None = None) -> int:
         now = time.monotonic() if now is None else now
         with self._lock:
+            if len(self._hits) > 100_000:     # prune idle keys so memory stays bounded
+                for k in [k for k, v in self._hits.items() if not v or v[-1] <= now - 3600]:
+                    del self._hits[k]
             q = self._hits[key]
             while q and q[0] <= now - window:
                 q.popleft()

@@ -24,6 +24,7 @@ from .llm import current_session
 from .money import parse_money, to_monthly
 from .schemas import (
     AnswersOut,
+    ApproveIn,
     BookingIn,
     BriefOut,
     DiscoveryIn,
@@ -297,15 +298,22 @@ def list_briefs(status: str | None = None):
 
 
 @app.post("/host/briefs/{brief_id}/approve", dependencies=[Depends(host_auth)])
-def approve(brief_id: str, answer_text: str | None = None):
+def approve(brief_id: str, body: ApproveIn | None = None):
+    from .dashboard import check_answer, suggested_answer
+    body = body or ApproveIn()
     try:
         b = _refresh(REPO.brief(brief_id))
     except KeyError:
         raise HTTPException(404, "brief not found")
+    if b["status"] != "draft":
+        raise HTTPException(409, f"already {b['status']}")      # never send twice
     s = _session(b["session_id"])
     contact = REPO.contact(s.session_id)
-    text = answer_text or "\n".join(q["yours"] for q in s.questions if q.get("yours")) or \
-        "Thank you for your question. I'd like to go through it with you in person."
+    text = body.answer_text or suggested_answer(s.session_id)
+    warnings = check_answer(s.session_id, text) if body.answer_text else []
+    if warnings and not body.send_anyway:
+        raise HTTPException(422, {"warnings": warnings})
+    b["approved_answer"] = text
     b["status"] = "approved"
     status = None
     if contact:

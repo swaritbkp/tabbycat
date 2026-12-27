@@ -162,3 +162,14 @@ def test_tracing_step_with_a_fake_tracer(monkeypatch):
     with tr.step("five_answers", age=30):
         pass
     assert seen == {"name": "five_answers", "kind": "chain", "hello60.age": 30}
+
+
+def test_api_approve_checks_edits_and_never_sends_twice():
+    sid = client.post("/sessions/demo/arjun").json()["session_id"]
+    client.post(f"/sessions/{sid}/email", json={"email": "a@example.com", "consent": True})
+    b = next(x for x in client.get("/host/briefs", headers=AUTH).json() if x["session_id"] == sid)
+    url = f"/host/briefs/{b['brief_id']}/approve"
+    bad = client.post(url, headers=AUTH, json={"answer_text": "My advice: expect 15% a year."})
+    assert bad.status_code == 422 and bad.json()["detail"]["warnings"]
+    assert client.post(url, headers=AUTH, json={"answer_text": "Your numbers are in the brief."}).status_code == 200
+    assert client.post(url, headers=AUTH).status_code == 409

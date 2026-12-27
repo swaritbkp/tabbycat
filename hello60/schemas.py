@@ -141,6 +141,11 @@ class NextQuestionOut(BaseModel):
     skippable: bool = True
 
 
+class ApproveIn(BaseModel):
+    answer_text: str | None = Field(default=None, max_length=2000)
+    send_anyway: bool = False          # host saw the warnings and still wants to send
+
+
 class EmailOptIn(BaseModel):
     email: EmailStr
     consent: bool
