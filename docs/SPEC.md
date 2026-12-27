@@ -49,7 +49,7 @@ Everything else (specific funds, stocks, gold timing, loan prepayment, LIC surre
 
 ## 5. Numbers and assumptions
 
-Inflation 6% (health costs 10%). Equity 7 / 10 / 13%, fixed income 5.5 / 6.5 / 7.5% (low, mid, high); the first five years after stopping earn the low band. Emergency fund 3 to 12 months by income type and household (docs/FORMULAS.md, version 3, frozen). **Savings mix from one tap** (hardly any 10%, about a quarter 25%, about half 50%, most 75% in mutual funds or shares); if skipped, **100 minus age, kept between 30% and 70%**; 30 / 70 after stopping work. Money must last to 90. Freedom age is always a range, high band to low band. All in code with unit tests; the model never writes a number.
+Inflation 6% (health costs 10%). Equity 8 / 11 / 13%, fixed income 6 / 7 / 8% (low, mid, high); the first five years after stopping earn the low band. Emergency fund 3 to 12 months by income type and household (docs/FORMULAS.md, version 4, frozen). **Savings mix from one tap** (hardly any 10%, about a quarter 25%, about half 50%, most 75% in mutual funds or shares); if skipped, **100 minus age, kept between 30% and 70%**; 30 / 70 after stopping work. Money must last to 90. Freedom age is always a range, high band to low band. All in code with unit tests; the model never writes a number.
 
 
 ## 6. Compliance and data

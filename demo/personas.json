@@ -18,11 +18,11 @@
    "behaviour": "Wants to start small; afraid of losing money",
    "expected_topic": "sip_enough",
    "outputs": {
-    "sixty_a": "₹10.5 lakh to ₹18.5 lakh",
-    "sixty_b": "₹49.9 lakh to ₹70.1 lakh",
+    "sixty_a": "₹12 lakh to ₹20.7 lakh",
+    "sixty_b": "₹53.7 lakh to ₹75.1 lakh",
     "freedom": "after 75 to after 75",
-    "gap_today": "₹96.6 lakh",
-    "extra_monthly": "₹47,877"
+    "gap_today": "₹84.6 lakh",
+    "extra_monthly": "₹37,746"
    }
   },
   {
@@ -42,11 +42,11 @@
    "behaviour": "Dreams of early freedom; does it herself",
    "expected_topic": "when_stop",
    "outputs": {
-    "sixty_a": "₹59.3 lakh to ₹1.5 crore",
-    "sixty_b": "₹2.4 crore to ₹4.4 crore",
-    "freedom": "63 to after 75",
-    "gap_today": "₹1.9 crore",
-    "extra_monthly": "₹1.1 lakh"
+    "sixty_a": "₹69.8 lakh to ₹1.5 crore",
+    "sixty_b": "₹2.7 crore to ₹4.6 crore",
+    "freedom": "61 to after 75",
+    "gap_today": "₹1.6 crore",
+    "extra_monthly": "₹82,999"
    }
   },
   {
@@ -74,11 +74,11 @@
    },
    "expected_topic": "health_cover",
    "outputs": {
-    "sixty_a": "₹45.8 lakh to ₹84 lakh",
-    "sixty_b": "₹1.7 crore to ₹2.5 crore",
-    "freedom": "after 75 to after 75",
-    "gap_today": "₹2.3 crore",
-    "extra_monthly": "₹1.3 lakh",
+    "sixty_a": "₹51.8 lakh to ₹90.8 lakh",
+    "sixty_b": "₹1.8 crore to ₹2.6 crore",
+    "freedom": "74 to after 75",
+    "gap_today": "₹2 crore",
+    "extra_monthly": "₹1.1 lakh",
     "emergency": "3 months, ₹1.6 lakh",
     "term_gap": "not given yet",
     "health_suggested": "₹10 lakh",
@@ -112,11 +112,11 @@
    },
    "expected_topic": null,
    "outputs": {
-    "sixty_a": "₹52.8 lakh to ₹82.7 lakh",
-    "sixty_b": "₹1.8 crore to ₹2.4 crore",
+    "sixty_a": "₹58.4 lakh to ₹90.1 lakh",
+    "sixty_b": "₹1.9 crore to ₹2.5 crore",
     "freedom": "after 75 to after 75",
-    "gap_today": "₹2.6 crore",
-    "extra_monthly": "₹1.5 lakh",
+    "gap_today": "₹2.3 crore",
+    "extra_monthly": "₹1.2 lakh",
     "emergency": "4 months, ₹2.8 lakh",
     "term_gap": "₹0",
     "health_suggested": "₹30 lakh",
@@ -151,13 +151,13 @@
    },
    "expected_topic": "term_cover",
    "outputs": {
-    "sixty_a": "₹85.7 lakh to ₹1.8 crore",
-    "sixty_b": "₹2.2 crore to ₹3.7 crore",
-    "freedom": "63 to after 75",
-    "gap_today": "₹1.6 crore",
-    "extra_monthly": "₹85,539",
+    "sixty_a": "₹97.7 lakh to ₹1.8 crore",
+    "sixty_b": "₹2.4 crore to ₹3.8 crore",
+    "freedom": "62 to after 75",
+    "gap_today": "₹1.3 crore",
+    "extra_monthly": "₹60,363",
     "emergency": "4 months, ₹4.1 lakh",
-    "term_gap": "₹97.2 lakh",
+    "term_gap": "₹92.5 lakh",
     "health_suggested": "₹30 lakh",
     "emi_share": "not given yet"
    }
@@ -179,11 +179,11 @@
    "behaviour": "Stretched; distrusts sales calls",
    "expected_topic": null,
    "outputs": {
-    "sixty_a": "₹18.9 lakh to ₹26.9 lakh",
-    "sixty_b": "₹42.3 lakh to ₹54.5 lakh",
+    "sixty_a": "₹20.4 lakh to ₹28.8 lakh",
+    "sixty_b": "₹44.7 lakh to ₹57.3 lakh",
     "freedom": "after 75 to after 75",
-    "gap_today": "₹1.3 crore",
-    "extra_monthly": "₹80,220"
+    "gap_today": "₹1.2 crore",
+    "extra_monthly": "₹66,612"
    }
   },
   {
@@ -204,10 +204,10 @@
    "expected_topic": "savings_alone",
    "outputs": {
     "sixty_a": "₹1.2 crore to ₹1.6 crore",
-    "sixty_b": "₹1.6 crore to ₹2.1 crore",
-    "freedom": "68 to after 75",
-    "gap_today": "₹1.5 crore",
-    "extra_monthly": "₹1.2 lakh"
+    "sixty_b": "₹1.7 crore to ₹2.2 crore",
+    "freedom": "67 to after 75",
+    "gap_today": "₹1.2 crore",
+    "extra_monthly": "₹91,560"
    }
   },
   {
@@ -227,11 +227,11 @@
    "behaviour": "Safety first; fears market falls",
    "expected_topic": "inflation",
    "outputs": {
-    "sixty_a": "₹1.1 crore to ₹1.4 crore",
-    "sixty_b": "₹1.2 crore to ₹1.5 crore",
-    "freedom": "68 to after 75",
-    "gap_today": "₹1.4 crore",
-    "extra_monthly": "₹2.2 lakh"
+    "sixty_a": "₹1.2 crore to ₹1.4 crore",
+    "sixty_b": "₹1.3 crore to ₹1.5 crore",
+    "freedom": "66 to 75",
+    "gap_today": "₹1.2 crore",
+    "extra_monthly": "₹1.8 lakh"
    }
   },
   {
@@ -255,11 +255,11 @@
     "monthly_income": 25000
    },
    "outputs": {
-    "sixty_a": "₹3.4 lakh to ₹5.9 lakh",
-    "sixty_b": "₹17.3 lakh to ₹24.3 lakh",
+    "sixty_a": "₹3.8 lakh to ₹6.6 lakh",
+    "sixty_b": "₹18.6 lakh to ₹26.1 lakh",
     "freedom": "after 75 to after 75",
-    "gap_today": "₹78.5 lakh",
-    "extra_monthly": "₹35,388",
+    "gap_today": "₹71 lakh",
+    "extra_monthly": "₹28,065",
     "emergency": "3 to 12 months, ₹54,000 to ₹2.2 lakh",
     "term_gap": "not given yet",
     "health_suggested": "not given yet",
@@ -295,11 +295,11 @@
     "health_own": 0
    },
    "outputs": {
-    "sixty_a": "₹26.2 lakh to ₹44.7 lakh",
-    "sixty_b": "₹85 lakh to ₹1.2 crore",
+    "sixty_a": "₹29.2 lakh to ₹47.9 lakh",
+    "sixty_b": "₹91.2 lakh to ₹1.3 crore",
     "freedom": "after 75 to after 75",
-    "gap_today": "₹2.9 crore",
-    "extra_monthly": "₹1.5 lakh",
+    "gap_today": "₹2.6 crore",
+    "extra_monthly": "₹1.2 lakh",
     "emergency": "6 months, ₹5.6 lakh",
     "term_gap": "not given yet",
     "health_suggested": "₹30 lakh",
@@ -333,10 +333,10 @@
    },
    "outputs": {
     "sixty_a": "₹1.2 crore to ₹1.3 crore",
-    "sixty_b": "₹1.2 crore to ₹1.3 crore",
-    "freedom": "65 to 71",
-    "gap_today": "₹74.8 lakh",
-    "extra_monthly": "₹2.2 lakh",
+    "sixty_b": "₹1.3 crore to ₹1.4 crore",
+    "freedom": "64 to 69",
+    "gap_today": "₹56.6 lakh",
+    "extra_monthly": "₹1.7 lakh",
     "emergency": "6 months, ₹3.6 lakh",
     "term_gap": "not given yet",
     "health_suggested": "₹25 lakh",
@@ -372,13 +372,13 @@
     "health_own": 0
    },
    "outputs": {
-    "sixty_a": "₹17.3 lakh to ₹26 lakh",
-    "sixty_b": "₹39.7 lakh to ₹52.8 lakh",
+    "sixty_a": "₹19 lakh to ₹28.1 lakh",
+    "sixty_b": "₹42.3 lakh to ₹55.9 lakh",
     "freedom": "after 75 to after 75",
-    "gap_today": "₹1.1 crore",
-    "extra_monthly": "₹62,680",
+    "gap_today": "₹96.5 lakh",
+    "extra_monthly": "₹51,253",
     "emergency": "9 months, ₹4 lakh",
-    "term_gap": "₹52.2 lakh",
+    "term_gap": "₹49 lakh",
     "health_suggested": "₹20 lakh",
     "emi_share": "not given yet"
    }
@@ -413,11 +413,11 @@
     "income_type": "salaried"
    },
    "outputs": {
-    "sixty_a": "₹2.7 crore to ₹4.9 crore",
-    "sixty_b": "₹4.1 crore to ₹6.7 crore",
-    "freedom": "54 to 70",
-    "gap_today": "₹86.8 lakh",
-    "extra_monthly": "₹63,922",
+    "sixty_a": "₹3 crore to ₹5.1 crore",
+    "sixty_b": "₹4.5 crore to ₹7 crore",
+    "freedom": "54 to 65",
+    "gap_today": "₹23 lakh",
+    "extra_monthly": "₹16,029",
     "emergency": "4 months, ₹4.8 lakh",
     "term_gap": "₹0",
     "health_suggested": "₹30 lakh",
@@ -448,11 +448,11 @@
     "monthly_income": 55000
    },
    "outputs": {
-    "sixty_a": "₹21.2 lakh to ₹49.6 lakh",
-    "sixty_b": "₹71.6 lakh to ₹1.3 crore",
-    "freedom": "after 75 to after 75",
-    "gap_today": "₹1.4 crore",
-    "extra_monthly": "₹52,307",
+    "sixty_a": "₹24.8 lakh to ₹52.4 lakh",
+    "sixty_b": "₹78.9 lakh to ₹1.3 crore",
+    "freedom": "75 to after 75",
+    "gap_today": "₹1.2 crore",
+    "extra_monthly": "₹38,708",
     "emergency": "9 months, ₹3.6 lakh",
     "term_gap": "not given yet",
     "health_suggested": "₹10 lakh",
@@ -490,13 +490,13 @@
     "health_own": 0
    },
    "outputs": {
-    "sixty_a": "₹10.8 lakh to ₹15.7 lakh",
-    "sixty_b": "₹22.5 lakh to ₹29.5 lakh",
+    "sixty_a": "₹11.8 lakh to ₹16.9 lakh",
+    "sixty_b": "₹23.9 lakh to ₹31.1 lakh",
     "freedom": "after 75 to after 75",
-    "gap_today": "₹1.8 crore",
-    "extra_monthly": "₹1.1 lakh",
+    "gap_today": "₹1.6 crore",
+    "extra_monthly": "₹92,461",
     "emergency": "6 months, ₹7.2 lakh",
-    "term_gap": "₹87.6 lakh",
+    "term_gap": "₹84.8 lakh",
     "health_suggested": "₹30 lakh",
     "emi_share": "54% (stress)"
    }
@@ -528,8 +528,8 @@
     "income_type": "salaried"
    },
    "outputs": {
-    "sixty_a": "₹8 crore to ₹14 crore",
-    "sixty_b": "₹9.3 crore to ₹15.6 crore",
+    "sixty_a": "₹8.9 crore to ₹14.5 crore",
+    "sixty_b": "₹10.2 crore to ₹16.1 crore",
     "freedom": "45 to 45",
     "gap_today": "₹0",
     "extra_monthly": "₹0",
@@ -567,11 +567,11 @@
     "health_own": 0
    },
    "outputs": {
-    "sixty_a": "₹52 lakh to ₹1.1 crore",
-    "sixty_b": "₹1.5 crore to ₹2.4 crore",
-    "freedom": "72 to after 75",
-    "gap_today": "₹2.3 crore",
-    "extra_monthly": "₹1.2 lakh",
+    "sixty_a": "₹59.4 lakh to ₹1.1 crore",
+    "sixty_b": "₹1.6 crore to ₹2.5 crore",
+    "freedom": "70 to after 75",
+    "gap_today": "₹1.9 crore",
+    "extra_monthly": "₹88,688",
     "emergency": "6 months, ₹3.9 lakh",
     "term_gap": "not given yet",
     "health_suggested": "₹20 lakh",

@@ -69,9 +69,9 @@ def test_result_carries_the_step_up_range_for_the_switch():
     sid = client.post("/sessions/demo/riya").json()["session_id"]
     r = client.post(f"/sessions/{sid}/confirm").json()
     assert r["age"] == 26 and r["stop_age"] == 45
-    assert r["freedom_step_up_earliest"] == 49 and r["freedom_step_up_latest"] == 60
-    assert r["freedom_earliest"] == 63 and r["freedom_latest"] is None
-    assert round(r["extra_monthly"]) == 109942 and r["gap_today"] > 0
+    assert r["freedom_step_up_earliest"] == 48 and r["freedom_step_up_latest"] == 57
+    assert r["freedom_earliest"] == 61 and r["freedom_latest"] is None
+    assert round(r["extra_monthly"]) == 82999 and r["gap_today"] > 0
 
 
 def test_scripts_are_compressed_for_slow_phones():

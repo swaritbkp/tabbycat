@@ -55,7 +55,7 @@ Welcome            Question (1 of 5)       Read-back              Sixty
 | to Sixty.    |   | spend in a   |        | Save   ₹30,000 edit |  | At 60 you'd have      |
 |              |   | month?       |        | Saved  ₹3,00,000    |  | ₹59 lakh–₹1.5 crore   |
 | 5 questions, |   | [ 45k      ] |        | Stop   45     edit  |  | Work becomes optional |
-| about 90 sec |   | ₹45,000 a month       |              |       | 63 to after 75        |
+| about 90 sec |   | ₹45,000 a month       |              |       | 61 to after 75        |
 |              |   | [month|year] |        |              |       | [ ] Raise saving 10%  |
 | [Start]      |   | why we ask   |        | [That's right]|      | Ask / Money check     |
 +--------------+   +--[Next]------+        +--------------+       +--[Book a call]-------+

@@ -24,8 +24,8 @@ from hello60.calc import (
 
 
 def test_blended_bands():
-    assert [round(blended(b, 0.5), 4) for b in ("low", "mid", "high")] == [0.0625, 0.0825, 0.1025]
-    assert [round(blended(b, 0.3), 4) for b in ("low", "mid", "high")] == [0.0595, 0.0755, 0.0915]
+    assert [round(blended(b, 0.5), 4) for b in ("low", "mid", "high")] == [0.07, 0.09, 0.105]
+    assert [round(blended(b, 0.3), 4) for b in ("low", "mid", "high")] == [0.066, 0.082, 0.095]
 
 
 def test_step_up_zero_matches_annuity():

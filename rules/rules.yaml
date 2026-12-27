@@ -314,13 +314,15 @@ rules:
 - id: R-RETURN-BANDS
   type: assumption
   status: draft
-  text: 'Hello60 uses wide return bands: shares 7% to 13% a year (10% middle) and fixed income 5.5% to 7.5% (6.5%
+  text: 'Hello60 uses wide return bands: shares 8% to 13% a year (11% middle) and fixed income 6% to 8% (7%
     middle), because long-run results vary a lot by starting date.'
   source: Hello60 assumption, informed by NSE index data
   source_url: https://www.niftyindices.com/Factsheet/Ind_Nifty50.pdf
-  evidence: Nifty 50 total return 12.57% a year over 5 years to Nov 30, 2026; Nifty 50 20-year rolling CAGR fell
-    below 10% in FY26 (Finnovate).
-  checked_on: '2026-12-27'
+  evidence: Nifty 50 total return 12.57% a year over 5 years to Nov 30, 2026 (NSE factsheet), 12.44% over 20 years
+    and 12.26% over 15 years to Feb 2026 (NSE Indices); the worst 10-year run was 6.4% to Mar 2020. Middle band set
+    about 1% below for fund costs. Fixed income, SBI FD 6.05% to 6.65% (Dec 15, 2026), PPF 7.1%, 10-year bond
+    7.27%, EPF 8.25%. Approved by Swarit on Dec 28, 2026.
+  checked_on: '2026-12-28'
   check_next: Review once a year.
 - id: R-RETIRE-SPEND
   type: method

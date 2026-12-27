@@ -1,15 +1,16 @@
-# Hello60 assumptions, version 3 (Dec 27, 2026), frozen: docs/FORMULAS.md and docs/SPEC.md state these values
+# Hello60 assumptions, version 4 (Dec 28, 2026), frozen: docs/FORMULAS.md and docs/SPEC.md state these values
 # and tests/test_docs_match.py fails if they drift. Version 3 = version 2 values + Pankaj's rules (nothing assumed,
-# spend includes EMIs, hand-off when saving can't close the gap). Shown on screen as illustrations, not promises.
+# spend includes EMIs, hand-off when saving can't close the gap). Version 4 (Swarit's yes, Dec 28) = return bands
+# refreshed from market data: shares 8/11/13%, fixed income 6/7/8%. Shown on screen as illustrations, not promises.
 # Each block names the rule in rules/rules.yaml that explains and sources it. Tests pin the defaults.
-version: 3
+version: 4
 inflation: 0.06                 # living costs a year. R-INFLATION-6 (CPI 6.17% in Nov 2026)
 medical_inflation: 0.10         # health costs a year, long run. R-MEDICAL-INFLATION (Aon: 13% 2025, 11.5% 2026)
 medical_share: 0.08             # share of retirement spending that is health costs. R-RETIRE-SPEND
-# Return bands, a year. R-RETURN-BANDS. Wide on purpose: Nifty 50's 20-year CAGR fell below 10% in FY26,
-# its 5-year total return was 12.6% to Nov 2026.
-equity:  {low: 0.07,  mid: 0.10,  high: 0.13}
-fixed:   {low: 0.055, mid: 0.065, high: 0.075}  # EPF, PPF, FD, debt funds; EPF 8.25% treated as upside
+# Return bands, a year. R-RETURN-BANDS. Nifty 50 total return 12.4% over 20 years, 12.3% over 15 (NSE, to Feb 2026),
+# 12.6% over 5 (to Nov 2026); middle = about 1% below that for fund costs; low = near the worst 10-year run (6.4%).
+equity:  {low: 0.08,  mid: 0.11,  high: 0.13}
+fixed:   {low: 0.06,  mid: 0.07,  high: 0.08}   # SBI FD 6.05-6.65%, PPF 7.1%, 10-year bond 7.27%, EPF 8.25% (Dec 2026)
 equity_chips: {hardly_any: 0.10, about_a_quarter: 0.25, about_half: 0.50, most: 0.75}
 equity_fallback_rule: "100_minus_age"
 equity_fallback_min: 0.30
@@ -35,7 +36,7 @@ term:
   min_years: 10
   max_years: 30
   unknown_years: 20             # dependants but youngest age not given
-  discount: 0.065               # conservative return on the payout (fixed-income middle)
+  discount: 0.07                # conservative return on the payout (fixed-income middle)
 
 # Health cover. R-HEALTH-SIZE. Total cover suggested by city tier and family; own base cover kept even with an
 # employer policy, since employer cover ends with the job.

@@ -3,7 +3,10 @@
 
 
 
-## 0.9.3 (Dec 28, 2026): market facts in the chat
+## 0.9.3 (Dec 28, 2026): market facts in the chat, return bands refreshed
+- Return bands refreshed from market data on Swarit's yes (assumptions version 4): shares 8 / 11 / 13% (was 7 / 10 /
+  13%), fixed income 6 / 7 / 8% (was 5.5 / 6.5 / 7.5%); the term-cover discount follows the fixed-income middle (7%).
+  Sources in rules/rules.yaml (R-RETURN-BANDS). Every worked example, persona and golden test recomputed.
 - The agent answers "where is the Nifty?", "what's the repo rate?" and similar with facts only: live Nifty and Sensex
   level, day and year change (Yahoo Finance, no key, may be delayed up to 15 minutes, cached five minutes, three-second
   timeout, paused after a failure), and dated rates from config/market_facts.yaml (repo, CPI, PPF, EPF, SBI FD,

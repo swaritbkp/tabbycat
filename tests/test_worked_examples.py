@@ -1,4 +1,4 @@
-"""Golden numbers from docs/FORMULAS.md (version 2). If one fails, fix the doc or the code, never just the number.
+"""Golden numbers from docs/FORMULAS.md (version 4). If one fails, fix the doc or the code, never just the number.
 Each value was also re-computed by the independent implementation in test_independent.py."""
 import json
 from pathlib import Path
@@ -61,26 +61,26 @@ def test_ex3_ex4_ex6_growth():
 def test_ex5_corpus_with_sequence_and_medical():
     p = Person(30, 50_000, 0, 0)
     assert r(annual_spend_at(p, 60, 60)) == 40_07_978
-    assert r(corpus_needed(p, 60, "mid")) == 12_10_36_557
-    assert r(todays_rupees(corpus_needed(p, 60, "mid"), 30)) == 2_10_73_691
+    assert r(corpus_needed(p, 60, "mid")) == 11_10_95_425
+    assert r(todays_rupees(corpus_needed(p, 60, "mid"), 30)) == 1_93_42_839
 
 
 def test_ex7_riya_sixty():
     a, b = sixty(RIYA), sixty(RIYA, STEP_UP)
-    assert (r(a["low"]), r(a["mid"]), r(a["high"])) == (59_25_264, 92_33_152, 1_46_19_559)
-    assert (r(b["low"]), r(b["mid"]), r(b["high"])) == (2_44_11_972, 3_22_11_935, 4_37_32_091)
+    assert (r(a["low"]), r(a["mid"]), r(a["high"])) == (69_82_445, 1_09_51_809, 1_54_97_977)
+    assert (r(b["low"]), r(b["mid"]), r(b["high"])) == (2_69_96_067, 3_60_06_066, 4_55_24_900)
 
 
 def test_ex8_riya_freedom_and_gap():
     f = freedom_range(RIYA)
-    assert (f["earliest"], f["mid"], f["latest"]) == (63, 74, None)
+    assert (f["earliest"], f["mid"], f["latest"]) == (61, 70, None)
     assert (freedom_age(RIYA, "high", STEP_UP), freedom_age(RIYA, "mid", STEP_UP),
-            freedom_age(RIYA, "low", STEP_UP)) == (49, 54, 60)
-    assert r(wealth_at(RIYA, 74, "mid")) == 21_23_19_767 and r(corpus_needed(RIYA, 74, "mid")) == 20_93_84_460
-    assert r(wealth_at(RIYA, 73, "mid")) == 19_57_93_394 and r(corpus_needed(RIYA, 73, "mid")) == 20_70_69_245
+            freedom_age(RIYA, "low", STEP_UP)) == (48, 52, 57)
+    assert r(wealth_at(RIYA, 70, "mid")) == 19_36_88_277 and r(corpus_needed(RIYA, 70, "mid")) == 18_54_78_421
+    assert r(wealth_at(RIYA, 69, "mid")) == 17_73_51_980 and r(corpus_needed(RIYA, 69, "mid")) == 18_07_64_294
     g = gap_to_goal(RIYA)
-    assert (r(g["need"]), r(g["have"]), r(g["gap"])) == (7_54_52_580, 1_72_37_902, 5_82_14_677)
-    assert r(g["gap_today"]) == 1_92_40_708 and r(g["extra_monthly"]) == 1_09_942
+    assert (r(g["need"]), r(g["have"]), r(g["gap"])) == (6_64_76_778, 1_87_81_886, 4_76_94_893)
+    assert r(g["gap_today"]) == 1_57_63_783 and r(g["extra_monthly"]) == 82_999
 
 
 def test_ex9_arjun_cash_and_debt():
@@ -92,8 +92,8 @@ def test_ex9_arjun_cash_and_debt():
 
 def test_ex10_arjun_term_and_health():
     t = term_need(ARJUN)
-    assert (t["years"], t["family_annual"], r(t["pv_family"])) == (20, 5_76_000, 1_10_20_386)
-    assert (r(t["need"]), r(t["gap"])) == (1_47_20_386, 97_20_386)
+    assert (t["years"], t["family_annual"], r(t["pv_family"])) == (20, 5_76_000, 1_05_52_338)
+    assert (r(t["need"]), r(t["gap"])) == (1_42_52_338, 92_52_338)
     h = health_need(ARJUN)
     assert (h["suggested"], h["own_base"], h["own_gap"], h["total_gap"], h["topup"]) == (
         30_00_000, 10_00_000, 10_00_000, 25_00_000, 20_00_000)
@@ -103,7 +103,7 @@ def test_ex11_kavita_single_parent():
     k = persona("kavita")
     assert idle_cash(k)["months"] == "9" and idle_cash(k)["short"] == 2_55_000
     t = term_need(k)
-    assert (t["years"], r(t["need"]), r(t["gap"]), r(t["hlv"])) == (19, 77_20_239, 52_20_239, 1_39_21_628)
+    assert (t["years"], r(t["need"]), r(t["gap"]), r(t["hlv"])) == (19, 74_02_841, 49_02_841, 1_32_12_459)
     s = spend_at_stop(k)
     assert s["child_costs_end"] and s["retire_base_today"] == 33_000
     h = health_need(k)
@@ -122,13 +122,13 @@ def test_ex12_vikas_overspends_and_suresh_emis():
 def test_ex13_rajesh_near_retirement():
     rj = persona("rajesh")
     f = freedom_range(rj)
-    assert (f["earliest"], f["mid"], f["latest"]) == (65, 68, 71)
+    assert (f["earliest"], f["mid"], f["latest"]) == (64, 66, 69)
     g = gap_to_goal(rj)
-    assert r(g["gap_today"]) == 74_84_411 and r(g["extra_monthly"]) == 2_22_783
+    assert r(g["gap_today"]) == 56_59_556 and r(g["extra_monthly"]) == 1_66_990
 
 
 def test_ex14_ananya_already_free_and_tanvi_no_dependants():
     an = persona("ananya")
-    assert already_free(an) and r(corpus_needed(an, 44, "low")) == 5_03_35_512
+    assert already_free(an) and r(corpus_needed(an, 44, "low")) == 4_36_80_782
     tv = persona("tanvi")
     assert term_need(tv)["need"] == 0 and idle_cash(tv)["months"] == "6"

@@ -36,7 +36,7 @@ def test_emergency_table_matches():
 
 
 def test_versions_and_inflation_match():
-    assert f"version {A['version']}" in FORMULAS and A["version"] == 3
+    assert f"version {A['version']}" in FORMULAS and A["version"] == 4
     assert f"Inflation {pct(A['inflation'])}%" in SPEC
     assert re.search(rf"\| Inflation, living costs \| {pct(A['inflation'])}% a year", FORMULAS)
     assert "EMIs not included" not in SPEC and "spend + EMIs" not in FORMULAS
