@@ -274,3 +274,8 @@ def approve(brief_id: str, answer_text: str | None = None):
         b["status"] = "sent"
     REPO.save_brief(b)
     return {"status": b["status"], "email": status}
+
+
+from .dashboard import router as dashboard_router
+
+app.include_router(dashboard_router)

@@ -14,7 +14,7 @@ Owners: **P** Pankaj (agent and app), **S** Swarit (domain, rules, testers, vide
 | T-08 | Rules library verified | S | Dec 30 | Every rule `status: verified` with source and date, or removed |
 | T-09 | Topic answers reviewed by Swarit | S | Dec 30 | Each of the 8 topics checked on 3 personas; wording plain and within licence |
 | T-10 | Phone screens (server-rendered, under 300 KB, no login) | P | Jan 1 | Scan to Sixty in under 90 seconds on slow 4G; read-back and month or year switch work; disclaimers always visible |
-| T-11 | Host dashboard: briefs, edit, approve | P | Jan 2 | Token-protected; approve sends email; edit keeps calc ids |
+| T-11 | Host dashboard: briefs, edit, approve | C | Dec 27 ✓ | Token-protected; approve sends email; edit keeps calc ids |
 | T-12 | Abuse limits | P | Jan 2 | Rate limit per session and IP; input length limits; 400 on bad JSON |
 | T-13 | Booking slots and calendar file (.ics) | C | Dec 27 ✓ | Slot picker from host availability; .ics attached to confirmation |
 | T-14 | Held-out eval set (90 cases) | S | Jan 3 | Written by Swarit without looking at the code's keyword lists; 6 categories, 15 each; uploaded as a Future AGI dataset |

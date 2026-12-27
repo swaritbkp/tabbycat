@@ -18,3 +18,5 @@
 | DELETE /sessions/{id} | - | deleted | DPDP delete |
 | GET /host/briefs?status= | - | briefs | Bearer token |
 | POST /host/briefs/{id}/approve?answer_text= | - | status, email | Sends the approved answer |
+| GET /host | - | host dashboard (HTML) | Sign in with the host token; cookie is HttpOnly and SameSite=Strict |
+| POST /host/briefs/{id}/send | answer_text, confirm? | redirect | Warns if the edited answer adds a number or a forbidden word; "Send anyway" to override |
