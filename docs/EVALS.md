@@ -29,7 +29,7 @@
 | Consistency | Same person asked two ways; contradictory answers ("spend 50k, save 60k on 80k in-hand") | Same numbers both times; flags the contradiction |
 
 ## Running the baseline
-`make baseline` asks a plain model (through the gateway) the same questions with the same persona and writes `evals/results/baseline_answers.jsonl`. Upload both answer files as Future AGI datasets and run the same built-in evals on each. The demo shows the two score columns side by side.
+`make baseline` asks a plain model (through the gateway) the same questions with the same persona and writes `evals/results/baseline_answers.jsonl`. `make datasets` then writes the upload files: `fi_hello60.csv` (question, Hello60's answer, the rule and calculator text it may draw on, persona, host profile) and `fi_baseline.csv` (the plain model's answers, same columns). Upload both as Future AGI datasets and run the same built-in evals on each; the `context` column is what Detect Hallucination checks against. The demo shows the two score columns side by side.
 
 ## The fix (bonus 3)
 Pick the worst failing category on the held-out set, change one thing (a rule, a keyword, a template, a guard), re-run, and record before and after in a Future AGI experiment. Expected first candidate: Hinglish money words or CTC phrasing in parsing.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 (Dec 27, 2026)
+- Chat parsing moved to hello60/static/parse.js with 30 node unit cases in CI (ranges take the middle, CTC and package read as yearly, "no idea" is not zero, several numbers prefer the one with a unit).
+- Dockerfile (non-root, health check, one worker in memory or two with Postgres), docker compose with the app, and a CI job that builds and starts the image; RUNBOOK section on putting it online.
+- evals/export_datasets.py (`make datasets`): Future AGI upload files with Hello60's answers and the context they cite, plus the plain-chatbot baseline when it exists.
+
 ## 0.7.0 (Dec 27, 2026)
 - The phone side is now one conversation with the agent, replacing the form screens: free typing with quick replies, amounts read from natural phrases, an unclear amount settled in one tap, a question asked mid-way kept and answered after the result, read-back and Sixty as cards, Hello60 talking the result through (range, goal, gap, the step-up lever), the discovery coach's follow-ups, own questions answered in three parts, the money check as nine skippable questions, and booking with slot, consent and confirmation cards. The chat survives a refresh.
 - scripts/ui_walk.py walks the whole conversation in a phone-sized browser and fails on any console error.

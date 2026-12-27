@@ -7,7 +7,15 @@ For the distributor, RM or adviser running an event, and whoever sets Hello60 up
 2. **Set your hours.** Edit `config/host_availability.yaml`: the weekly windows when you can meet, slot length, how far ahead slots start.
 3. **Check the rules.** In `rules/rules.yaml`, any rule with `valid_until` in the past needs a fresh figure (the PPF rate is set by quarter). Rules marked `draft` still show; verify them and set `status: verified`, `verified_by` and `verified_on`.
 4. **Start and check.** `make run`, then open `/ready`. `ready: true` means config and storage are fine. Anything under `degraded` (no model key, tracing off, email printed) still works, just more simply.
-5. **Make the QR.** Point it at the attendee page for this event, for example `/sessions?event_id=chd-2027-01-10`.
+5. **Make the QR.** Point it at the event's chat page, for example `https://<your-host>/e/chd-2027-01-10`. The event id is letters, digits, dashes and underscores, up to 40 characters.
+
+## Putting it online (the live link)
+The repo has a `Dockerfile` (non-root, health check, one worker in memory or two with Postgres) and CI builds and starts it on every push.
+1. **Any Docker host** (Render, Railway, Fly.io, a VM): create a web service from this repo's `Dockerfile`; the app listens on `$PORT` (default 8000).
+2. **Add Postgres** and set `DATABASE_URL`; the schema is applied on start. Without it, sessions live in memory and a restart clears them.
+3. **Set the environment**: the host settings above, `HELLO60_HTTPS=1` and `HELLO60_TRUST_PROXY=1` behind the host's HTTPS proxy, and the Future AGI keys from docs/FUTURE_AGI_SETUP.md.
+4. **Check**: `/ready` shows `ready: true`; open `/e/<event-id>` on a phone and run one sample person from the menu.
+Locally the same stack runs with `docker compose up --build`.
 
 ## During the event
 - People scan, answer five questions, see their ranges, ask a question and may answer up to three planner-style questions.

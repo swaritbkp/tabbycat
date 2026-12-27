@@ -1,7 +1,16 @@
+# Local stack: docker compose up --build  (app on http://localhost:8000, Postgres for sessions)
 services:
   db:
     image: postgres:16
     environment: {POSTGRES_USER: hello60, POSTGRES_PASSWORD: hello60, POSTGRES_DB: hello60}
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U hello60"], interval: 3s, retries: 20}
+  app:
+    build: .
+    ports: ["8000:8000"]
+    env_file: [{path: .env, required: false}]
+    environment:
+      DATABASE_URL: postgresql://hello60:hello60@db:5432/hello60
+    depends_on: {db: {condition: service_healthy}}
 volumes: {pgdata: {}}

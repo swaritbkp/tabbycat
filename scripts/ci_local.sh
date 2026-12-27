@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 echo "== lint";        ruff check .
 echo "== config";      python3 -m hello60.config_check
 echo "== docs";        python3 scripts/check_docs.py
+echo "== chat parser"; node --test tests/js/parse.test.mjs | grep -E "^# (pass|fail)"
 echo "== tests";       python3 -m pytest -q
 if [ -n "${TEST_DATABASE_URL:-}" ]; then
   echo "== tests on Postgres"; DATABASE_URL="$TEST_DATABASE_URL" python3 -m pytest -q

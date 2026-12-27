@@ -16,6 +16,8 @@ jobs:
         run: python -m hello60.config_check
       - name: docs match the code
         run: python scripts/check_docs.py
+      - name: Chat parser tests (node)
+        run: node --test tests/js/parse.test.mjs
 
   test:
     runs-on: ubuntu-latest
@@ -53,3 +55,18 @@ jobs:
       - name: no secrets committed
         run: |
           ! grep -rnE "(sk-[A-Za-z0-9]{20,}|sk-agentcc-[A-Za-z0-9_-]{8,}|FI_(API|SECRET|GATEWAY)_KEY=[A-Za-z0-9])" --include=*.py --include=*.yaml --include=*.yml --include=*.md --include=*.toml . || (echo "possible secret committed"; exit 1)
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build the image
+        run: docker build -t hello60:ci .
+      - name: the image starts and is ready
+        run: |
+          docker run -d --name h60 -p 8000:8000 hello60:ci
+          for i in $(seq 1 30); do curl -fs localhost:8000/ready && break; sleep 1; done
+          curl -fs localhost:8000/ready
+          curl -fs localhost:8000/ -o /dev/null
+          test "$(docker inspect -f '{{.Config.User}}' hello60:ci)" = "app"
+
