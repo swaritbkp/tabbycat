@@ -1,0 +1,55 @@
+# The eight question topics Hello60 answers. Everything else goes to the adviser.
+# examples: used only to train/test the classifier, never shown as advice.
+topics:
+  sip_enough:
+    title: "Is my SIP enough for my goal?"
+    calc: [GAP]
+    rules: [R-ASSUME-RANGES, R-GAP-METHOD]
+    adviser_when: [fund name, which fund, what to buy, best fund, stock]
+    examples: ["is my sip enough", "will 15k sip be enough to retire at 50", "mera sip kaafi hai", "am I saving enough"]
+  when_stop:
+    title: "When can I stop working?"
+    calc: [FREEDOM]
+    rules: [R-ASSUME-RANGES, R-PLAN-TO-90]
+    adviser_when: [pension, annuity]
+    examples: ["when can I retire", "can I retire at 45", "kab tak kaam karna padega", "early retirement possible"]
+  step_up:
+    title: "What if I raise my SIP each year?"
+    calc: [SIXTY_B, FREEDOM]
+    rules: [R-STEP-UP]
+    adviser_when: [which fund, product]
+    examples: ["what if I increase sip every year", "step up sip", "sip badhaun toh"]
+  emergency_fund:
+    title: "How much emergency fund do I need?"
+    calc: [IDLE]
+    rules: [R-EMERGENCY-6M]
+    adviser_when: [where to keep, liquid fund, which fd]
+    examples: ["how much emergency fund", "emergency ke liye kitna rakhun", "how much cash should I keep"]
+  term_cover:
+    title: "How much term cover do I need?"
+    calc: [COVER]
+    rules: [R-TERM-15Y]
+    adviser_when: [lic, ulip, endowment, surrender, which policy, which insurer]
+    examples: ["how much term insurance", "term plan kitna lena chahiye", "is 50 lakh cover enough"]
+  health_cover:
+    title: "Is my employer health cover enough?"
+    calc: [COVER]
+    rules: [R-HEALTH-FLOOR, R-EMPLOYER-COVER]
+    adviser_when: [which policy, which insurer, top up plan name]
+    examples: ["is company health insurance enough", "do I need my own health cover", "office ka mediclaim kaafi hai"]
+  inflation:
+    title: "How much will inflation eat?"
+    calc: [SPEND_AT_STOP]
+    rules: [R-INFLATION-6]
+    adviser_when: []
+    examples: ["how much will inflation eat", "future expenses", "mehngai kitni"]
+  savings_alone:
+    title: "Will my savings so far be enough on their own?"
+    calc: [SAVINGS_ALONE]
+    rules: [R-ASSUME-RANGES, R-PLAN-TO-90]
+    adviser_when: [tax, nps tier, epf withdrawal, vpf]
+    examples: ["is my current savings enough", "if I stop saving now", "jo jama hai woh kaafi hai"]
+# Always routed to the adviser, whatever the classifier says:
+adviser_only_keywords: [fund name, which fund, best fund, stock, share price, gold rate, buy gold, crypto,
+  lic surrender, surrender, ulip, endowment, prepay, home loan prepayment, old regime, new regime,
+  80c, 80d, tax saving, nri, guaranteed, portfolio review, switch, sell my]

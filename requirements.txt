@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2.6
+email-validator>=2.1
+pyyaml>=6.0
+httpx>=0.27
+pytest>=8
+# optional: fi-instrumentation-otel (tracing), psycopg[binary] (Postgres)

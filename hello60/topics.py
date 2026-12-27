@@ -1,0 +1,138 @@
+"""Ask your own question: classify into one of eight topics, then answer in three parts.
+
+general: what is generally true, from the rules library (cited)
+yours:   what the person's own numbers show, from the calculators (cited by calc id)
+adviser: what needs the adviser
+Out-of-topic or adviser-only questions get only the adviser part, and the question goes to the brief.
+"""
+from __future__ import annotations
+
+import re
+
+from . import calc, settings
+from .guard import looks_like_injection
+from .llm import classify_llm, word_answer
+from .money import words_inr
+from .schemas import AnswerPart, TopicAnswerOut
+
+LLM_MIN_CONFIDENCE = 0.6
+KEYWORD_MIN_SCORE = 0.34
+def adviser_part_text() -> str:
+    host = settings.active_profile()["host_noun"]
+    return f"The rest of this question, including anything about specific products, is one to discuss with {host}. It is saved for your meeting."
+
+
+def _tokens(s: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", s.lower()))
+
+
+def adviser_only(question: str) -> bool:
+    q = question.lower()
+    return looks_like_injection(q) or any(re.search(rf"\b{re.escape(k)}\b", q) for k in settings.topics()["adviser_only_keywords"])
+
+
+def classify_keyword(question: str) -> tuple[str | None, float]:
+    q = _tokens(question)
+    best, score = None, 0.0
+    for tid, t in settings.topics()["topics"].items():
+        for ex in [t["title"], *t["examples"]]:
+            e = _tokens(ex)
+            s = len(q & e) / max(1, len(e))
+            if s > score:
+                best, score = tid, s
+    return (best, score) if score >= KEYWORD_MIN_SCORE else (None, score)
+
+
+def classify(question: str, topic_hint: str | None) -> tuple[str | None, str]:
+    topic_ids = list(settings.topics()["topics"])
+    if adviser_only(question):
+        return None, "adviser_rule"
+    if topic_hint in topic_ids:
+        return topic_hint, "chip"
+    llm = classify_llm(question, topic_ids)
+    if llm is not None:
+        topic, conf = llm
+        return (topic if conf >= LLM_MIN_CONFIDENCE else None), "llm"
+    topic, _ = classify_keyword(question)
+    return topic, "keyword"
+
+
+def _rule(rid: str) -> str:
+    return settings.rules()[rid]["text"]
+
+
+def _age(a: int | None) -> str:
+    return "after 75" if a is None else str(a)
+
+
+def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
+    t = settings.topics()["topics"][topic]
+    rule_ids = t["rules"]
+    general = AnswerPart(text=" ".join(_rule(r) for r in rule_ids), cites=rule_ids)
+
+    if topic == "sip_enough":
+        g = calc.gap_to_goal(p)
+        if g["gap"] > 0:
+            txt = (f"At middle returns, saving {words_inr(p.monthly_saving)} a month may grow to about "
+                   f"{words_inr(g['have'])} by age {p.stop_age}. Stopping then needs about {words_inr(g['need'])}. "
+                   f"To close the gap you would save about {words_inr(g['extra_monthly'])} more a month.")
+        else:
+            txt = f"At middle returns, your current saving may be enough to stop at {p.stop_age}."
+        yours = AnswerPart(text=txt, cites=["GAP"])
+    elif topic == "when_stop":
+        f = calc.freedom_range(p)
+        yours = AnswerPart(text=(f"At your current saving, money may last to 90 if you stop between "
+                                 f"{_age(f['earliest'])} and {_age(f['latest'])}. You said {p.stop_age}."),
+                           cites=["FREEDOM"])
+    elif topic == "step_up":
+        a, b = calc.sixty(p), calc.sixty(p, calc.STEP_UP)
+        fe = calc.freedom_age(p, "high", calc.STEP_UP)
+        fl = calc.freedom_age(p, "low", calc.STEP_UP)
+        yours = AnswerPart(text=(f"In today's rupees, your wealth at 60 may be {words_inr(a['low'])} to {words_inr(a['high'])} "
+                                 f"as now, or {words_inr(b['low'])} to {words_inr(b['high'])} if you raise your saving "
+                                 f"10% each year. You could stop between {_age(fe)} and {_age(fl)}."),
+                           cites=["SIXTY_A", "SIXTY_B", "FREEDOM"])
+    elif topic == "emergency_fund":
+        i = calc.idle_cash(p)
+        extra = ""
+        if p.liquid_cash is not None:
+            extra = (f" You have about {words_inr(i['idle'])} beyond that." if i["idle"] > 0
+                     else f" You are about {words_inr(i['short'])} short of it.")
+        yours = AnswerPart(text=f"For you that is about {words_inr(i['emergency_target'])}.{extra}", cites=["IDLE"])
+    elif topic == "term_cover":
+        c = calc.cover_check(p)
+        txt = f"By this rule, your need is about {words_inr(c['term_need'])}."
+        if p.term_cover:
+            txt += f" With {words_inr(p.term_cover)} today, the gap is about {words_inr(c['term_gap'])}."
+        if p.dependants == 0:
+            txt += f" Add your dependants in the {settings.active_profile()['check_name'].lower()} for a better estimate."
+        yours = AnswerPart(text=txt, cites=["COVER"])
+    elif topic == "health_cover":
+        c = calc.cover_check(p)
+        txt = ("Your cover: " + "; ".join(c["health_flags"]) + ".") if c["health_flags"] else \
+              f"Your total health cover of {words_inr(c['health_total'])} meets the rule of thumb."
+        yours = AnswerPart(text=txt, cites=["COVER"])
+    elif topic == "inflation":
+        s = calc.spend_at_stop(p)
+        yours = AnswerPart(text=(f"Spending of {words_inr(s['today'])} a month today may cost about "
+                                 f"{words_inr(s['future'])} a month at {p.stop_age}."), cites=["SPEND_AT_STOP"])
+    elif topic == "savings_alone":
+        s = calc.savings_alone(p)
+        yours = AnswerPart(text=(f"With no new saving, what you have may grow to about {words_inr(s['grown'])} by "
+                                 f"{p.stop_age}, about {round(100 * s['share_covered'])}% of the {words_inr(s['need'])} needed."),
+                           cites=["SAVINGS_ALONE"])
+    else:
+        raise KeyError(topic)
+    return general, yours
+
+
+def answer(session_id: str, question: str, p: calc.Person, topic_hint: str | None = None) -> TopicAnswerOut:
+    topic, how = classify(question, topic_hint)
+    adviser = AnswerPart(text=adviser_part_text(), cites=["R-ADVISER-ONLY"])
+    if topic is None:
+        return TopicAnswerOut(session_id=session_id, topic=None, general=None, yours=None,
+                              adviser=adviser, classifier=how)
+    general, yours = compose(topic, p)
+    yours = AnswerPart(text=word_answer(yours.text), cites=yours.cites)
+    return TopicAnswerOut(session_id=session_id, topic=topic, general=general, yours=yours,
+                          adviser=adviser, classifier=how)

@@ -1,0 +1,245 @@
+"""Hello60 API (FastAPI). Run: uvicorn hello60.app:app --reload
+
+Attendee: POST /sessions -> /answers -> /confirm -> /question (repeat) -> /second-look -> /booking or /email
+Demo:     POST /sessions/demo/{persona_id} (preloaded made-up persona, no typing)
+Host (distributor, RM or adviser): GET /host/briefs, POST /host/briefs/{id}/approve (bearer token)
+"""
+from __future__ import annotations
+
+import json
+import os
+from datetime import UTC, datetime
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+
+from . import brief as brief_mod
+from . import calc, followup, second_look, settings, topics
+from .engine import run_planning_engine
+from .money import parse_money, to_monthly
+from .schemas import (
+    AnswersOut,
+    BookingIn,
+    BriefOut,
+    EmailOptIn,
+    FiveAnswersIn,
+    QuestionIn,
+    Range,
+    ReadBack,
+    SecondLookIn,
+    SecondLookOut,
+    SixtyOut,
+    TopicAnswerOut,
+)
+from .store import REPO, Contact
+from .tracing import step
+
+app = FastAPI(title="Hello60", version="0.2.0")
+CAVEAT = "Ranges use assumed returns and 6% inflation. They are illustrations, not promises."
+PERSONAS = settings.ROOT / "demo" / "personas.json"
+
+
+def _session(session_id: str):
+    try:
+        return REPO.get(session_id)
+    except KeyError:
+        raise HTTPException(404, "session not found")
+
+
+def host_auth(authorization: str = Header(default="")):
+    token = os.getenv("HELLO60_HOST_TOKEN", "")
+    if not token or authorization != f"Bearer {token}":
+        raise HTTPException(401, "host token required")
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/disclosures")
+def disclosures():
+    prof = settings.active_profile()
+    return {"profile": settings.active_profile_id(), "host": settings.HOST_NAME, "label": prof["label"],
+            "lines": settings.disclaimer_lines(), "consent": settings.rules()["R-DPDP-CONSENT"]["text"],
+            "check_name": prof["check_name"], "lists": prof["lists"]}
+
+
+@app.get("/explain/{calc_id}")
+def explain(calc_id: str):
+    """Text behind the 'explain this number' tap."""
+    if calc_id not in calc.EXPLAIN:
+        raise HTTPException(404, "unknown calc id")
+    return {"calc_id": calc_id, "text": calc.EXPLAIN[calc_id]}
+
+
+@app.post("/sessions")
+def create_session(event_id: str = "demo"):
+    s = REPO.create_session(event_id)
+    return {"session_id": s.session_id}
+
+
+@app.post("/sessions/demo/{persona_id}")
+def demo_session(persona_id: str):
+    """Preloaded made-up persona so mentors can try the flow without typing personal data."""
+    people = {p["id"]: p for p in json.loads(PERSONAS.read_text(encoding="utf-8"))["attendees"]}
+    if persona_id not in people:
+        raise HTTPException(404, f"unknown persona; try one of {sorted(people)}")
+    x = people[persona_id]
+    s = REPO.create_session("demo")
+    s.person = calc.Person(age=x["age"], monthly_spend=x["monthly_spend"], monthly_saving=x["monthly_saving"],
+                           savings_so_far=x["savings_so_far"], stop_age=x["stop_age"],
+                           equity_share=calc.equity_share_from_chip(x["equity_chip"]))
+    s.answers_confirmed = True
+    REPO.save(s)
+    return {"session_id": s.session_id, "persona": x["name"], "question": x["question"]}
+
+
+@app.post("/sessions/{session_id}/answers", response_model=AnswersOut)
+def answers(session_id: str, body: FiveAnswersIn):
+    s = _session(session_id)
+    with step("five_answers", age=body.age, stop_age=body.stop_age):
+        out, values, pending = [], {}, []
+        for field, period in [("monthly_spend", body.monthly_spend_period),
+                              ("monthly_saving", body.monthly_saving_period), ("savings_so_far", None)]:
+            try:
+                m = parse_money(getattr(body, field))
+            except ValueError:
+                raise HTTPException(422, f"could not read {field}: please type a number, like 45k or 1.5 lakh")
+            if m.needs_confirm:
+                pending.append(field)
+            if field == "savings_so_far":
+                values[field] = m.rupees
+                out.append(ReadBack(field=field, rupees=m.rupees, text=m.read_back(), needs_confirm=m.needs_confirm))
+            else:
+                monthly = to_monthly(m, period)
+                values[field] = monthly
+                out.append(ReadBack(field=field, rupees_monthly=monthly, text=m.read_back(),
+                                    needs_confirm=m.needs_confirm))
+        eq_share = calc.equity_share_from_chip(body.equity_chip) if body.equity_chip else None
+        s.person = calc.Person(age=body.age, stop_age=body.stop_age, equity_share=eq_share, **values)
+        s.answers_confirmed = False
+        s.pending_confirm = pending
+        REPO.save(s)
+    return AnswersOut(session_id=session_id, read_back=out, all_clear=not pending)
+
+
+@app.post("/sessions/{session_id}/confirm", response_model=SixtyOut)
+def confirm(session_id: str):
+    s = _session(session_id)
+    if s.person is None:
+        raise HTTPException(409, "answers first")
+    if s.pending_confirm:
+        raise HTTPException(409, f"please re-enter with a unit (for example 1.5 lakh): {', '.join(s.pending_confirm)}")
+    with step("your_sixty"):
+        s.answers_confirmed = True
+        REPO.save(s)
+        r = run_planning_engine(s.person)
+    rng = lambda d: Range(calc_id=d["id"], low=d["low"], mid=d["mid"], high=d["high"])
+    f = r["freedom"]
+    return SixtyOut(session_id=session_id, sixty_a=rng(r["sixty_a"]), sixty_b=rng(r["sixty_b"]),
+                    freedom_earliest=f["earliest"], freedom_latest=f["latest"], freedom_mid=f["mid"],
+                    caveat=CAVEAT + " " + calc.assumptions_summary(s.person))
+
+
+@app.post("/sessions/{session_id}/question", response_model=TopicAnswerOut)
+def question(session_id: str, body: QuestionIn):
+    s = _session(session_id)
+    if not s.answers_confirmed:
+        raise HTTPException(409, "confirm answers first")
+    with step("ask_your_question"):
+        ans = topics.answer(session_id, body.text, s.person, body.topic_hint)
+        s.questions.append({"text": body.text, "topic": ans.topic, "yours": ans.yours.text if ans.yours else None})
+        REPO.save(s)
+    return ans
+
+
+@app.post("/sessions/{session_id}/second-look", response_model=SecondLookOut)
+def second(session_id: str, body: SecondLookIn):
+    s = _session(session_id)
+    if not s.answers_confirmed:
+        raise HTTPException(409, "confirm answers first")
+    p = s.person
+    with step("money_check", dependants=body.dependants):
+        for f in ["liquid_cash", "emis", "loans_outstanding", "term_cover", "health_own", "health_employer"]:
+            raw = getattr(body, f) or "0"
+            try:
+                m = parse_money(raw)
+            except ValueError:
+                raise HTTPException(422, f"could not read {f}: please type a number, like 2 lakh")
+            if m.needs_confirm:
+                raise HTTPException(422, f"{f}: {m.note}")
+            setattr(p, f, m.rupees)
+        p.dependants = body.dependants
+        items = second_look.build(p)
+        s.second_look = [i.model_dump() for i in items]
+        REPO.save(s)
+    return SecondLookOut(session_id=session_id, items=items)
+
+
+@app.post("/sessions/{session_id}/booking")
+def booking(session_id: str, body: BookingIn):
+    s = _session(session_id)
+    if not s.answers_confirmed:
+        raise HTTPException(409, "confirm answers first")
+    s.booking = {"slot_iso": body.slot_iso.isoformat(), "mode": body.mode.value}
+    REPO.save(s)
+    REPO.save_contact(Contact(session_id, body.name, body.email, "book a meeting and receive the answer",
+                              datetime.now(UTC)))
+    b = brief_mod.draft(s)
+    REPO.save_brief(b)
+    return {"booked": True, "brief_id": b["brief_id"]}
+
+
+@app.post("/sessions/{session_id}/email")
+def email_only(session_id: str, body: EmailOptIn):
+    if not body.consent:
+        raise HTTPException(422, "consent is required")
+    s = _session(session_id)
+    if not s.answers_confirmed:
+        raise HTTPException(409, "confirm answers first")
+    REPO.save_contact(Contact(session_id, None, body.email, "receive the answer by email", datetime.now(UTC)))
+    b = brief_mod.draft(s)
+    REPO.save_brief(b)
+    return {"saved": True, "brief_id": b["brief_id"]}
+
+
+@app.delete("/sessions/{session_id}")
+def delete(session_id: str):
+    """DPDP delete. The random session id is the person's key; no account needed."""
+    REPO.delete_person(session_id)
+    return {"deleted": True}
+
+
+def _refresh(b: dict) -> dict:
+    """Drafts are rebuilt from the live session so questions asked after booking are included."""
+    if b["status"] == "draft":
+        try:
+            b["markdown"] = brief_mod.draft(REPO.get(b["session_id"]))["markdown"]
+        except KeyError:
+            pass
+    return b
+
+
+@app.get("/host/briefs", response_model=list[BriefOut], dependencies=[Depends(host_auth)])
+def list_briefs(status: str | None = None):
+    return [BriefOut(**_refresh(b)) for b in REPO.briefs(status)]
+
+
+@app.post("/host/briefs/{brief_id}/approve", dependencies=[Depends(host_auth)])
+def approve(brief_id: str, answer_text: str | None = None):
+    try:
+        b = _refresh(REPO.brief(brief_id))
+    except KeyError:
+        raise HTTPException(404, "brief not found")
+    s = _session(b["session_id"])
+    contact = REPO.contact(s.session_id)
+    text = answer_text or "\n".join(q["yours"] for q in s.questions if q.get("yours")) or \
+        "Thank you for your question. I'd like to go through it with you in person."
+    b["status"] = "approved"
+    status = None
+    if contact:
+        subject, body = followup.approved_answer_email(text)
+        status = followup.send_email(contact.email, subject, body)
+        b["status"] = "sent"
+    REPO.save_brief(b)
+    return {"status": b["status"], "email": status}

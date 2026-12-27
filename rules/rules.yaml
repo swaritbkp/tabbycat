@@ -1,0 +1,78 @@
+# Rules library. Every answer cites rule ids from here; nothing outside this file is stated as fact.
+# status: draft until Swarit verifies the source and sets verified_by and verified_on.
+rules:
+  - id: R-ASSUME-RANGES
+    text: "Future values are shown as a range across low, middle and high return assumptions, not as a promise."
+    source: "Hello60 method"
+    type: method
+    status: draft
+  - id: R-PLAN-TO-90
+    text: "Hello60 checks whether money lasts until age 90."
+    source: "Hello60 method"
+    type: method
+    status: draft
+  - id: R-GAP-METHOD
+    text: "The gap is the money needed at your chosen age minus what your savings may grow to by then, at middle returns."
+    source: "Hello60 method"
+    type: method
+    status: draft
+  - id: R-STEP-UP
+    text: "Raising your monthly saving by a fixed share each year, for example with pay rises, adds up because each increase also compounds."
+    source: "Hello60 method; Thaler and Benartzi (2004) on saving more tomorrow"
+    type: method
+    status: draft
+  - id: R-INFLATION-6
+    text: "Hello60 assumes living costs rise 6% a year. India's CPI inflation was 6.17% in November 2026."
+    source: "MoSPI CPI press release, Nov 2026"
+    type: official_data
+    status: draft
+  - id: R-EMERGENCY-6M
+    text: "A common guideline is to keep about six months of household spending plus EMIs as an emergency fund."
+    source: "Hello60 assumption (common planning guideline)"
+    type: assumption
+    status: draft
+  - id: R-TERM-15Y
+    text: "Hello60 estimates term cover as 15 years of household spending plus loans outstanding, minus savings so far."
+    source: "Hello60 assumption"
+    type: assumption
+    status: draft
+  - id: R-HEALTH-FLOOR
+    text: "Hello60 flags health cover below Rs 10 lakh for a family or Rs 5 lakh for one person."
+    source: "Hello60 assumption"
+    type: assumption
+    status: draft
+  - id: R-EMPLOYER-COVER
+    text: "Employer group health cover usually ends when you leave the job."
+    source: "To verify: IRDAI or insurer group policy terms"
+    type: regulation
+    status: draft
+  - id: R-EPF-RATE
+    text: "EPF interest for FY 2025-26 was 8.25%."
+    source: "EPFO; government ratification reported 2026"
+    type: official_rate
+    status: draft
+  - id: R-PPF-RATE
+    text: "PPF interest is 7.1% for October to December 2026."
+    source: "Ministry of Finance small savings rates, Q3 FY27"
+    type: official_rate
+    status: draft
+  - id: R-IDLE-CASH
+    text: "Money in a savings account or FD beyond the emergency fund may be worth reviewing for long-term goals."
+    source: "Hello60 method"
+    type: method
+    status: draft
+  - id: R-ADVISER-ONLY
+    text: "Questions about specific funds, policies, taxes or selling anything need a conversation with a person who knows your full situation."
+    source: "SEBI (Investment Advisers) Regulations, 2013; AMFI code of conduct for distributors"
+    type: regulation
+    status: draft
+  - id: R-AI-DISCLOSURE
+    text: "Advisers must tell clients when they use AI tools and remain responsible for the advice."
+    source: "SEBI circular on IA regulations amendments, Dec 2024 (to verify exact reference)"
+    type: regulation
+    status: draft
+  - id: R-DPDP-CONSENT
+    text: "Your data is used only for this purpose, with your consent, and you can ask for it to be deleted."
+    source: "Digital Personal Data Protection Act 2023 and Rules 2025"
+    type: regulation
+    status: draft

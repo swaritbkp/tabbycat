@@ -1,0 +1,240 @@
+{
+ "note": "Made-up personas for tests and the demo. Numbers are monthly unless stated.",
+ "attendees": [
+  {
+   "id": "rohan",
+   "name": "Rohan Verma",
+   "age": 24,
+   "city": "Indore",
+   "work": "Analyst, first job",
+   "segment": "young professional",
+   "monthly_spend": 22000,
+   "monthly_saving": 6000,
+   "savings_so_far": 60000,
+   "stop_age": 55,
+   "equity_chip": "hardly_any",
+   "holds": "Savings account, EPF",
+   "question": "Is a 4000 SIP enough to start for my future?",
+   "behaviour": "Wants to start small; afraid of losing money",
+   "expected_topic": "sip_enough",
+   "outputs": {
+    "sixty_a": "₹13.6 lakh to ₹18.1 lakh",
+    "sixty_b": "₹58 lakh to ₹69.1 lakh",
+    "freedom": "after 75 to after 75",
+    "gap_today": "₹52.2 lakh",
+    "extra_monthly": "₹23,295"
+   }
+  },
+  {
+   "id": "riya",
+   "name": "Riya Nair",
+   "age": 26,
+   "city": "Bengaluru",
+   "work": "Software engineer",
+   "segment": "young professional",
+   "monthly_spend": 45000,
+   "monthly_saving": 30000,
+   "savings_so_far": 300000,
+   "stop_age": 45,
+   "equity_chip": "about_half",
+   "holds": "EPF, two SIPs",
+   "question": "Can I retire at 45?",
+   "behaviour": "Dreams of early freedom; does it herself",
+   "expected_topic": "when_stop",
+   "outputs": {
+    "sixty_a": "₹82.5 lakh to ₹1.3 crore",
+    "sixty_b": "₹3 crore to ₹4 crore",
+    "freedom": "58 to 70",
+    "gap_today": "₹98.1 lakh",
+    "extra_monthly": "₹51,667"
+   }
+  },
+  {
+   "id": "priya",
+   "name": "Priya Reddy",
+   "age": 29,
+   "city": "Hyderabad",
+   "work": "Product analyst, single, rents",
+   "segment": "young professional",
+   "monthly_spend": 55000,
+   "monthly_saving": 25000,
+   "savings_so_far": 400000,
+   "stop_age": 50,
+   "equity_chip": "about_a_quarter",
+   "holds": "EPF, FD, one SIP; employer health cover only",
+   "question": "Is my office health insurance enough?",
+   "behaviour": "Careful; wants to be sure before acting",
+   "second_look": {
+    "liquid_cash": 250000,
+    "health_employer": 300000,
+    "dependants": 0
+   },
+   "expected_topic": "health_cover",
+   "outputs": {
+    "sixty_a": "₹58.7 lakh to ₹79.7 lakh",
+    "sixty_b": "₹2 crore to ₹2.4 crore",
+    "freedom": "70 to after 75",
+    "gap_today": "₹1.3 crore",
+    "extra_monthly": "₹70,409"
+   }
+  },
+  {
+   "id": "karan",
+   "name": "Karan and Simran Malhotra",
+   "age": 31,
+   "city": "Gurugram",
+   "work": "Newly married, both salaried",
+   "segment": "young salaried family",
+   "monthly_spend": 70000,
+   "monthly_saving": 30000,
+   "savings_so_far": 600000,
+   "stop_age": 55,
+   "equity_chip": "hardly_any",
+   "holds": "Mostly FDs and savings account",
+   "question": "Should we keep our money in FD or start a SIP?",
+   "behaviour": "Thinks in CTC (says 18 LPA); keeps cash idle",
+   "second_look": {
+    "liquid_cash": 550000,
+    "emis": 0,
+    "term_cover": 0,
+    "health_employer": 500000,
+    "dependants": 0
+   },
+   "expected_topic": null,
+   "outputs": {
+    "sixty_a": "₹64.7 lakh to ₹81.1 lakh",
+    "sixty_b": "₹2 crore to ₹2.3 crore",
+    "freedom": "74 to after 75",
+    "gap_today": "₹1.5 crore",
+    "extra_monthly": "₹78,171"
+   }
+  },
+  {
+   "id": "arjun",
+   "name": "Arjun Kulkarni",
+   "age": 34,
+   "city": "Pune",
+   "work": "Sales manager; wife works; child of 4",
+   "segment": "young salaried family",
+   "monthly_spend": 60000,
+   "monthly_saving": 40000,
+   "savings_so_far": 1800000,
+   "stop_age": 55,
+   "equity_chip": "about_half",
+   "holds": "EPF, SIPs, home loan, employer health cover",
+   "question": "How much term cover do I need?",
+   "behaviour": "Worried about job loss and the loan",
+   "second_look": {
+    "liquid_cash": 800000,
+    "emis": 42000,
+    "loans_outstanding": 4500000,
+    "term_cover": 5000000,
+    "health_employer": 500000,
+    "dependants": 2
+   },
+   "expected_topic": "term_cover",
+   "outputs": {
+    "sixty_a": "₹1.1 crore to ₹1.6 crore",
+    "sixty_b": "₹2.7 crore to ₹3.5 crore",
+    "freedom": "60 to 69",
+    "gap_today": "₹65.8 lakh",
+    "extra_monthly": "₹31,568"
+   }
+  },
+  {
+   "id": "fatima",
+   "name": "Fatima Khan",
+   "age": 38,
+   "city": "Lucknow",
+   "work": "School teacher, single parent, daughter of 12",
+   "segment": "young salaried family",
+   "monthly_spend": 40000,
+   "monthly_saving": 10000,
+   "savings_so_far": 500000,
+   "stop_age": 60,
+   "equity_chip": "hardly_any",
+   "holds": "PPF, FD, an endowment policy",
+   "question": "Will I manage my daughter's college and my retirement?",
+   "behaviour": "Stretched; distrusts sales calls",
+   "expected_topic": null,
+   "outputs": {
+    "sixty_a": "₹22.2 lakh to ₹26.5 lakh",
+    "sixty_b": "₹47.4 lakh to ₹53.9 lakh",
+    "freedom": "after 75 to after 75",
+    "gap_today": "₹84.2 lakh",
+    "extra_monthly": "₹47,534"
+   }
+  },
+  {
+   "id": "sanjay",
+   "name": "Sanjay Gupta",
+   "age": 46,
+   "city": "Ludhiana",
+   "work": "PSU officer; children of 16 and 12",
+   "segment": "mid-career",
+   "monthly_spend": 80000,
+   "monthly_saving": 50000,
+   "savings_so_far": 6000000,
+   "stop_age": 60,
+   "equity_chip": "about_a_quarter",
+   "holds": "NPS, PPF, LIC endowment plans, FDs",
+   "question": "Will my savings so far be enough on their own?",
+   "behaviour": "Attached to LIC plans; changes only for clear value",
+   "expected_topic": "savings_alone",
+   "outputs": {
+    "sixty_a": "₹1.3 crore to ₹1.5 crore",
+    "sixty_b": "₹1.8 crore to ₹2.1 crore",
+    "freedom": "65 to 71",
+    "gap_today": "₹72.7 lakh",
+    "extra_monthly": "₹54,573"
+   }
+  },
+  {
+   "id": "meenakshi",
+   "name": "Meenakshi Iyer",
+   "age": 52,
+   "city": "Chennai",
+   "work": "Bank officer, near retirement",
+   "segment": "mid-career",
+   "monthly_spend": 70000,
+   "monthly_saving": 35000,
+   "savings_so_far": 8500000,
+   "stop_age": 58,
+   "equity_chip": "about_a_quarter",
+   "holds": "FDs, PPF, EPF, a little in funds",
+   "question": "How much will inflation eat after I retire?",
+   "behaviour": "Safety first; fears market falls",
+   "expected_topic": "inflation",
+   "outputs": {
+    "sixty_a": "₹1.2 crore to ₹1.3 crore",
+    "sixty_b": "₹1.3 crore to ₹1.4 crore",
+    "freedom": "65 to 70",
+    "gap_today": "₹81.4 lakh",
+    "extra_monthly": "₹1.3 lakh"
+   }
+  }
+ ],
+ "hosts": [
+  {
+   "id": "neha",
+   "name": "Neha Sharma",
+   "profile": "mutual_fund_distributor",
+   "city": "Chandigarh",
+   "talks": "Company townhalls and local clubs"
+  },
+  {
+   "id": "vikram",
+   "name": "Vikram Rao",
+   "profile": "bank_rm",
+   "city": "Gurugram",
+   "talks": "Branch seminars for salary-account customers"
+  },
+  {
+   "id": "anita",
+   "name": "Anita Desai",
+   "profile": "sebi_ria",
+   "city": "Mumbai",
+   "talks": "Paid workshops and webinars (scoped version)"
+  }
+ ]
+}

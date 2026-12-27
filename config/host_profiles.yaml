@@ -1,0 +1,50 @@
+# Who runs the talk. The main version is for a mutual fund distributor or a bank RM speaking to
+# prospective clients. The SEBI-registered adviser profile is the scoped version (may show a plan after approval).
+# Pick with HELLO60_PROFILE; the core flow is the same for all three, only these settings change.
+active: mutual_fund_distributor
+profiles:
+  mutual_fund_distributor:
+    enabled: true
+    label: "AMFI-registered Mutual Fund Distributor"
+    host_noun: "your distributor"
+    registration_field: "ARN"
+    check_name: "Money check"            # needs check on cash, cover and goal; not a portfolio review
+    lists: {keep: "Looks fine", review: "Worth discussing", ask: "Ask in your meeting"}
+    brief_title: "Needs brief"
+    may_show_plan_after_approval: false
+    disclaimers:
+      - "AMFI-registered Mutual Fund Distributor. ARN {registration_no}."
+      - "This is not investment advice. Numbers are illustrations, not promises. Mutual fund investments are subject to market risks; read all scheme-related documents carefully."
+      - "This tool uses AI. Every answer is checked by {host_name} before it is sent."
+    never_say: ["adviser", "advisor", "advice", "financial plan", "portfolio review", "free review"]
+  bank_rm:
+    enabled: true
+    label: "Relationship Manager"
+    host_noun: "your relationship manager"
+    registration_field: "Employee ID"
+    check_name: "Money check"
+    lists: {keep: "Looks fine", review: "Worth discussing", ask: "Ask in your meeting"}
+    brief_title: "Needs brief"
+    may_show_plan_after_approval: false
+    disclaimers:
+      - "{host_name}, Relationship Manager. Mutual fund distribution by the bank as an AMFI-registered distributor."
+      - "This is not investment advice. Numbers are illustrations, not promises. Mutual fund investments are subject to market risks; read all scheme-related documents carefully."
+      - "This tool uses AI. Every answer is checked by {host_name} before it is sent."
+    never_say: ["adviser", "advisor", "advice", "financial plan", "portfolio review", "free review"]
+  sebi_ria:
+    enabled: true
+    label: "SEBI-registered Investment Adviser"
+    host_noun: "your adviser"
+    registration_field: "SEBI registration no."
+    check_name: "Second look"
+    lists: {keep: "Keep", review: "Worth a review", ask: "Ask your adviser"}
+    brief_title: "Brief"
+    may_show_plan_after_approval: true
+    disclaimers:
+      - "Investment Adviser registered with SEBI. Registration no. {registration_no}."
+      - "Numbers are illustrations, not promises. Investments are subject to market risks."
+      - "This tool uses AI. Your adviser checks and approves every answer and remains responsible for it."
+    never_say: []
+event_modes:
+  general: {enabled: true}
+  iap: {enabled: false}       # investor awareness programme: education only, no contact capture, booking or brief

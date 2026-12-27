@@ -1,0 +1,49 @@
+"""Tracing for Hello60 with Future AGI traceAI (fi-instrumentation-otel).
+
+If FI_API_KEY and FI_SECRET_KEY are set and the package is installed, spans go to the
+Future AGI project HELLO60. Otherwise every decorator is a no-op, so tests and local runs work.
+Keys live only in a local .env; never commit them.
+"""
+from __future__ import annotations
+
+import os
+from contextlib import contextmanager
+
+PROJECT = os.getenv("HELLO60_TRACE_PROJECT", "HELLO60")
+_tracer = None
+
+if os.getenv("FI_API_KEY") and os.getenv("FI_SECRET_KEY"):
+    try:
+        from fi_instrumentation import FITracer, register
+        from fi_instrumentation.fi_types import ProjectType
+
+        _provider = register(project_type=ProjectType.OBSERVE, project_name=PROJECT)
+        _tracer = FITracer(_provider.get_tracer(__name__))
+    except Exception:  # noqa: BLE001 - deliberate fallback, app must keep running
+        _tracer = None
+
+
+def tool(name: str, description: str = ""):
+    """Mark a calculator or tool call as a traced tool span."""
+    def wrap(fn):
+        if _tracer is None:
+            return fn
+        return _tracer.tool(name=name, description=description or (fn.__doc__ or "").strip()[:200])(fn)
+    return wrap
+
+
+@contextmanager
+def step(name: str, **attrs):
+    """A chain span around one flow step. Use inside endpoints instead of decorating them,
+    so FastAPI keeps the endpoint signature. Attributes must not include personal data."""
+    if _tracer is None:
+        yield None
+        return
+    with _tracer.start_as_current_span(name, fi_span_kind="chain") as span:
+        for k, v in attrs.items():
+            span.set_attribute(f"hello60.{k}", v)
+        yield span
+
+
+def enabled() -> bool:
+    return _tracer is not None
