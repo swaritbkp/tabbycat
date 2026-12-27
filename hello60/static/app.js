@@ -242,9 +242,8 @@
         return chips(quickFor(step));
       }
       if ((step === "spend" || step === "save") && isIncome(text)) {   // 2: income is not spending or saving
-        S.a.incomeNote = text.slice(0, 120); save();
         await bot(step === "spend"
-          ? `That sounds like your income, thanks. I'll keep it for ${first}. What does your home spend in a month, all in?`
+          ? "That sounds like your income, thanks. For this I need what your home spends in a month, all in. What's that, roughly?"
           : `That sounds like your income, thanks. How much of it do you save or invest each month?`);
         return chips(quickFor(step));
       }
