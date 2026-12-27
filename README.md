@@ -3,41 +3,93 @@
 **Turn a money talk into genuine onboarding, with an agent that never makes up a number.**
 Future AGI Hacks, Track 01 (Real business problems). Team BilotaAI.
 
-## Problem
+## The problem
 After a money talk, people come up with their own questions and already hold money somewhere. Days later the distributor or RM calls a cold list, the call feels like a sales pitch, and people keep what they have. They move only for genuine value, never for gimmicks.
 
 ## What Hello60 does
-1. People scan a QR at the end of the talk and answer five questions in 90 seconds, read back in lakh and crore.
+1. People scan a QR at the end of the talk and answer five questions in about 90 seconds, read back in lakh and crore.
 2. They see their wealth at 60 and the age they could stop working, as honest ranges in today's rupees.
 3. They ask their own question. Eight common topics are answered from their own numbers; everything else goes to the host.
-4. An optional money check looks at cash, cover and goal: looks fine, worth discussing, ask in your meeting.
-5. The host gets a cited needs brief, approves every answer, and follows up with value before any ask.
+4. An optional money check looks at cash, cover and goal.
+5. A discovery coach asks up to three open questions, one at a time, picked from their own numbers, the way a planner would.
+6. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
 
-Works for a mutual fund distributor or bank RM (main version) and a SEBI-registered adviser (scoped version); only the licence settings change.
+It works for a mutual fund distributor or bank RM (main version) and a SEBI-registered adviser (scoped version); only the licence settings change.
 
-## Why it doesn't hallucinate
-_(fill with final numbers before submission)_ Every number comes from tested code with a calc id. Facts come from a sourced rules library. The model only classifies the question and rewords a checked template, and a number guard rejects any wording that adds a number. Out-of-scope questions go to a person. Eval scores on a 90-case held-out set: Hello60 __ vs plain chatbot __.
+## Why it doesn't make things up
+- Every number comes from tested calculators with a calc id; the model never produces one.
+- Every fact comes from the rules library (`rules/rules.yaml`), with its source, what the source says, when it was checked and when it expires. Rules stay `draft` until a person verifies them.
+- The model does two narrow jobs: sort a question into a topic, and reword a checked answer. Its wording is thrown away if it adds a number, a product or a word the host's licence forbids.
+- A distributor or RM host gets facts and questions only, never advice or a plan.
+
+## Architecture
+```mermaid
+flowchart LR
+  P[Attendee phone] --> API[FastAPI app]
+  API --> M[Money parser and read-back]
+  API --> C[Calculators: calc ids]
+  API --> T[Topics: rules + calculators]
+  T --> G[Gateway: classify, reword]
+  G -.fails.-> F[Deterministic fallback]
+  API --> K[Discovery coach: planning knowledge]
+  API --> B[Brief: six steps, cited]
+  B --> H[Host dashboard: edit, approve]
+  H --> E[Email + calendar file]
+  API --> S[(Postgres or memory)]
+  API -.spans.-> O[Future AGI tracing]
+```
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/AGENT_DESIGN.md](docs/AGENT_DESIGN.md).
+
+## Quick start
+```bash
+git clone https://github.com/swaritbkp/tabbycat && cd tabbycat
+cp .env.example .env          # optional: everything works offline with nothing filled in
+make install
+make run                      # http://localhost:8000/docs
+# try: POST /sessions/demo/priya, then POST /sessions/{id}/question, GET /sessions/{id}/next-question
+# host dashboard: http://localhost:8000/host (sign in with HELLO60_HOST_TOKEN)
+```
+Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema is applied on start.
+
+## Settings (.env)
+| Variable | What it does | Default |
+|---|---|---|
+| `HELLO60_PROFILE` | Host licence profile: `mutual_fund_distributor`, `bank_rm`, `sebi_ria` | `mutual_fund_distributor` |
+| `HELLO60_HOST_NAME`, `HELLO60_HOST_REG_NO` | Host name and ARN or SEBI number in disclaimers | demo values |
+| `HELLO60_HOST_TOKEN` | Host dashboard sign-in | none: dashboard locked |
+| `FI_API_KEY`, `FI_SECRET_KEY` | Future AGI tracing | empty: tracing off |
+| `HELLO60_TRACE_PROJECT` | Future AGI project name | `HELLO60` |
+| `FI_GATEWAY_URL`, `FI_GATEWAY_KEY` | Future AGI model gateway | empty: deterministic wording |
+| `HELLO60_MODEL`, `HELLO60_MODEL_FALLBACKS` | Main model and backups, tried in order | `gpt-4o-mini`, none |
+| `DATABASE_URL` | Postgres | empty: in memory |
+| `HELLO60_SMTP_URL` | Email sending | empty: printed |
+| `HELLO60_HTTPS`, `HELLO60_TRUST_PROXY` | Secure cookie; trust X-Forwarded-For | off |
+| `HELLO60_NO_DOTENV` | Set to 1 to skip reading `.env` | off |
+| `HELLO60_MAX_BODY_BYTES`, `HELLO60_MAX_QUESTIONS` | Request size and questions per person | 16384, 10 |
+| `HELLO60_RATE_SESSION_PER_MIN`, `HELLO60_RATE_IP_PER_MIN`, `HELLO60_RATE_CREATE_PER_HOUR`, `HELLO60_RATE_LOGIN_PER_10MIN` | Abuse limits | 30, 600, 400, 10 |
+
+Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SETUP.md). The `.env` file is git-ignored; never commit it.
+
+## Tests and evals
+```bash
+make test        # 100 tests, incl. a load test and failure tests
+make evals       # 70 eval cases; exits 1 on any miss
+make check       # lint, config check, docs check
+```
+CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), the evals, pip-audit on pinned versions, bandit and a secret scan.
+
+## By the numbers
+22 endpoints, 33 rules, 18 knowledge points, 11 coach questions, 3 host profiles, 8 demo personas.
 
 ## Future AGI
-- **Tracing (traceAI):** every step and calculator is a span with its calc id. [link to one full run]
-- **Evals and datasets:** 90-case held-out set; No Misselling, Advice Authority Boundary, Detect Hallucination, Intake Field Accuracy.
-- **Knowledge base and prompts:** rules library and versioned prompts.
+- **Tracing (traceAI):** a span per flow step and per model call (prompt id and version, outcome, latency); calculators are traced tools.
+- **Evals and datasets:** the seed set now; the 90-case held-out set (T-14) with built-in evals such as No Misselling and Advice Authority Boundary.
+- **Prompts:** versioned prompt files; the version is on every model span.
 - **Gateway and guardrails:** personal-data masking, prompt-injection check, budget, failover.
-- **Experiment:** the one fix, before and after.
+- **Experiment:** the one fix, before and after (T-18).
 
-## Run it
-```bash
-cp .env.example .env        # fill in keys; leave empty to run fully offline
-make install
-make test                   # 55 tests (calculators locked to the worked examples)
-make evals                  # seed eval set
-make run                    # http://localhost:8000/docs
-# try: POST /sessions/demo/karan, then /sessions/{id}/question
-```
-Postgres (optional): `docker compose up -d db`, `pip install -e ".[db]"`, set `DATABASE_URL`. The schema in `db/schema.sql` is applied on start. CI runs every test twice, in memory and on Postgres.
-
-## Layout
-See `AGENTS.md` (rules and map), `docs/AGENT_DESIGN.md` (agent practices and planning knowledge), `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TASKS.md`, `docs/EVALS.md`, `docs/PERSONAS.md`, `docs/SECURITY_PRIVACY.md`, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION_CHECKLIST.md`, `docs/FUTURE_AGI_SETUP.md`, `docs/DECISIONS.md`.
+## Docs
+[Agent design](docs/AGENT_DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Host runbook](docs/RUNBOOK.md) · [Evals](docs/EVALS.md) · [Security and privacy](docs/SECURITY_PRIVACY.md) · [Future AGI setup](docs/FUTURE_AGI_SETUP.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Changelog](CHANGELOG.md) · [Spec](docs/SPEC.md) · [Formulas](docs/FORMULAS.md) · [Personas](docs/PERSONAS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
 
 ## Not advice
-Numbers are illustrations, not promises. Hello60 does not recommend products. Personas in `demo/` are made up.
+Numbers are illustrations, not promises. Hello60 does not recommend products. The people in `demo/` are made up.

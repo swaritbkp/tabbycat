@@ -80,7 +80,7 @@ Python (FastAPI), Postgres, one orchestrator with tools: parse_money, run_planni
 
 ## 9. Build plan and owners
 
-The starter pack already covers the parser, calculators, API, topics, money check, brief, follow-up, three host profiles, guards, tracing hooks, demo personas, the explain-this-number text and a 47-case seed eval (55 tests pass, lint clean, and every worked example locked by a test). The task board (docs/TASKS.md) has 20 tasks with owners and acceptance tests; key dates below.
+The starter pack already covers the parser, calculators, API, topics, money check, brief, follow-up, three host profiles, guards, tracing hooks, demo personas, the explain-this-number text and a seed eval set (tests pass, lint clean, and every worked example locked by a test; current counts are in the README). The task board (docs/TASKS.md) has 20 tasks with owners and acceptance tests; key dates below.
 
 | Dates | Work | Owner |
 |---|---|---|

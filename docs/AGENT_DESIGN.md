@@ -4,30 +4,33 @@ Hello60 is a narrow agent: code decides, the model words. This page maps each ag
 
 | Practice | How Hello60 does it | Where |
 |---|---|---|
-| Clear tool contracts | Every step is a typed endpoint or traced tool; pydantic schemas in and out; calculators return calc ids | `schemas.py`, `engine.py`, `calc.py` |
+| Clear tool contracts | Typed endpoints and traced tools; pydantic schemas in and out; calculators return calc ids | `schemas.py`, `engine.py`, `calc.py` |
 | Numbers never from the model | Calculators only; wording is rejected if it adds or changes a number | `calc.py`, `guard.number_guard` |
-| Bounded loop | Discovery coach asks at most 3 questions; 10 questions per session; 20 model calls per session | `knowledge/planning.yaml`, `limits.py`, `llm.SESSION_BUDGET` |
+| Bounded loop | Coach asks at most 3 questions; 10 questions and 20 model calls per person | `knowledge/planning.yaml`, `limits.py`, `llm.SESSION_BUDGET` |
 | State | One session document; only the current coach question can be answered; skips recorded | `store.py`, `pgstore.py`, `coach.py` |
+| Idempotency | `Idempotency-Key` replays the first answer; approve never sends twice; booking slot unique | `obs.py`, `app.approve`, `db/schema.sql` |
 | Timeouts and retries | 3 s connect, 8 s read; one retry with backoff on timeouts, 429 and 5xx | `llm._chat` |
 | Fallbacks | Fallback model list, then deterministic code: keyword classifier, unchanged template | `llm.py`, `topics.classify` |
 | Circuit breaker | After 3 failed calls, skip the model for 60 s | `llm.Breaker` |
 | Input guardrails | PII redacted; injection phrases route to the host; the person's text is fenced in tags | `guard.py`, `llm.classify_llm` |
-| Output guardrails | Topic must be a known id; wording may add no number, no licence word, no product word | `llm.output_ok` |
+| Output guardrails | Topic must be a known id; wording may add no number, licence word or product word | `llm.output_ok` |
 | Licence boundary | Per-host wording rules; distributor and RM hosts give facts and questions only | `config/host_profiles.yaml` |
-| Human in the loop | The host reads, edits and approves every answer before it is sent; edits are re-checked | `dashboard.py` |
+| Human in the loop | The host reads, edits and approves every answer; edits are re-checked | `dashboard.py`, `app.approve` |
 | Tracing | A span per flow step and per model call, with prompt id, version, outcome and latency; no personal data | `tracing.py`, `llm._chat` |
-| Prompt versioning | Each prompt has an id and version header; the version is on every model span | `prompts/*.md`, `llm.prompt` |
-| Evals in CI | 63 cases across parsing, routing, injection, PII, guards, coach and brief; CI fails on any miss | `evals/`, `.github/workflows/ci.yml` |
-| Abuse limits | Body size, field lengths, per-session and per-IP rates, sign-in tries | `limits.py` |
+| Versioning | Prompts have id and version headers; the knowledge library has a version shown on every brief and on `/ready` | `prompts/*.md`, `knowledge/library.yaml` |
+| Config safety | Every YAML file is type-checked with cross-references; the app will not start on a bad file | `config_check.py` |
+| Evals in CI | 70 eval cases; CI fails on any miss | `evals/`, `.github/workflows/ci.yml` |
 
 ## Planning knowledge
+Three files give the agent a planner's way of working without letting it give advice.
 
-`knowledge/planning.yaml` gives the agent a planner's way of working without letting it give advice:
+- `knowledge/planning.yaml`: the FPSB six-step process (understand, goals, analyse, develop, present, implement and monitor; Hello60 does steps 1 to 3), six planning areas in a planner's order, 11 coach questions chosen by signals, conversation rules, and meeting questions for the host.
+- `knowledge/library.yaml` (v1): 18 knowledge points, each tied to an area, the signals that make it relevant and the rules it rests on. Examples: size the emergency fund to income steadiness; the two ways to size term cover; super top-ups over a base policy; costly debt before investing; goal horizon and rebalancing; EPF, PPF and NPS roles; sequence risk near the stop age; new-regime tax as a meeting question; capital gains as the cost of any change; nominations and a will.
+- `rules/rules.yaml`: 33 rules. Every outside fact carries a source link, what the source says, the date it was checked, what to confirm, and an expiry where the figure changes (tax rates by year, PPF by quarter, CPI by month).
 
-- **The six-step process** (FPSB): understand the situation, identify goals, analyse, develop, present, implement and monitor. Hello60 does steps 1 to 3 before the meeting. The brief is laid out on the same steps and leaves 4 to 6 to the host.
-- **Six planning areas**, in a planner's order: cash flow and emergency fund, protection, goals and investing, retirement, tax (new regime: a question for the meeting), nominations and will.
-- **Discovery by SPIN** (situation, problem, implication, need-payoff). The coach picks the next question from signals the calculators produce, so a person short of cash is asked about cash first.
+**Signals** come only from calculator outputs: emergency short, idle cash, heavy EMIs, term gap, job-tied or low health cover, dependants, goal gap, a step-up that frees years, and being within 10 years of the stop age. They pick the coach's next question and the brief's points: points triggered by this person's own signals come first, up to three per area; general points fill in up to two.
+
+**What the knowledge never does:** name a product, fund, policy or insurer; give a number the calculators or a cited rule didn't produce; or tell a distributor's attendee what to do. Evals check all three.
 
 ## Conversation rules
-
-Reflect back their own numbers before asking. One open question at a time. Plain words, no jargon unless they use it. Never judge a past choice; ask what made them choose it. No product names. Any question can be skipped.
+Reflect back their own numbers before asking. One open question at a time. Plain words, no jargon unless they use it first. Never judge a past choice; ask what made them choose it. No product names. Any question can be skipped, and a skip is recorded as a skip.

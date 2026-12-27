@@ -1,53 +1,63 @@
 # Architecture
 
 ## Principles
-- Deterministic core, narrow model. Code does every number, every rule lookup and every routing decision that matters. The model only classifies a question (with a keyword fallback) and rewords a checked template (with a number guard).
-- One orchestrated flow, the same for every host. The host profile changes wording, labels, disclaimers and what may be shown, nothing else.
-- Every number and fact is cited: calc ids from `calc.py`, rule ids from `rules/rules.yaml`.
-- Fail safe: if the gateway, the model or tracing is down, the app still answers from code and routes the rest to the host.
+- **Code decides, the model words.** Calculators make every number, the rules library holds every fact, and code makes every routing decision. The model only sorts a question into a topic and rewords a checked answer, and both have deterministic fallbacks.
+- **One flow for every host.** The host profile changes wording, labels, disclaimers and what may be shown, nothing else.
+- **Everything cited.** Calc ids from `hello60/calc.py`, rule ids from `rules/rules.yaml`, knowledge ids from `knowledge/library.yaml`.
+- **Degrade, don't fail.** Without the gateway, the model, tracing or email, Hello60 still answers from code. Without storage it says "try again" with a 503 and a request id.
 
 ## Components
-```
- Phone (QR) ──► FastAPI (hello60.app)
-                 │
-                 ├─ money.parse_money ── read-back ── confirm
-                 ├─ engine.run_planning_engine ── calc.* (SIXTY_A/B, FREEDOM, GAP)      [traced tool]
-                 ├─ topics.answer
-                 │    ├─ guard (PII mask, injection) → adviser-only keywords → chip → llm.classify (gateway) → keyword fallback
-                 │    ├─ compose(topic): rules.yaml (general) + calc (yours) + host part
-                 │    └─ llm.word_answer → guard.number_guard (reject new numbers)
-                 ├─ second_look.build ── engine.second_look ── calc.idle_cash, cover_check, gap_to_goal [traced tool]
-                 ├─ booking / email opt-in ── store.contacts (only personal data)
-                 └─ brief.draft ── host dashboard ── approve ── followup.send_email
- Future AGI: traceAI spans on every step · gateway (guardrails, budget, failover) · evals and datasets · experiment for the fix
- Storage: Postgres (sessions, questions, look_items, contacts, bookings, briefs, consent_log)
+```mermaid
+flowchart TB
+  subgraph Edge
+    RL[RequestLog: request id, JSON log] --> AL[AbuseLimits: size, rates] --> ID[Idempotency keys]
+  end
+  ID --> APP[FastAPI routes]
+  APP --> MP[money.py: parse and read back]
+  APP --> EN[engine.py + calc.py: every number, calc ids]
+  APP --> TP[topics.py: chip, injection check, classify, compose]
+  TP --> LLM[llm.py: timeouts, retry, fallback models, breaker, budget, output guard]
+  LLM --> GW[(Future AGI gateway)]
+  APP --> SL[second_look.py: money check]
+  APP --> CO[coach.py: signals, one question at a time]
+  CO --> KN[knowledge/planning.yaml + library.yaml]
+  APP --> BR[brief.py: six steps, points by area]
+  BR --> RU[rules/rules.yaml]
+  APP --> DB[dashboard.py: read, edit, approve]
+  DB --> FU[followup.py: email + .ics]
+  APP --> ST[(store.py memory / pgstore.py Postgres)]
+  APP -.-> TR[tracing.py: traceAI spans]
 ```
 
-## Sequence (attendee)
+| Module | Job |
+|---|---|
+| `money.py` | Reads "1.5L", "dedh lakh", "18 LPA"; asks when a number is ambiguous |
+| `calc.py`, `engine.py` | Sixty ranges, freedom age, gap, cash, cover, inflation; each returns a calc id |
+| `topics.py` | Eight topics: general part from rules, personal part from calculators, host part |
+| `llm.py` | The only place that calls a model; all reliability and guard logic lives here |
+| `coach.py` | Planning signals from calculator outputs; next question; knowledge points for the brief |
+| `brief.py` | The host's brief on the six planning steps |
+| `dashboard.py` | Host sign-in, edit with checks, approve and send |
+| `limits.py`, `obs.py` | Abuse limits; request ids, logs, idempotency, error envelopes |
+| `config_check.py` | Typed validation of every YAML file with cross-references; the app will not start on a bad file |
+| `store.py`, `pgstore.py` | One `Repo` interface; in-memory or Postgres |
+
+## Attendee sequence
 1. `POST /sessions` → random session id; consent recorded.
-2. `POST /sessions/{id}/answers` → parsed values and read-back lines; ambiguous numbers ask "Did you mean ₹1,500 or ₹1,50,000?".
-3. `POST /sessions/{id}/confirm` → Sixty A and B ranges in today's rupees, freedom age range, caveat.
-4. `POST /sessions/{id}/question` (repeatable) → three-part answer or "for your host".
-5. `POST /sessions/{id}/second-look` → keep / review / ask items with the profile's labels.
-6. `POST /sessions/{id}/booking` or `/email` → brief drafted for the host.
-7. Host: `GET /host/briefs`, `POST /host/briefs/{id}/approve` → approved answer emailed.
-8. `DELETE /sessions/{id}` → person's data removed and the delete logged (DPDP).
-
-Also: `GET /explain/{calc_id}` for the "explain this number" tap; `POST /sessions/demo/{persona_id}` for preloaded personas; `GET /disclosures` for the profile's lines.
+2. `POST /sessions/{id}/answers` → read-back lines; an ambiguous number asks "Did you mean ₹1,500 or ₹1,50,000?".
+3. `POST /sessions/{id}/confirm` → Sixty ranges in today's rupees, freedom age range.
+4. `POST /sessions/{id}/question` (repeatable) → three-part answer, or "for your host".
+5. `POST /sessions/{id}/second-look` → keep, review, ask items.
+6. `GET /sessions/{id}/next-question` and `POST /sessions/{id}/discovery` → up to three open questions.
+7. `POST /sessions/{id}/booking` or `/email` → brief drafted.
+8. Host reads, edits and approves → email with disclaimers and calendar file.
+9. `DELETE /sessions/{id}` → the person's data removed (DPDP).
 
 ## Data model
-See `db/schema.sql` and `hello60/pgstore.py`. A session is one JSON document; personal data is isolated in `contacts`; deleting a session cascades; a unique slot column stops double booking across servers. Traces carry only the session id, ages and amounts.
+`db/schema.sql`: a session is one JSON document; `contacts` is the only table with personal data; deleting a session cascades to its contact, booking and briefs; `bookings.slot` is unique, so two servers can't double-book; `consent_log` keeps session id, purpose, action and time only.
 
-## Host profiles
-`config/host_profiles.yaml`: `mutual_fund_distributor` (default), `bank_rm`, `sebi_ria` (scoped version). Switch with `HELLO60_PROFILE`. Distributor and RM: "Money check", "Needs brief", no plan, "not investment advice". Adviser: "Second look", "Brief", plan may follow after approval.
-
-## Savings mix
-One tap: "How much of your savings is in mutual funds or shares?" (hardly any 10%, about a quarter 25%, about half 50%, most 75%). Skipped: 100 minus age, kept between 30% and 70%. After stopping work: 30% equity.
-
-## Scaling and reliability (for the jury's questions)
-- Stateless API behind any process manager; sessions in Postgres; a talk of 300 people is about 2,000 requests over 10 minutes, well within one small instance.
-- Calculators are pure functions: microseconds each; no model call on the hot path except optional classification and rewording.
-- Gateway gives failover between models and a per-event budget; the app degrades to deterministic answers if both fail.
-- Rate limit per session id and per IP on write routes (task T-12).
-- Tracing: flow steps use `tracing.step()` inside endpoints (not decorators, so FastAPI keeps signatures); calculators are traced tools.
-- The in-memory store is single-process; run one worker until PostgresRepo (T-05) lands.
+## Reliability and scale
+- Stateless API; sessions in Postgres. A talk of 300 people is roughly 2,000 requests in 10 minutes. The load test runs 120 people at once in-process and checks the 95th-percentile journey time.
+- Model calls: 3 s connect, 8 s read, one retry, fallback models, breaker after 3 failures for 60 s, 20 calls per person. The failure tests feed random timeouts, 503s and junk output and check every answer still comes back clean.
+- In-memory counters (rate limits, breaker, idempotency) are per server and bounded in size. With several servers, move them to Redis; booking stays safe because the slot is unique in Postgres.
+- `/health` for liveness, `/ready` for readiness (config and storage), with optional parts reported as degraded.

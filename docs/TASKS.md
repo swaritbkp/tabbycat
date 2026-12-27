@@ -1,6 +1,6 @@
 # Task board (Dec 27 to Jan 7)
 
-Owners: **P** Pankaj (agent and app), **S** Swarit (domain, rules, testers, video), **C** Claude (code support). Status as of Dec 27: T-01 to T-04 done in this starter pack.
+Owners: **P** Pankaj (agent and app), **S** Swarit (domain, rules, testers, video), **C** Claude (code support). Status as of Dec 27 evening: T-01 to T-05 and T-11 to T-13 done; T-08 sources found, waiting for Swarit to verify. Also done beyond the board: discovery coach, planning knowledge library, hardened model calls, readiness, logs, idempotency, load and failure tests, security scans (see CHANGELOG.md).
 
 | Id | Task | Owner | Due | Acceptance criteria |
 |---|---|---|---|---|
