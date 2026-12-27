@@ -3,6 +3,7 @@
 ## 0.7.1 (Dec 27, 2026)
 - Chat parsing moved to hello60/static/parse.js with 30 node unit cases in CI (ranges take the middle, CTC and package read as yearly, "no idea" is not zero, several numbers prefer the one with a unit).
 - Dockerfile (non-root, health check, one worker in memory or two with Postgres), docker compose with the app, and a CI job that builds and starts the image; RUNBOOK section on putting it online.
+- Accessibility: zero axe-core violations on the chat and the Sixty card (one page heading, card headings in order); `make ui` with AXE set checks it.
 - evals/export_datasets.py (`make datasets`): Future AGI upload files with Hello60's answers and the context they cite, plus the plain-chatbot baseline when it exists.
 
 ## 0.7.0 (Dec 27, 2026)

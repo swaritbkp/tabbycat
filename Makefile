@@ -5,7 +5,7 @@ evals:    ; python3 -m evals.run_evals
 datasets: ; python3 -m evals.export_datasets   # Future AGI upload files -> evals/results/fi_*.csv
 baseline: ; python3 -m evals.run_evals --baseline
 run:      ; uvicorn hello60.app:app --reload --port 8000
-ui:       ; python3 scripts/ui_walk.py      # needs make run, playwright and CHROMIUM=/path/to/chromium
+ui:       ; python3 scripts/ui_walk.py      # needs make run, playwright, CHROMIUM=/path/to/chromium; AXE=axe.min.js adds accessibility checks
 db:       ; docker compose up -d db && psql "$$DATABASE_URL" -f db/schema.sql
 fmt:      ; ruff check --fix . && ruff format .
 check:    ; ruff check . && python3 -m hello60.config_check && python3 scripts/check_docs.py

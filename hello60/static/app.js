@@ -88,7 +88,7 @@
 
   // ---------- the page: header, the conversation, quick replies and the composer ----------
   app.innerHTML = `
-    <header class="head"><span class="mark" aria-hidden="true"><i></i></span><div class="who"><b>Hello60</b><span>${esc(first)}'s money talk</span></div>
+    <header class="head"><span class="mark" aria-hidden="true"><i></i></span><div class="who"><h1>Hello60</h1><span>${esc(first)}'s money talk</span></div>
       <button class="menu" type="button" id="menu" aria-label="Menu">${ICON.menu}</button></header>
     <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
     <div class="dock" id="dock">
@@ -534,12 +534,12 @@
       <div class="labels" aria-hidden="true"><span class="l" data-css="left:0">${age} now</span>${show60 ? `<span data-css="left:${pos(60)}%">60</span>` : ""}${goalLabel}<span class="r" data-css="left:100%">90</span></div></div>`;
   }
   const CARDS = {
-    readback: (d) => `<div class="card"><h3>Here's what I heard</h3><dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`,
+    readback: (d) => `<div class="card"><h2>Here's what I heard</h2><dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`,
     sixty: (d) => {
       const sx = d.sx, st = !!d.stepUp, r = st ? sx.sixty_b : sx.sixty_a;
       const e = st ? sx.freedom_step_up_earliest : sx.freedom_earliest, l = st ? sx.freedom_step_up_latest : sx.freedom_latest;
       const freedom = e == null ? "75+" : e === l ? String(e) : `${e} to ${l == null ? "75+" : l}`;
-      return `<div class="card sixty"><h3>${d.name ? esc(d.name) + "'s Sixty" : "Your Sixty"}</h3>${strip(sx, st)}
+      return `<div class="card sixty"><h2>${d.name ? esc(d.name) + "'s Sixty" : "Your Sixty"}</h2>${strip(sx, st)}
         <div class="figure"><div class="k">Work becomes optional at</div><div class="v">${esc(freedom)}</div></div>
         <div class="figure"><div class="k">At 60 you'd have, in today's money</div><div class="v sm">${amt(r.low)} <small>to</small> ${amt(r.high)}</div></div>
         <div class="switch"><span id="su-${d.id || 0}"><b>Raise my saving 10% a year</b><br><span class="soft small">As your pay grows</span></span>
@@ -549,20 +549,20 @@
     },
     check: (d) => {
       const groups = [["keep", BOOT.lists.keep], ["review", BOOT.lists.review], ["ask", BOOT.lists.ask]];
-      return `<div class="card"><h3>${esc(BOOT.check_name)}</h3>${groups.map(([k, t]) => { const items = d.items.filter((i) => i.list === k); return items.length ? `<div class="list ${k}"><h4><i aria-hidden="true"></i>${esc(t)}</h4><ul>${items.map((i) => `<li>${esc(i.text)}</li>`).join("")}</ul></div>` : ""; }).join("")}</div>`;
+      return `<div class="card"><h2>${esc(BOOT.check_name)}</h2>${groups.map(([k, t]) => { const items = d.items.filter((i) => i.list === k); return items.length ? `<div class="list ${k}"><h3><i aria-hidden="true"></i>${esc(t)}</h3><ul>${items.map((i) => `<li>${esc(i.text)}</li>`).join("")}</ul></div>` : ""; }).join("")}</div>`;
     },
     slots: (d) => {
       const days = [];
       d.slots.forEach((s) => { const k = fmt(new Date(s), { year: "numeric", month: "2-digit", day: "2-digit" }); let g = days.find((x) => x.k === k); if (!g) days.push((g = { k, s: [] })); g.s.push(s); });
-      return `<div class="card"><h3>Free times with ${esc(first)}</h3>
+      return `<div class="card"><h2>Free times with ${esc(first)}</h2>
         <div class="days" role="group" aria-label="Day">${days.map((g, i) => { const dt = new Date(g.s[0]); return `<button class="day" type="button" data-day="${i}" aria-pressed="${i === 0}"><small>${fmt(dt, { weekday: "short" })}</small><b>${fmt(dt, { day: "numeric" })}</b><small>${fmt(dt, { month: "short" })}</small></button>`; }).join("")}</div>
         ${days.map((g, i) => `<div class="times" data-times="${i}"${i ? " hidden" : ""} role="group" aria-label="Time, India time">${g.s.map((s) => `<button class="chip" type="button" data-slot="${esc(s)}">${fmtTime(new Date(s))}</button>`).join("")}</div>`).join("")}
         <p class="soft small">India time, ${d.minutes} minutes each.</p></div>`;
     },
-    consent: (d) => `<div class="card"><h3>${d.mode === "book" ? "One last thing" : "Before I save your email"}</h3>
+    consent: (d) => `<div class="card"><h2>${d.mode === "book" ? "One last thing" : "Before I save your email"}</h2>
       <label class="consent"><input type="checkbox" data-act="consent"><span>${esc(BOOT.consent)}</span></label>
       <button class="btn" type="button" data-act="go" disabled>${d.mode === "book" ? `Book ${esc(fmtSlot(d.slot))}` : "Email me my numbers"}</button></div>`,
-    booked: (d) => `<div class="card booked"><h3>You're booked</h3><p class="when">${esc(fmtSlot(d.slot))}</p>
+    booked: (d) => `<div class="card booked"><h2>You're booked</h2><p class="when">${esc(fmtSlot(d.slot))}</p>
       <p>${esc({ call: "Phone call", video: "Video call", in_person: "In person" }[d.mode] || "Call")} with ${esc(host)}, ${esc(BOOT.host_label)}.</p>
       <a class="btn line" href="/sessions/${encodeURIComponent(S.sid)}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
   };

@@ -3,15 +3,19 @@
 Usage: make run (in another shell), then
   CHROMIUM=/path/to/chromium OUT=/tmp/shots python3 scripts/ui_walk.py
 Needs: pip install playwright. Fails on any console error or a step that does not happen.
+Accessibility: set AXE=/path/to/axe.min.js (npm pack axe-core) to also fail on any axe-core violation.
 """
 import asyncio
 import os
+from pathlib import Path
 
 from playwright.async_api import async_playwright
 
 BASE = os.getenv("HELLO60_URL", "http://localhost:8000")
 OUT = os.getenv("OUT", "/tmp/shots")
 CHROMIUM = os.getenv("CHROMIUM") or None
+AXE = os.getenv("AXE")
+AXE_JS = Path(AXE).read_text(encoding="utf-8") if AXE else ""
 
 
 async def main():
@@ -83,6 +87,16 @@ async def main():
         await pg.wait_for_selector(".card.booked", timeout=10000); await bot_says("confirmation is on its way")
         await shot("c4-booked")
         await pg.reload(); await pg.wait_for_selector(".card.booked")                               # a refresh keeps the chat
+        if AXE:                                     # a separate context: axe is injected, which the page's CSP would block
+            actx = await b.new_context(viewport={"width": 390, "height": 844}, bypass_csp=True, reduced_motion="reduce")
+            apg = await actx.new_page()
+            await apg.goto(BASE + "/"); await apg.wait_for_selector(".qr")
+            await apg.click("#menu"); await apg.click("[data-m=sample]"); await apg.click("[data-sample=riya]")
+            await apg.wait_for_selector(".card.sixty")
+            await apg.wait_for_function("() => !document.querySelector('.composer.busy')", timeout=20000)
+            await apg.evaluate(AXE_JS)
+            found = await apg.evaluate("async () => (await axe.run(document)).violations.map(v => v.id + ': ' + v.help)")
+            errs += [f"axe: {v}" for v in found]
         await b.close()
         if errs:
             raise SystemExit("console errors:\n" + "\n".join(errs))

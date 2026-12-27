@@ -37,7 +37,7 @@ p { margin: 0; }
 .mark { flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--ink); display: grid; place-items: center; }
 .mark i { width: 20px; height: 6px; border-radius: 3px; background: var(--marigold); }
 .who { flex: 1; line-height: 18px; }
-.who b { display: block; font-weight: 680; font-stretch: 108%; font-size: 17px; }
+.who h1 { display: block; margin: 0; font-weight: 680; font-stretch: 108%; font-size: 17px; line-height: 18px; }
 .who span { font-size: 13px; color: var(--ink-soft); }
 .menu { width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 22px; background: none; display: grid; place-items: center; color: var(--ink); }
 .menu svg { width: 20px; height: 20px; }
@@ -68,7 +68,7 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
 /* Cards inside the chat */
 .card-msg { max-width: 100%; align-self: stretch; margin: 6px 0; }
 .card { padding: 16px; background: var(--letter); border: 1px solid var(--rule); border-radius: 20px; }
-.card h3 { margin: 0 0 6px; font-size: 19px; line-height: 24px; font-weight: 660; font-stretch: 106%; }
+.card h2 { margin: 0 0 6px; font-size: 19px; line-height: 24px; font-weight: 660; font-stretch: 106%; }
 .card .rows { margin: 6px 0 0; }
 .card .row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(183, 205, 217, .7); }
 .card .row:last-child { border-bottom: 0; }
@@ -76,7 +76,7 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
 .card .row dd { margin: 0; font-weight: 640; text-align: right; }
 
 /* Sixty card: the life strip is the one bold element */
-.sixty h3 { margin-bottom: 0; }
+.sixty h2 { margin-bottom: 0; }
 .strip { position: relative; margin: 6px 0 0; padding-top: 28px; }
 .strip .track { position: relative; height: 40px; border-bottom: 2px solid var(--ink);
   background-image: repeating-linear-gradient(to right, var(--ink) 0 1.5px, transparent 1.5px var(--tick)); background-size: 100% 16px; background-repeat: no-repeat; background-position: 0 100%; }
@@ -115,10 +115,10 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
 
 /* Money check lists */
 .list { margin-top: 12px; }
-.list h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 640; }
-.list h4 i { width: 10px; height: 10px; border-radius: 5px; background: var(--ink); }
-.list.keep h4 i { background: var(--leaf); }
-.list.review h4 i { background: var(--marigold); }
+.list h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 640; }
+.list h3 i { width: 10px; height: 10px; border-radius: 5px; background: var(--ink); }
+.list.keep h3 i { background: var(--leaf); }
+.list.review h3 i { background: var(--marigold); }
 .list ul { margin: 6px 0 0; padding: 0; list-style: none; }
 .list li { padding: 8px 0; border-bottom: 1px solid rgba(183, 205, 217, .7); font-size: 16px; line-height: 23px; }
 .list li:last-child { border-bottom: 0; }
