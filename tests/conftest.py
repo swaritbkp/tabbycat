@@ -11,3 +11,11 @@ def _clean_database():
         with psycopg.connect(os.environ["DATABASE_URL"]) as c:
             c.execute("truncate sessions, consent_log cascade")
     yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_limits():
+    """Each test starts with empty rate counters, so the suite never trips its own limits."""
+    from hello60.limits import LIMITER
+    LIMITER.reset()
+    yield

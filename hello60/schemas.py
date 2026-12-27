@@ -13,11 +13,11 @@ Period = Literal["month", "year"]
 class FiveAnswersIn(BaseModel):
     """Raw text exactly as typed, plus the month or year switch for money answers."""
     age: int = Field(ge=18, le=70)
-    monthly_spend: str
+    monthly_spend: str = Field(max_length=40)
     monthly_spend_period: Period = "month"
-    monthly_saving: str
+    monthly_saving: str = Field(max_length=40)
     monthly_saving_period: Period = "month"
-    savings_so_far: str
+    savings_so_far: str = Field(max_length=40)
     stop_age: int = Field(ge=30, le=75)
     # One tap: "How much of your savings is in mutual funds or shares?" Skipped = 100 minus age (30% to 70%).
     equity_chip: Literal["hardly_any", "about_a_quarter", "about_half", "most"] | None = None
@@ -64,7 +64,7 @@ class SixtyOut(BaseModel):
 
 class QuestionIn(BaseModel):
     text: str = Field(min_length=2, max_length=500)
-    topic_hint: str | None = None   # set when the person taps a topic chip
+    topic_hint: str | None = Field(default=None, max_length=40)   # set when the person taps a topic chip
 
 
 class AnswerPart(BaseModel):
@@ -82,12 +82,12 @@ class TopicAnswerOut(BaseModel):
 
 
 class SecondLookIn(BaseModel):
-    liquid_cash: str = "0"
-    emis: str = "0"
-    loans_outstanding: str = "0"
-    term_cover: str = "0"
-    health_own: str = "0"
-    health_employer: str = "0"
+    liquid_cash: str = Field(default="0", max_length=40)
+    emis: str = Field(default="0", max_length=40)
+    loans_outstanding: str = Field(default="0", max_length=40)
+    term_cover: str = Field(default="0", max_length=40)
+    health_own: str = Field(default="0", max_length=40)
+    health_employer: str = Field(default="0", max_length=40)
     dependants: int = Field(default=0, ge=0, le=10)
 
 

@@ -6,16 +6,19 @@ Host (distributor, RM or adviser): GET /host/briefs, POST /host/briefs/{id}/appr
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
 
 from . import brief as brief_mod
 from . import calc, followup, ics, second_look, settings, slots, topics
 from .engine import run_planning_engine
+from .limits import MAX_QUESTIONS, AbuseLimits, bad_json_is_400
 from .money import parse_money, to_monthly
 from .schemas import (
     AnswersOut,
@@ -34,7 +37,9 @@ from .schemas import (
 from .store import REPO, Contact
 from .tracing import step
 
-app = FastAPI(title="Hello60", version="0.2.0")
+app = FastAPI(title="Hello60", version="0.3.0")
+app.add_middleware(AbuseLimits)
+app.add_exception_handler(RequestValidationError, bad_json_is_400)
 CAVEAT = "Ranges use assumed returns and 6% inflation. They are illustrations, not promises."
 PERSONAS = settings.ROOT / "demo" / "personas.json"
 
@@ -48,7 +53,7 @@ def _session(session_id: str):
 
 def host_auth(authorization: str = Header(default="")):
     token = os.getenv("HELLO60_HOST_TOKEN", "")
-    if not token or authorization != f"Bearer {token}":
+    if not token or not hmac.compare_digest(authorization, f"Bearer {token}"):
         raise HTTPException(401, "host token required")
 
 
@@ -154,6 +159,9 @@ def question(session_id: str, body: QuestionIn):
     s = _session(session_id)
     if not s.answers_confirmed:
         raise HTTPException(409, "confirm answers first")
+    if len(s.questions) >= MAX_QUESTIONS:
+        raise HTTPException(429, f"{MAX_QUESTIONS} questions is the limit here; {settings.HOST_NAME} can take "
+                                 "the rest when you meet")
     with step("ask_your_question"):
         ans = topics.answer(session_id, body.text, s.person, body.topic_hint)
         s.questions.append({"text": body.text, "topic": ans.topic, "yours": ans.yours.text if ans.yours else None})
