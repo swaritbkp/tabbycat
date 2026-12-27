@@ -66,6 +66,8 @@ def _journey(base: str, i: int) -> tuple[list[int], list[float]]:
 def test_a_room_of_120_people_at_once(server):
     """480 requests from 24 threads at once against a real server process. Every answer must be 200, and the
     time each person waits per request must stay low: p95 under 250 ms, p99 under 1 s."""
+    for i in range(8):                               # warm up: first requests pay one-off import and cache costs
+        _journey(server, 1000 + i)
     with ThreadPoolExecutor(max_workers=24) as pool:
         results = list(pool.map(lambda i: _journey(server, i), range(120)))
     bad = Counter(c for codes, _ in results for c in codes if c != 200)

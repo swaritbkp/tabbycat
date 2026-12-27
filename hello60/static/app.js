@@ -20,7 +20,7 @@
   const fresh = () => ({
     sid: null, view: "welcome", q: 0, editing: false,
     a: { age: "", spend: "", spendPeriod: "month", save: "", savePeriod: "month", saved: "", stop: "", equity: null },
-    readback: null, sixty: null, stepUp: false, asked: [], coachDone: false, check: null, booked: null, emailed: false,
+    readback: null, sixty: null, stepUp: false, asked: [], coachDone: false, check: null, mc: null, booked: null, emailed: false,
   });
   let S = load();
   function load() { try { return Object.assign(fresh(), JSON.parse(sessionStorage.getItem(KEY)) || {}); } catch { return fresh(); } }
@@ -48,7 +48,7 @@
     return inr(n);
   }
   const amt = (n) => `<span class="amt">${words(n).replace(/ (lakh|crore)$/, " <small>$1</small>")}</span>`;
-  const ageText = (x) => (x == null ? "after 75" : String(x));
+  const ageText = (x) => (x == null ? "75+" : String(x));
 
   // A quick, local reading of an amount, only for the hint under the field. The server's read-back is final.
   const SPOKEN = { dedh: 1.5, dhai: 2.5, sava: 1.25, saade: null };
@@ -66,6 +66,15 @@
     if (!unit && num > 0 && num < 1000) return { value: num, sure: false };
     return { value: num * (unit ? UNIT[unit] : 1), sure: true };
   }
+
+  // A tiny tap of vibration on the moments that matter (Android; ignored elsewhere and when motion is reduced)
+  const buzz = () => { if (!reduced && navigator.vibrate) navigator.vibrate(12); };
+  const offline = document.createElement("p");
+  offline.className = "offline"; offline.setAttribute("role", "status"); offline.hidden = navigator.onLine !== false;
+  offline.textContent = "You're offline. Your answers are safe on this phone; carry on when you're back.";
+  document.body.prepend(offline);
+  addEventListener("offline", () => (offline.hidden = false));
+  addEventListener("online", () => (offline.hidden = true));
 
   // ---------- API with timeout, one retry and idempotency keys ----------
   async function api(path, { method = "GET", body } = {}) {
@@ -122,6 +131,9 @@
   }
   addEventListener("popstate", (e) => {
     const st = e.state || { view: "welcome" };
+    if (S.view === "check" && st.view === "check" && S.check) { history.back(); return; }   // skip the finished steps
+    if (S.view === "check" && st.view === "check" && S.mc?.step > 0 && !S.check) S.mc.step -= 1;
+    else if (S.view === "check" && st.view !== "check" && S.mc && !S.check) S.mc.step = 0;
     S.view = st.view; if (st.q != null) S.q = st.q; save(); paint(true);
   });
   function paint(back = false) {
@@ -158,6 +170,9 @@
       options: [["hardly_any", "Hardly any"], ["about_a_quarter", "About a quarter"], ["about_half", "About half"], ["most", "Most of it"]] },
   ];
 
+  const UNITS = [["thousand", "thousand"], ["lakh", "lakh"], ["crore", "crore"]];
+  const UNIT_RE = /\s*(k|thousand|hazaa?r|l|lacs?|lakhs?|cr|crores?)\s*$/i;
+  const unitOf = (v) => { const m = String(v || "").match(UNIT_RE); if (!m) return null; const u = m[1].toLowerCase(); return u.startsWith("c") ? "crore" : /^(l|lac|lacs|lakh|lakhs)$/.test(u) ? "lakh" : "thousand"; };
   const VIEWS = {};
   const AFTER = {};
 
@@ -166,12 +181,10 @@
       ${top(false)}
       <h1 class="hello">Say hello to Sixty.</h1>
       <p class="lead">Sixty is you at 60. Answer five quick questions and see what you'd have by then, and when work could become optional.</p>
-      <ul class="facts">
-        <li><b>5</b><span>questions and one optional tap, about 90 seconds</span></li>
-        <li><b>0</b><span>sign-ups. Your answers stay with this session until you choose to share them</span></li>
-        <li><b>1</b><span>clear picture, with how every number is worked out</span></li>
-      </ul>
-      <p class="disc">${esc(BOOT.disclaimers.slice(0, 2).join(" "))} <button class="link small" type="button" id="more-disc">Read all</button></p>
+      <div class="peek" aria-hidden="true"><div class="peek-track"><i class="peek-band"></i><i class="peek-now"></i><i class="peek-sixty"></i></div>
+        <div class="peek-labels"><span>You now</span><span class="mid">60</span><span>90</span></div></div>
+      <p class="facts">About 90 seconds. No sign-up. Every number shows how it was worked out.</p>
+      <p class="disc">${esc(BOOT.disclaimers[1] || BOOT.disclaimers[0])} <button class="link small" type="button" id="more-disc">More about this tool</button></p>
       <button class="link" type="button" id="sample">Try it with a sample person</button>
     </section>
     ${bar(`<button class="btn" type="button" id="start">${S.readback ? "Carry on where I left off" : "Start"}</button>`)}`;
@@ -203,8 +216,9 @@
     let field = "";
     if (q.kind === "int" || q.kind === "money") {
       field = `<div class="field">
-        <input class="big" id="ans" ${q.kind === "int" ? 'inputmode="numeric" pattern="[0-9]*" maxlength="2"' : 'inputmode="text" maxlength="40"'} type="text"
+        <input class="big" id="ans" ${q.kind === "int" ? 'inputmode="numeric" pattern="[0-9]*" maxlength="2"' : 'inputmode="decimal" maxlength="40"'} type="text"
           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="${esc(q.ph)}" value="${esc(v)}" aria-describedby="hint why" autofocus>
+        ${q.kind === "money" ? `<div class="units" role="group" aria-label="Unit">${UNITS.map(([u, t]) => `<button class="unit" type="button" data-unit="${u}" aria-pressed="${unitOf(v) === u}">${t}</button>`).join("")}</div>` : ""}
         <div class="hint" id="hint" aria-live="polite"></div>
         ${q.period ? `<div class="seg" role="group" aria-label="Per month or per year">${["month", "year"].map((p) => `<button type="button" data-period="${p}" aria-pressed="${S.a[q.period] === p}">a ${p}</button>`).join("")}</div>` : ""}
         ${q.chips ? `<div class="chips">${q.chips.map((c) => `<button class="chip" type="button" data-chip="${c}" aria-pressed="${String(v) === String(c)}">${c}</button>`).join("")}</div>` : ""}
@@ -236,14 +250,23 @@
       }
       const r = readLocal(raw), per = q.period ? " a " + S.a[q.period] : "";
       if (!r) { hint.textContent = "Try 45000, 45k or 1.5 lakh"; return; }
-      if (!r.sure) { hint.className = "hint warn"; hint.textContent = `${inr(r.value * 1e3)} or ${inr(r.value * 1e5)}? Add k or lakh to be sure.`; return; }
+      if (!r.sure) { hint.className = "hint warn"; hint.textContent = `${inr(r.value * 1e3)} or ${inr(r.value * 1e5)}? Tap thousand or lakh.`; return; }
       hint.textContent = inr(r.value) + per;
     };
     if (input) {
-      input.addEventListener("input", () => { S.a[q.key] = input.value; save(); showHint(); $$("[data-chip]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.chip === input.value.trim()))); });
+      input.addEventListener("input", () => { S.a[q.key] = input.value; save(); showHint(); $$("[data-unit]").forEach((u) => u.setAttribute("aria-pressed", String(unitOf(input.value) === u.dataset.unit))); $$("[data-chip]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.chip === input.value.trim()))); });
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); next(); } });
       showHint();
     }
+    $$("[data-unit]").forEach((b) => (b.onclick = () => {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      const num = input.value.replace(UNIT_RE, "").trim();
+      input.value = on ? (num ? num + " " : "") + b.dataset.unit : num;
+      S.a[q.key] = input.value; save();
+      $$("[data-unit]").forEach((x) => x.setAttribute("aria-pressed", String(on && x === b)));
+      showHint(); input.focus();
+      const end = num.length; try { input.setSelectionRange(end, end); } catch { /* number inputs */ }
+    }));
     $$("[data-period]").forEach((b) => (b.onclick = () => { S.a[q.period] = b.dataset.period; save(); $$("[data-period]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showHint(); input.focus(); }));
     $$("[data-chip]").forEach((b) => (b.onclick = () => { input.value = b.dataset.chip; S.a[q.key] = b.dataset.chip; save(); $$("[data-chip]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showHint(); }));
     $$("[data-pick]").forEach((b) => (b.onclick = () => { S.a.equity = b.dataset.pick; save(); $$("[data-pick]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(next, reduced ? 0 : 220); }));
@@ -293,7 +316,7 @@
       const [key, label, idx] = FIELD[rb.field];
       if (rb.needs_confirm) {
         const n = parseFloat(String(S.a[key]).replace(/[^\d.]/g, "")) || 0;
-        rows.push(`<div class="row ask"><div><dt>${label}</dt><dd>${esc(rb.text)}</dd>
+        rows.push(`<div class="row ask"><div><dt>${label}: which did you mean?</dt>
           <div class="chips"><button class="chip" type="button" data-fix="${key}" data-val="${n * 1000}">${inr(n * 1e3)}</button><button class="chip" type="button" data-fix="${key}" data-val="${n} lakh">${inr(n * 1e5)}</button></div></div></div>`);
       } else {
         const amount = rb.rupees_monthly ?? rb.rupees;
@@ -319,7 +342,7 @@
       const btn = $("#ok"); busy(btn, true);
       try {
         S.sixty = await api(`/sessions/${S.sid}/confirm`, { method: "POST" }); save();
-        go("sixty");
+        buzz(); go("sixty");
       } catch (e) { busy(btn, false); oops($(".screen"), e, () => btn.click()); }
     };
   };
@@ -331,36 +354,44 @@
     const e = stepUp ? sx.freedom_step_up_earliest : sx.freedom_earliest;
     const l = stepUp ? sx.freedom_step_up_latest : sx.freedom_latest;
     let band = "", cap = "";
-    if (e != null) {
+    if (e == null) {          // not before 75 even in good markets: a faint band past 75
+      band = `<div class="band faint" data-css="left:${pos(76)}%;width:${100 - pos(76)}%"></div>`;
+      cap = `<span class="cap" data-css="left:${pos(76)}%">75+</span>`;
+    } else {
       const left = pos(e), right = l != null ? pos(l + 1) : pos(76);
       band = `<div class="band${l == null ? " open" : ""}" data-css="left:${left}%;width:${Math.max(right - left, 1.2)}%"></div>`;
-      cap = `<span class="cap" data-css="left:${left}%">${e}${l == null ? "+" : l !== e ? "–" + l : ""}</span>`;
+      cap = `<span class="cap" data-css="left:${left}%">${e === l ? e : e + "–" + ageText(l)}</span>`;
     }
     const sixtyAt = age < 60 ? `<div class="flag sixty" data-css="left:${pos(60)}%"></div>` : "";
+    const goal = Number(sx.stop_age);
+    const goalAt = goal > age && goal < 90 && goal !== 60 ? `<div class="flag goal" data-css="left:${pos(goal)}%"></div>` : "";
+    const goalLabel = goalAt && pos(goal) > 20 && pos(goal) < 86 ? `<span class="goal-l" data-css="left:${pos(goal)}%">goal ${goal}</span>` : "";
+    const show60 = age < 56 && !(goalAt && Math.abs(goal - 60) < 6);
     return `<div class="strip draw" data-css="--tick:calc(100% / ${span})" role="img" aria-label="${esc(stripSentence(age, e, l))}">
-      ${cap}<div class="track">${band}${sixtyAt}<div class="flag now" data-css="left:0"></div></div>
-      <div class="labels" aria-hidden="true"><span class="l" data-css="left:0">${age} now</span>${age < 56 ? `<span data-css="left:${pos(60)}%">60</span>` : ""}<span class="r" data-css="left:100%">90</span></div>
+      ${cap}<div class="track">${band}${sixtyAt}${goalAt}<div class="flag now" data-css="left:0"></div></div>
+      <div class="labels" aria-hidden="true"><span class="l" data-css="left:0">${age} now</span>${show60 ? `<span data-css="left:${pos(60)}%">60</span>` : ""}${goalLabel}<span class="r" data-css="left:100%">90</span></div>
     </div>`;
   }
   const stripSentence = (age, e, l) => e == null
     ? `From age ${age} to 90: at today's saving, work becomes optional only after 75.`
-    : `From age ${age} to 90: work could become optional between ${e} and ${ageText(l)}.`;
+    : `From age ${age} to 90: work could become optional between ${e} and ${l == null ? "after 75" : l}.`;
 
   VIEWS.sixty = () => {
     const sx = S.sixty, st = S.stepUp, r = st ? sx.sixty_b : sx.sixty_a;
     const e = st ? sx.freedom_step_up_earliest : sx.freedom_earliest, l = st ? sx.freedom_step_up_latest : sx.freedom_latest;
-    const freedom = e == null ? "after 75" : e === l ? String(e) : `${e} to ${ageText(l)}`;
+    const freedom = e == null ? "75+" : e === l ? String(e) : `${e} to ${ageText(l)}`;
+    const freedomNote = e == null ? "Even if markets do well, it's after 75 at today's saving." : e === l ? "Good or poor markets give the same age." : `${e} if markets do well; ${l == null ? "after 75" : l} if they do poorly.`;
     const stopAge = sx.stop_age || Number(S.a.stop);
     const gap = sx.gap_today > 0 && sx.extra_monthly > 0 && !st
-      ? `<p class="gapline">To make work optional at ${esc(stopAge)}, you'd need to save about <b>${words(sx.extra_monthly)} more a month</b>. That's a planning fact, not a verdict: ${esc(firstName)} can walk you through the choices.</p>` : "";
+      ? `<p class="gapline">To make work optional at ${esc(stopAge)}, you'd need to save about <b>${words(sx.extra_monthly >= 1e5 ? sx.extra_monthly : Math.round(sx.extra_monthly / 1000) * 1000)} more a month</b>. That's a planning fact, not a verdict: ${esc(firstName)} can walk you through the choices.</p>` : "";
     const done = (k) => (k ? " done" : "");
     return `<section class="screen result">
       ${top(true)}
       <div class="result-head"><h1>${S.sample ? esc(S.sample.split(" ")[0]) + "'s Sixty" : "Your Sixty"}</h1>
       ${S.sampleQ ? `<p class="soft small" data-css="margin-top:6px">A sample person. Their question: "${esc(S.sampleQ)}"</p>` : ""}</div>
       ${strip(sx, st)}
-      <div class="figure"><div class="k">Work could become optional at</div><div class="v">${esc(freedom)}</div>
-        <div class="n">The range runs from good markets to poor ones. Your goal was ${esc(stopAge)}.</div></div>
+      <div class="figure"><div class="k">Work becomes optional at</div><div class="v">${esc(freedom)}</div>
+        <div class="n">${esc(freedomNote)} Your goal: ${esc(stopAge)}.</div></div>
       <div class="figure"><div class="k">At 60 you'd have, in today's money</div>
         <div class="v">${amt(r.low)} <small>to</small> ${amt(r.high)}</div></div>
       <div class="switch"><span id="su-l"><b>Raise my saving 10% a year</b><br><span class="soft small">As your pay grows</span></span>
@@ -390,6 +421,7 @@
       if (nc && oc) { oc.style.left = nc.style.left; oc.textContent = nc.textContent; }
       $(".strip").setAttribute("aria-label", tmp.querySelector(".strip").getAttribute("aria-label"));
       $$(".figure .v").forEach((el, i) => (el.innerHTML = tmp.querySelectorAll(".figure .v")[i].innerHTML));
+      $$(".figure .n").forEach((el, i) => (el.innerHTML = tmp.querySelectorAll(".figure .n")[i]?.innerHTML ?? ""));
       $(".gapline")?.remove(); const ng = tmp.querySelector(".gapline"); if (ng) $(".switch").after(ng);
       $("#stepup").setAttribute("aria-checked", String(S.stepUp));
       say(tmp.querySelector(".strip").getAttribute("aria-label"));
@@ -418,14 +450,22 @@
     const last = S.asked[S.asked.length - 1];
     const left = BOOT.max_questions - S.asked.length;
     const ans = last ? answerHtml(last) : "";
+    const askedTopics = new Set(S.asked.map((x) => x.topic).filter(Boolean));
+    const open = BOOT.topics.filter((t) => !askedTopics.has(t.id));
+    const first = open.slice(0, 4), rest = open.slice(4);
+    const earlier = S.asked.slice(0, -1).reverse();
     return `<section class="screen">
       ${top(true)}
-      <h1>${last ? "Ask another" : "What would you like to know?"}</h1>
+      <h1>${last ? "Your answer" : "What would you like to know?"}</h1>
       ${ans}
       <div class="ask-box">
-        <div class="chips">${BOOT.topics.map((t) => `<button class="chip" type="button" data-topic="${esc(t.id)}">${esc(t.title)}</button>`).join("")}</div>
+        ${open.length ? `<h2 class="minor">${last ? "Other common questions" : "Common questions"}</h2>` : ""}
+        <div class="chips">${first.map((t) => `<button class="chip" type="button" data-topic="${esc(t.id)}">${esc(t.title)}</button>`).join("")}
+          ${rest.length ? `<button class="chip more" type="button" id="more-topics" aria-expanded="false">${rest.length} more</button>` : ""}</div>
+        <div class="chips" id="rest-topics" hidden>${rest.map((t) => `<button class="chip" type="button" data-topic="${esc(t.id)}">${esc(t.title)}</button>`).join("")}</div>
         <div class="field"><label class="sr" for="qtext">Or type your own question</label>
           <textarea class="big" id="qtext" maxlength="500" rows="3" placeholder="Or type your own, like: should I prepay my home loan?" enterkeyhint="send" ${left > 0 ? "" : "disabled"}></textarea></div>
+        ${earlier.length ? `<details class="earlier"><summary>Earlier answers (${earlier.length})</summary>${earlier.map(answerHtml).join("")}</details>` : ""}
         <p class="soft small count">${left > 0 ? `${left} question${left === 1 ? "" : "s"} left here. ${esc(firstName)} checks every answer before anything is sent.` : `That's the limit here. ${esc(firstName)} can take the rest on a call.`}</p>
       </div>
     </section>
@@ -442,10 +482,11 @@
       busy(btn, true); $$("[data-topic]").forEach((c) => (c.disabled = true));
       try {
         const r = await api(`/sessions/${S.sid}/question`, { method: "POST", body: { text: text.trim(), topic_hint: hint || null } });
-        S.asked.push({ q: text.trim(), r }); save(); paint(); say("Answer ready.");
+        S.asked.push({ q: text.trim(), r, topic: hint || null }); save(); buzz(); paint(); say("Answer ready.");
       } catch (e) { busy(btn, false); $$("[data-topic]").forEach((c) => (c.disabled = false)); oops($(".ask-box"), e, () => send(text, hint)); }
     };
     $$("[data-topic]").forEach((c) => (c.onclick = () => send(c.textContent, c.dataset.topic)));
+    $("#more-topics")?.addEventListener("click", (e) => { $("#rest-topics").hidden = false; e.currentTarget.remove(); $("#rest-topics .chip")?.focus(); });
     $("#send").onclick = () => send($("#qtext").value);
     $("#qtext").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#send").click(); } });
   };
@@ -484,36 +525,40 @@
 
   // ---------- money check ----------
   const money = (id, label, sub, ph) => `<div><label for="${id}">${label}</label>${sub ? `<span class="sub">${sub}</span>` : ""}<input class="big mid" id="${id}" type="text" inputmode="text" maxlength="40" autocomplete="off" placeholder="${ph}"></div>`;
-  const seg = (name, label, opts, val) => `<div><span class="label" id="${name}-l" data-css="font-weight:560">${label}</span><div class="seg" role="group" aria-labelledby="${name}-l">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === val}">${t}</button>`).join("")}</div></div>`;
-  VIEWS.check = () => {
-    if (S.check) return checkResult();
-    return `<section class="screen mc">${top(true)}<h1>${esc(BOOT.check_name)}</h1>
-      <p class="soft" data-css="margin-top:8px">Every field is optional. Leave out what you don't know; Hello60 assumes the careful case.</p>
-      <div class="group"><h2>Cash and EMIs</h2><div class="row2">
+  const seg = (name, label, opts, val) => `<div><span class="label" id="${name}-l">${label}</span><div class="${opts.length > 3 ? "chips tight" : "seg"}" role="group" aria-labelledby="${name}-l">${opts.map(([v, t]) => `<button type="button" class="${opts.length > 3 ? "chip" : ""}" data-seg="${name}" data-v="${v}" aria-pressed="${v === val}">${t}</button>`).join("")}</div></div>`;
+  const MC_STEPS = [
+    { title: "Cash and EMIs", html: () => `
         ${money("liquid_cash", "Cash you can reach in a week", "Savings account, FDs and liquid funds", "2 lakh")}
-        ${money("emis", "EMIs a month", "", "0")}
+        ${money("emis", "EMIs a month", "Home, car and personal loans together", "0")}
         ${money("monthly_income", "Take-home pay a month", "After tax and deductions", "1.2 lakh")}
-        ${seg("income_type", "Your income is", [["salaried", "Salary"], ["variable", "Variable"], ["self_employed", "Own work"]], "salaried")}
-        ${money("loans_outstanding", "Loans still to repay", "Home, car and personal loans", "0")}
-      </div></div>
-      <div class="group"><h2>Cover</h2><div class="row2">
+        ${seg("income_type", "Your income is", [["salaried", "Salary"], ["variable", "Variable"], ["self_employed", "Own work"]], S.mc.income_type || "salaried")}` },
+    { title: "Cover", html: () => `
         ${money("term_cover", "Term life cover", "Pure term plans only, not endowment or ULIP", "0")}
-        ${money("health_own", "Your own health cover", "A policy you bought yourself", "0")}
+        ${money("health_own", "Health cover you bought yourself", "", "0")}
         ${money("health_employer", "Health cover from work", "", "5 lakh")}
-      </div></div>
-      <div class="group"><h2>Family</h2><div class="row2">
-        <div><span class="label" id="dep-l" data-css="font-weight:560">People who depend on your income</span><div class="stepper" role="group" aria-labelledby="dep-l" data-css="margin-top:8px"><button type="button" data-step="-1" aria-label="One less">−</button><output id="dependants" aria-live="polite">0</output><button type="button" data-step="1" aria-label="One more">+</button></div></div>
-        ${seg("household", "At home", [["single", "Just me"], ["dual_income", "Two earners"], ["sole_earner", "I earn alone"], ["single_parent", "Single parent"]], null)}
+        ${money("loans_outstanding", "Loans still to repay", "So cover can include them", "0")}` },
+    { title: "Family", html: () => `
+        <div><span class="label" id="dep-l">People who depend on your income</span><div class="stepper" role="group" aria-labelledby="dep-l"><button type="button" data-step="-1" aria-label="One less">−</button><output id="dependants" aria-live="polite">${S.mc.dependants || 0}</output><button type="button" data-step="1" aria-label="One more">+</button></div></div>
+        ${seg("household", "At home", [["single", "Just me"], ["dual_income", "Two earners"], ["sole_earner", "I earn alone"], ["single_parent", "Single parent"]], S.mc.household || null)}
         <div><label for="city">City</label><input class="big mid" id="city" type="text" maxlength="40" autocomplete="address-level2" placeholder="Pune"></div>
-        <details><summary class="link" data-css="display:inline-block">A few more details</summary><div class="row2">
+        <details class="more-details"><summary>A few more details, if you have them</summary><div class="row2">
           <div><label for="youngest_dependant_age">Age of your youngest child</label><input class="big mid" id="youngest_dependant_age" type="text" inputmode="numeric" maxlength="2" placeholder="6"></div>
           ${money("spouse_income", "Your spouse's take-home pay", "", "0")}
           ${money("retirement_savings", "Of your savings, how much is EPF, PPF or NPS", "", "3 lakh")}
           ${money("child_costs", "Of your spending, how much is for children", "Fees, tuition, activities", "10k")}
-          <label class="consent"><input type="checkbox" id="nri_returned"><span>I moved back to India from abroad in the last few years</span></label>
-        </div></details>
-      </div></div>
-    </section>${bar(`<button class="btn" type="button" id="mcgo" data-busy="Checking">Check</button>`, true)}`;
+          <label class="consent"><input type="checkbox" id="nri_returned"${S.mc.nri_returned ? " checked" : ""}><span>I moved back to India from abroad in the last few years</span></label>
+        </div></details>` },
+  ];
+  const MC_TEXT = ["liquid_cash", "emis", "monthly_income", "term_cover", "health_own", "health_employer", "loans_outstanding", "city", "youngest_dependant_age", "spouse_income", "retirement_savings", "child_costs"];
+  VIEWS.check = () => {
+    if (S.check) return checkResult();
+    S.mc = S.mc || { step: 0 };
+    const st = S.mc.step, step = MC_STEPS[st], last = st === MC_STEPS.length - 1;
+    const steps = `<div class="steps" aria-label="Step ${st + 1} of 3">${MC_STEPS.map((_, i) => `<i class="${i <= st ? "on" : ""}"></i>`).join("")}</div>`;
+    return `<section class="screen mc">${top(true, steps)}<h1>${esc(step.title)}</h1>
+      <p class="soft lede">${st === 0 ? `${esc(BOOT.check_name)}, step 1 of 3. Every field is optional; Hello60 assumes the careful case for anything you leave out.` : `Step ${st + 1} of 3. Skip anything you don't know.`}</p>
+      <div class="row2">${step.html()}</div>
+    </section>${bar(`<button class="btn" type="button" id="mcgo" data-busy="Checking">${last ? "See my check" : "Next"}</button>`, true)}`;
   };
   function checkResult() {
     const groups = [["keep", BOOT.lists.keep], ["review", BOOT.lists.review], ["ask", BOOT.lists.ask]];
@@ -524,23 +569,24 @@
     </section>${bar(S.booked ? `<button class="btn line" type="button" data-to="sixty">Back to your Sixty</button>` : `<button class="btn" type="button" data-to="book">Talk it through with ${esc(firstName)}</button>`)}`;
   }
   AFTER.check = () => {
-    if (S.check) { $("#redo").onclick = () => { S.check = null; save(); paint(); }; $$("[data-to]").forEach((b) => (b.onclick = () => go(b.dataset.to))); return; }
-    const segVal = {};
+    if (S.check) { $("#redo").onclick = () => { S.check = null; S.mc = { ...S.mc, step: 0 }; save(); paint(); }; $$("[data-to]").forEach((b) => (b.onclick = () => go(b.dataset.to))); return; }
+    const mc = S.mc;
+    MC_TEXT.forEach((id) => { const el = $("#" + id); if (el) { el.value = mc[id] || ""; el.addEventListener("input", () => { mc[id] = el.value; save(); }); } });
     $$("[data-seg]").forEach((b) => (b.onclick = () => {
       const name = b.dataset.seg, on = b.getAttribute("aria-pressed") !== "true" || name === "income_type";
       $$(`[data-seg="${name}"]`).forEach((x) => x.setAttribute("aria-pressed", "false"));
-      if (on) { b.setAttribute("aria-pressed", "true"); segVal[name] = b.dataset.v; } else delete segVal[name];
+      if (on) { b.setAttribute("aria-pressed", "true"); mc[name] = b.dataset.v; } else delete mc[name];
+      save();
     }));
-    let dep = 0;
-    $$("[data-step]").forEach((b) => (b.onclick = () => { dep = Math.max(0, Math.min(10, dep + Number(b.dataset.step))); $("#dependants").textContent = dep; }));
+    $$("[data-step]").forEach((b) => (b.onclick = () => { mc.dependants = Math.max(0, Math.min(10, (mc.dependants || 0) + Number(b.dataset.step))); $("#dependants").textContent = mc.dependants; save(); }));
+    $("#nri_returned")?.addEventListener("change", (e) => { mc.nri_returned = e.target.checked; save(); });
     $("#mcgo").onclick = async () => {
-      const btn = $("#mcgo"), body = { dependants: dep, income_type: segVal.income_type || "salaried", nri_returned: $("#nri_returned").checked };
-      for (const id of ["liquid_cash", "emis", "loans_outstanding", "term_cover", "health_own", "health_employer"]) { const v = $("#" + id).value.trim(); if (v) body[id] = v; }
-      for (const id of ["monthly_income", "spouse_income", "retirement_savings", "child_costs", "city"]) { const v = $("#" + id).value.trim(); if (v) body[id] = v; }
-      const y = $("#youngest_dependant_age").value.trim(); if (y) body.youngest_dependant_age = Number(y);
-      if (segVal.household) body.household = segVal.household;
+      if (mc.step < MC_STEPS.length - 1) { mc.step += 1; save(); return go("check"); }
+      const btn = $("#mcgo"), body = { dependants: mc.dependants || 0, income_type: mc.income_type || "salaried", nri_returned: !!mc.nri_returned };
+      for (const id of MC_TEXT) { const v = String(mc[id] || "").trim(); if (v) body[id] = id === "youngest_dependant_age" ? Number(v) : v; }
+      if (mc.household) body.household = mc.household;
       busy(btn, true);
-      try { const r = await api(`/sessions/${S.sid}/second-look`, { method: "POST", body }); S.check = r.items; save(); paint(); say("Your check is ready."); }
+      try { const r = await api(`/sessions/${S.sid}/second-look`, { method: "POST", body }); S.check = r.items; save(); buzz(); go("check", {}, { replace: true }); say("Your check is ready."); }
       catch (e) { busy(btn, false); oops($(".screen"), e, () => btn.click()); }
     };
   };
@@ -552,8 +598,10 @@
   const fmtTime = (d) => new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(d).replace(" ", " ").toUpperCase();
   const fmtFull = (d) => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(d) + ", " + fmtTime(d);
   const dayKey = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+  const initials = BOOT.host.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   VIEWS.book = () => `<section class="screen">${top(true)}<h1>Book a free call with ${esc(firstName)}</h1>
-    <p class="soft" data-css="margin-top:8px">${esc(BOOT.host)}, ${esc(BOOT.host_label)}. ${esc(firstName)} reads your answers before you talk, so the call starts where you are.</p>
+    <div class="host-card"><span class="mono" aria-hidden="true">${esc(initials)}</span><div><b>${esc(BOOT.host)}</b><span>${esc(BOOT.host_label)}</span></div></div>
+    <p class="soft">${esc(firstName)} reads your answers before you talk, so the call starts where you are. No forms on the call.</p>
     <div id="slots"><p class="soft" data-css="margin-top:18px">Finding free times…</p></div>
     <div class="form">
       ${seg("mode", "How would you like to meet?", [["call", "Phone"], ["video", "Video"], ["in_person", "In person"]], "call")}
@@ -597,7 +645,7 @@
       const btn = $("#bookgo"); busy(btn, true);
       try {
         await api(`/sessions/${S.sid}/booking`, { method: "POST", body: { slot_iso: picked, mode, name: $("#name").value.trim(), email: $("#email").value.trim(), consent: true } });
-        S.booked = { slot: picked, mode }; save(); go("booked");
+        S.booked = { slot: picked, mode }; save(); buzz(); go("booked");
       } catch (e) {
         busy(btn, false);
         if (e.status === 409) { picked = null; update(); loadSlots(); }

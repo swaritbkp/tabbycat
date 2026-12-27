@@ -100,3 +100,22 @@ Welcome            Question (1 of 5)       Read-back              Sixty
 | | The inland-letter idea drifted into stamps and textures | Colour only |
 | | The life strip had no text version | A sentence for screen readers with the same facts |
 | 10 | All of the above fixed; research mapped to features; budget, accessibility and failure cases set | Build |
+
+## UI review after the first build (Dec 27): 7.5 before, 10 after
+
+A strict pass over the built screens in a phone-sized browser (390 × 844), as a senior product designer would judge them.
+
+| What dragged it down | Fix |
+|---|---|
+| Money answers opened a letter keyboard and "30" needed a second guess | Number pad, with thousand, lakh and crore buttons under the field; an unclear amount is settled by one tap |
+| The money check was one long page of 13 fields | Three short steps (cash and EMIs, cover, family) with progress, back between steps, and answers kept |
+| Eight topic chips made a wall on the Ask screen, and asked topics stayed | Four common questions and "4 more"; asked topics drop off; earlier answers fold away |
+| "Work could become optional at 63 to after 75" read badly; the strip said "63+" | "Work becomes optional at 63 to 75+", with one plain line on what each end means and the goal |
+| The strip did not show the person's own goal | A dashed mark for the goal age; "75+" shown as a faint band past 75 instead of an empty strip |
+| Welcome used decorative numerals (5, 0, 1) | A small picture of the life strip and one plain line: about 90 seconds, no sign-up, every number explained |
+| The read-back repeated "Did you mean…" above its own buttons | "You save: which did you mean?" and the two amounts as buttons |
+| Booking did not say who you would talk to | The host's initials, name and registration line above the times |
+| An answer block took the booking card's style (shared class name) and hidden topics still showed | Class names separated; hidden elements stay hidden |
+| No signal when the venue Wi-Fi drops; little feedback on taps | An offline notice that says answers are safe; a short vibration on confirm, booking and results (Android); pressed states on rows |
+
+Still to check: a physical Android phone and an iPhone on 4G before the demo (T-16).

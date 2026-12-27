@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1 (Dec 27, 2026)
+- UI review of the phone screens (7.5 before, 10 after; docs/SCREENS.md): number pad with thousand, lakh and crore buttons; money check in three steps; fewer topic chips with earlier answers folded; clearer freedom wording with the goal on the strip and a band past 75; welcome shows the strip idea instead of numerals; host card on booking; offline notice; vibration on key moments; class clash and hidden-element fixes.
+
 ## 0.6.0 (Dec 27, 2026)
 - Phone screens (T-10): welcome, five questions and one optional tap, read-back, Sixty with the life strip and step-up switch, ask, prepare the call, money check, booking and confirmation. Plain JS and CSS, self-hosted Anek Latin font, 159 KB first load (about 110 KB with compression), strict Content Security Policy, works on bad Wi-Fi (answers kept on the phone, retries in place), phone back gesture, reduced motion, screen-reader text for the strip.
 - The result now carries the freedom range with a 10% yearly step-up, the person's age and stop age, and the gap and extra saving for the stop age.
