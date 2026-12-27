@@ -89,6 +89,8 @@ class TopicAnswerOut(BaseModel):
     yours: AnswerPart | None
     adviser: AnswerPart
     classifier: Literal["chip", "llm", "keyword", "adviser_rule"]
+    reworded: bool = False                                  # the "for you" part was reworded by the model
+    template: str | None = Field(default=None, exclude=True)   # the checked text it was reworded from
 
 
 class SecondLookIn(BaseModel):

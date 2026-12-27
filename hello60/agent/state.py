@@ -1,0 +1,47 @@
+"""Decide (part one): the stages of a Hello60 conversation and the moves allowed between them.
+
+A move that is not listed here is a bug, and raises. Tests walk thousands of random conversations through the
+loop and check that no reply ever needs a move outside this table.
+"""
+from __future__ import annotations
+
+INTAKE = ("age", "spend", "save", "saved", "stop", "equity")
+
+TRANSITIONS: dict[str, set[str]] = {
+    "intro": {"age"},
+    "age": {"spend", "readback"},
+    "spend": {"save", "unit", "readback"},
+    "save": {"saved", "unit", "readback"},
+    "saved": {"stop", "unit", "readback"},
+    "stop": {"equity", "readback"},
+    "equity": {"readback"},
+    "unit": {"spend", "save", "saved", "stop", "readback"},
+    "readback": {"change", "coach_offer", *INTAKE},
+    "change": set(INTAKE),
+    "sample": {"coach_offer"},
+    "coach_offer": {"coach", "free", "readback"},
+    "coach": {"free", "readback"},
+    "free": {"topics", "mc", "book_slot", "email_contact", "readback"},
+    "topics": {"free", "mc", "book_slot", "email_contact", "readback"},
+    "mc": {"free"},
+    "book_slot": {"book_mode", "email_contact", "free"},
+    "book_mode": {"book_contact", "free"},
+    "book_contact": {"free", "book_slot"},
+    "email_contact": {"free"},
+}
+STAGES = frozenset(TRANSITIONS)
+# Stages where typing "actually I spend 60k" changes an answer.
+CORRECTABLE = frozenset({*INTAKE, "unit", "readback", "change", "coach_offer", "coach", "free", "topics"})
+
+
+class BadMove(RuntimeError):
+    pass
+
+
+def move(s, to: str) -> None:
+    """Change stage, or raise if the table doesn't allow it. Staying put is always allowed."""
+    if to == s.stage:
+        return
+    if to not in TRANSITIONS.get(s.stage, set()):
+        raise BadMove(f"{s.stage} -> {to}")
+    s.stage = to

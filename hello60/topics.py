@@ -151,7 +151,8 @@ def answer(session_id: str, question: str, p: calc.Person, topic_hint: str | Non
     if topic is None:
         return TopicAnswerOut(session_id=session_id, topic=None, general=None, yours=None,
                               adviser=adviser, classifier=how)
-    general, yours = compose(topic, p)
-    yours = AnswerPart(text=word_answer(yours.text), cites=yours.cites)
+    general, checked = compose(topic, p)
+    worded = word_answer(checked.text)
+    yours = AnswerPart(text=worded, cites=checked.cites)
     return TopicAnswerOut(session_id=session_id, topic=topic, general=general, yours=yours,
-                          adviser=adviser, classifier=how)
+                          adviser=adviser, classifier=how, reworded=worded != checked.text, template=checked.text)

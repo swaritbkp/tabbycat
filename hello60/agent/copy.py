@@ -1,0 +1,123 @@
+"""Everything the agent says in its own words. No digits here, ever (tests/test_agent.py checks).
+
+Every number in a reply is a typed value filled in by render.fill, and each value names where it came from: a
+tool (a calculator), the person, a product constant or an example. So "where did this ₹18.6 lakh come from?" is
+answered by the transcript, and a model can never slip a number into the agent's own words.
+Keys ending in ".hi" are the Hinglish version, used once the person writes in Hinglish.
+"""
+COPY: dict[str, str] = {
+    # start
+    "greet": "Hi, I'm Hello60, here for {host}'s talk. I'll ask you five quick things and show you Sixty: you, "
+             "at {sixty}. No sign-up.",
+    "intake.intro": "Great. Type your answers the way you'd say them. I'll read them back before working anything out.",
+    # the five answers
+    "q.age": "How old are you?",
+    "q.spend": "Roughly what does your home spend in a month? Rent, EMIs, bills, food, fees, everything.",
+    "q.save": "And how much do you save or invest in a month? SIPs, EPF, PPF and RDs all count.",
+    "q.saved": "How much have you saved so far, in all? FDs, funds, shares, EPF, PPF. Leave out the home you live in.",
+    "q.stop": "At what age would you like work to become optional?",
+    "q.equity": "Last one, and optional: how much of your savings is in shares or equity funds?",
+    "ack.age.a": "{age}, noted.",
+    "ack.age.b": "Thanks. {age} it is.",
+    "ack.age.c": "Got it, {age}.",
+    "ack.stop": "{stop}. That's {years} years from now.",
+    "hint.age": "Just your age in years, like {eg}.",
+    "hint.stop": "An age, like {eg}.",
+    "range.age": "Hello60 works for ages {lo} to {hi}.",
+    "range.stop": "Pick an age between {lo} and {hi}, please.",
+    "skip.saved": "A rough total is fine, and zero is fine if there's nothing yet. It only sets the range.",
+    "skip.money": "A rough guess is fine, like {eg}. It only sets the range, and you can change it later.",
+    "income.spend": "That sounds like your income, thanks. For this I need what your home spends in a month, all "
+                    "in. What's that, roughly?",
+    "income.save": "That sounds like your income, thanks. How much of it do you save or invest each month?",
+    "hint.money": "I didn't catch an amount. Try {a}, {b} or dedh lakh.",
+    "unit.ask": "Is that {a} or {b}?",
+    "unit.type": "Is that {a} or {b}? Type it with k or lakh, please.",
+    "ack.zero.saved": "Starting from zero is fine. Everyone starts somewhere.",
+    "ack.zero": "Zero, noted.",
+    "ack.range": "I'll take the middle: {amount}{per}.",
+    "ack.money.a": "{amount}{per}, got it.",
+    "ack.money.b": "So {amount}{per}.",
+    "ack.money.c": "Noted: {amount}{per}.",
+    "equity.set": "Thanks, that sets the range of returns.",
+    "equity.unsure": "No problem. I'll use a mix that suits your age.",
+    "hint.equity": "Tap one of the options, or say not sure.",
+    "pending.later": "Good question. I'll answer it right after I show you your Sixty. {hint}",
+    # read-back and Sixty
+    "readback.ask": "Here's what I heard. Is this right?",
+    "readback.later": "I'll answer that right after your Sixty. Is the summary above right?",
+    "readback.hint": "Tap That's right, or Change something.",
+    "change.ask": "Which one?",
+    "updated": "Updated: {what} {value}.",
+    "stop.after": "Your stop age needs to be after {age}.",
+    "sixty.intro": "Here's your Sixty: you, at {sixty}.",
+    "sample.intro": "Here's a sample person: {name}. Their numbers are made up.",
+    "talk.never": "At today's saving, work becomes optional only after {cap}, even if markets do well. "
+                  "Your goal is {goal}.",
+    "talk.same": "Work becomes optional at {e}, whether markets do well or poorly. Your goal is {goal}.",
+    "talk.range": "If markets do well, work becomes optional at {e}; if they do poorly, {l}. Your goal is {goal}.",
+    "talk.handoff": "With {years} years to go, saving more each month can't close this on its own. That's worth a "
+                    "calm conversation with {first}, who can go through every option with you.",
+    "talk.gap": "To make it {goal}, you'd need to save about {extra} more a month. {first} can walk you through "
+                "the choices.",
+    "talk.stepup": "One lever: if your saving rises {pct} a year as your pay grows, that moves to {when}. Flip the "
+                   "switch on the card to see it.",
+    "pending.repeat": 'You asked earlier: "{q}"',
+    # coach
+    "coach.offer": "Can I ask you up to three short questions, so {first} can prepare? Skip any of them.",
+    "coach.offer.hi": "Kya main teen chhote sawaal poochh sakta hoon, taaki {first} taiyaar rahein? Koi bhi chhod "
+                      "sakte hain.",
+    "coach.done": "Thank you. {first} will read this before you talk.",
+    "coach.done.hi": "Shukriya. {first} baat karne se pehle yeh padh lenge.",
+    "coach.back": "Back to my question, if that's all right:",
+    "coach.back.hi": "Ab meri baat par wapas aate hain:",
+    # after the result
+    "menu.ask": "Ask me anything about your money, or pick one below.",
+    "menu.ask.hi": "Paise ke baare mein kuch bhi poochhiye, ya neeche se chuniye.",
+    "topics.ask": "People often ask these:",
+    "thanks": "You're welcome. Ask me anything else, or book a call with {first} whenever you're ready.",
+    "thanks.hi": "Koi baat nahi. Kuch aur poochhna ho toh poochhiye, ya {first} se call book kar lijiye.",
+    "share.intro": "Here's a message you can send. It has your range and goal, nothing else. You choose who sees it.",
+    "share.text": "I tried Hello60 at {first}'s money talk. If I keep saving as I do now, at {sixty} I may have "
+                  "about {low} to {high} in today's money. I'd like the choice to stop work at {goal}. Can we look "
+                  "at it together?",
+    # money check
+    "mc.intro": "{n} quick questions on cash, cover and family. Skip any; where I don't know something, I'll say "
+                "so rather than guess.",
+    "mc.label": "{i} of {n}",
+    "mc.liquid_cash": "How much cash can you reach within a week? Savings account, FDs and liquid funds.",
+    "mc.emis": "What do your EMIs add up to each month?",
+    "mc.monthly_income": "And your take-home pay a month, after tax?",
+    "mc.income_type": "Is that a fixed salary, variable pay, or your own work?",
+    "mc.term_cover": "How much term life cover do you have? Pure term only, not endowment or ULIP.",
+    "mc.health_own": "Health cover you bought yourself?",
+    "mc.health_employer": "And health cover from work?",
+    "mc.dependants": "How many people depend on your income?",
+    "mc.household": "Which fits your home?",
+    "mc.city": "Which city do you live in? It sets the health cover suggestion.",
+    "mc.hint.money": "An amount please, like {eg}, or tap Skip.",
+    "mc.hint.pick": "Tap one of the options, or Skip.",
+    "mc.done": "Here's your {check}. {first} sees this list before your call.",
+    # booking
+    "book.none": "{first} has no free times this week. I can have {first} email you instead.",
+    "book.slots": "Here are {first}'s free times. {first} reads your answers before you talk, so the call starts "
+                  "where you are.",
+    "book.mode": "Phone, video or in person?",
+    "book.contact": "Last step: your name and email for the confirmation. They go only to {first}, not into this chat.",
+    "email.intro": "Fine. {first} will check your numbers and email them to you. No call needed.",
+    "contact.hint": "Please use the short form above. Your name and email go only to {first}.",
+    "book.taken": "That time was just taken. Here are the times still free.",
+    "book.done": "A confirmation is on its way to your email. Nothing changes unless you decide it should.",
+    "email.done": "Done. {first} will check your numbers and email them to you.",
+    "slot.hint": "Pick a time from the card above, or tap an option below.",
+    "contact.bad": "That form didn't go through: {why}",
+    # housekeeping
+    "injection": "I can only work with your own answers here, so I've left that one alone.",
+    "stale": "That button is from earlier in our chat. Here's where we are now.",
+    "error": "Something went wrong on my side. Your answers are safe; please try that again.",
+}
+
+# Hints inside the text box. Not replies, so examples with digits are fine here.
+PLACEHOLDER = {"age": "Your age, like 29", "stop": "Like 55", "spend": "Like 45k or 1.2 lakh", "save": "Like 15k",
+               "saved": "Like 5 lakh", "text": "Type here", "question": "Ask a question",
+               "coach": "A sentence or two is plenty", "mc_money": "Type or tap", "contact": "Type here"}

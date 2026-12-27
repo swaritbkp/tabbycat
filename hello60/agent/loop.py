@@ -1,0 +1,912 @@
+"""The turn loop: perceive, decide, act, check, respond. One call per thing the person types or taps.
+
+    turn(session_id, TurnIn) -> TurnOut
+
+  perceive  nlu reads the text (rules first, the model only as a guarded fallback); a tap arrives as an action
+  decide    the handler for the current stage picks what to do; state.move enforces the allowed moves
+  act       tools call the one service layer; every number shown comes from a tool
+  check     policy.gate checks every reply (grounding, licence words, promises, privacy)
+  respond   replies, cards, quick replies and the input hint; chips are a pure function of the saved state
+
+Around that: a repeat of the same client turn id gets the first reply (double taps, retries); a tap on a button
+from an earlier turn gets "that's from earlier" and the current buttons; two turns racing on one session can't
+overwrite each other (optimistic lock, one retry); every turn is one traced span (session.id set), one redacted
+transcript entry and a set of /metrics counters. Contact details arrive only from the contact card and never
+enter the transcript, the logs or a model.
+"""
+from __future__ import annotations
+
+import time
+from datetime import UTC, datetime
+
+from pydantic import ValidationError
+
+from .. import calc, coach, llm, metrics, service, settings
+from ..guard import looks_like_injection, redact_pii
+from ..obs import event
+from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
+from ..tracing import current_session, step, turn_log
+from . import nlu, policy, render, state, tools
+from .copy import PLACEHOLDER
+from .render import Val, age, fill, money, num, pct, text
+from .schemas import Chip, ContactIn, Input, Msg, TurnIn, TurnOut
+
+QUESTIONS = {"age": ("q.age", "age"), "spend": ("q.spend", "money"), "save": ("q.save", "money"),
+             "saved": ("q.saved", "money"), "stop": ("q.stop", "age"), "equity": ("q.equity", "pick")}
+EQUITY = [("hardly_any", "Hardly any"), ("about_a_quarter", "About a quarter"), ("about_half", "About half"),
+          ("most", "Most of it")]
+LABEL = {"age": "Your age", "spend": "You spend", "save": "You save", "saved": "Saved so far",
+         "stop": "Work optional from", "equity": "In shares or equity funds"}
+MC = [  # id, kind, options or quick answers
+    ("liquid_cash", "money", []), ("emis", "money", [("None", "0")]), ("monthly_income", "money", []),
+    ("income_type", "pick", [("salaried", "Fixed salary"), ("variable", "Variable pay"), ("self_employed", "Own work")]),
+    ("term_cover", "money", [("None", "0")]), ("health_own", "money", [("None", "0")]),
+    ("health_employer", "money", [("None", "0"), ("5 lakh", "5 lakh")]),
+    ("dependants", "pick", [("0", "None"), ("1", "1"), ("2", "2"), ("3", "3"), ("4", "4 or more")]),
+    ("household", "pick", [("single", "Just me"), ("dual_income", "Two earners"), ("sole_earner", "I earn alone"),
+                           ("single_parent", "Single parent")]),
+    ("city", "text", []),
+]
+MODES = [("call", "Phone"), ("video", "Video"), ("in_person", "In person")]
+SECOND_LOOK_FIELDS = ("liquid_cash", "emis", "loans_outstanding", "term_cover", "health_own", "health_employer",
+                      "monthly_income", "spouse_income", "retirement_savings", "child_costs", "dependants",
+                      "household", "income_type", "nri_returned", "youngest_dependant_age", "emi_end_age", "city_tier")
+CARD_ACTIONS = {"book_slot": {"slot"}, "book_contact": {"contact"}, "email_contact": {"contact"},
+                "sample": {"sample_start"}}
+ALWAYS = {"resume", "hello"}
+EMAIL = __import__("re").compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
+SEEN_KEEP = 5
+AGENT_VERSION = "1.0"
+
+
+def first() -> str:
+    return settings.HOST_NAME.split()[0]
+
+
+def host() -> Val:
+    return text(first(), "host profile")
+
+
+def check_name() -> str:
+    return settings.active_profile()["check_name"]
+
+
+class Turn:
+    """What one turn has said so far, plus what it noticed (intent, how it was read, policy events)."""
+
+    def __init__(self, s: Session) -> None:
+        self.s, self.out, self.events = s, [], []
+        self.intent, self.via = "none", "rule"
+
+    def say(self, key: str, *, label: str | None = None, tone: str = "", **vals: Val) -> Msg:
+        m = fill(key, self.s.lang, label=label, tone=tone, **vals)
+        self.out.append(m)
+        return m
+
+    def tool_say(self, words: str, *, label: str | None = None, tone: str = "", cites=(), origin: str = "tool",
+                 template: str | None = None, sources=()) -> None:
+        self.out.append(Msg(kind="say", text=words, label=label, tone=tone, cites=list(cites), origin=origin,
+                            template=template, sources=list(sources)))
+
+    def card(self, name: str, data: dict) -> None:
+        self.out.append(Msg(kind="card", card=name, data=data, origin="tool"))
+
+    def me(self, words: str) -> None:
+        self.out.append(Msg(kind="me", text=words, origin="person"))
+
+    def problem(self, e: service.Problem) -> None:
+        self.tool_say(str(e.message)[:1].upper() + str(e.message)[1:], tone="warn")
+
+
+# ---------------------------------------------------------------- quick replies and the input box, from state
+
+def chips(s: Session) -> tuple[list[Chip], Input]:
+    st = s.stage
+    if st == "intro":
+        return [Chip(id="hello_start", label="Let's start", primary=True),
+                Chip(id="samples", label="Try a sample person", echo=False, client="samples")], \
+            Input(placeholder=PLACEHOLDER["text"])
+    if st in QUESTIONS:
+        _, kind = QUESTIONS[st]
+        if st == "stop":
+            a = int(s.draft.get("age", 30))
+            return ([Chip(id="say", label=str(x), value=str(x)) for x in (45, 50, 55, 60) if x > a],
+                    Input(kind="age", placeholder=PLACEHOLDER["stop"]))
+        if st == "equity":
+            return ([Chip(id="equity", label=t, value=v) for v, t in EQUITY] +
+                    [Chip(id="equity", label="Not sure", value="not_sure")], Input(placeholder=PLACEHOLDER["text"]))
+        quick = [Chip(id="say", label="Nothing yet", value="0")] if st == "saved" else []
+        return quick, Input(kind=kind, placeholder=PLACEHOLDER[st])
+    if st == "unit":
+        u = s.draft["unit"]
+        a, b = u["value"] * 1_000, u["value"] * 1_00_000
+        return ([Chip(id="unit", label=render.exact(a, "person").shown, value="thousand"),
+                 Chip(id="unit", label=render.exact(b, "person").shown, value="lakh")],
+                Input(kind="money", placeholder=PLACEHOLDER["spend"]))
+    if st == "readback":
+        return [Chip(id="confirm", label="That's right", primary=True), Chip(id="change", label="Change something")], \
+            Input(placeholder=PLACEHOLDER["text"])
+    if st == "change":
+        return [Chip(id="edit", label=LABEL[k], value=k) for k in state.INTAKE], Input(placeholder=PLACEHOLDER["text"])
+    if st == "coach_offer":
+        return [Chip(id="coach_yes", label="Sure", primary=True), Chip(id="coach_no", label="Not now")], \
+            Input(placeholder=PLACEHOLDER["text"])
+    if st == "coach":
+        return [Chip(id="coach_skip", label="Skip this one")], Input(placeholder=PLACEHOLDER["coach"])
+    if st == "topics":
+        return ([Chip(id="topic", label=t["title"], value=tid) for tid, t in settings.topics()["topics"].items()] +
+                [Chip(id="menu", label="Back", echo=False)], Input(placeholder=PLACEHOLDER["question"]))
+    if st == "mc":
+        at = s.mc.get("at", 0)
+        fid, kind, opts = MC[at]
+        out = [Chip(id="mc", label=t, value=v) for v, t in opts] if kind == "pick" else \
+            [Chip(id="mc", label=t, value=v) for t, v in opts]
+        out.append(Chip(id="mc_skip", label="Skip"))
+        if at >= 2:
+            out.append(Chip(id="mc_done", label="That's enough"))
+        return out, Input(kind="money" if kind == "money" else "text",
+                          placeholder={"liquid_cash": "Like 2 lakh", "emis": "Like 18k", "monthly_income": "Like 1.2 lakh",
+                                       "term_cover": "Like 1 crore", "health_own": "Like 10 lakh",
+                                       "health_employer": "Like 5 lakh", "city": "Like Ludhiana"}.get(fid, "Type or tap"))
+    if st == "book_slot":
+        return [Chip(id="email_only", label="Just email me my numbers"), Chip(id="menu", label="Not now")], \
+            Input(placeholder=PLACEHOLDER["text"])
+    if st == "book_mode":
+        return [Chip(id="mode", label=t, value=v) for v, t in MODES], Input(placeholder=PLACEHOLDER["text"])
+    if st in ("book_contact", "email_contact"):
+        return [Chip(id="menu", label="Not now")], Input(kind="none", placeholder=PLACEHOLDER["contact"])
+    if st == "sample":
+        return [], Input(placeholder=PLACEHOLDER["text"])
+    # free: questions, the money check, booking, sharing
+    out = [Chip(id="topics", label="Common questions", echo=False)]
+    if not s.second_look:
+        out.append(Chip(id="check", label=f"{check_name()} (2 min)"))
+    out.append(Chip(id="my_booking", label="My booking") if s.booking else
+               Chip(id="book", label=f"Book a free call with {first()}", primary=True))
+    if s.answers_confirmed and s.person:
+        out.append(Chip(id="share", label="Share with family", echo=False, client="share", value=share_text(s)))
+    return out, Input(placeholder=PLACEHOLDER["question"])
+
+
+def allowed(s: Session) -> set[str]:
+    return {c.id for c in chips(s)[0]} | CARD_ACTIONS.get(s.stage, set()) | ALWAYS | (
+        {"topic"} if s.stage == "free" else set())
+
+
+def share_text(s: Session) -> str:
+    a = calc.sixty(s.person)
+    return fill("share.text", first=host(), sixty=num(60, "product"), low=money(a["low"], "your_sixty"),
+                high=money(a["high"], "your_sixty"), goal=age(s.person.stop_age, "person")).text
+
+
+# ---------------------------------------------------------------- the five answers
+
+def ask(t: Turn, field: str) -> None:
+    state.move(t.s, field)
+    t.say(QUESTIONS[field][0])
+
+
+def next_field(t: Turn, field: str) -> None:
+    if t.s.draft.pop("edit", False):
+        return readback(t)
+    i = state.INTAKE.index(field)
+    ask(t, state.INTAKE[i + 1])
+
+
+def not_an_answer(t: Turn, raw: str, hint: Msg) -> None:
+    t.out.remove(hint)
+    if nlu.is_question(raw):
+        t.s.pending_q.append(redact_pii(raw.strip()[:500]))
+        t.say("pending.later", hint=render.inner(hint))
+    else:
+        t.out.append(hint)
+
+
+def model_read(t: Turn, raw: str, expect: str) -> str | None:
+    """The model's try at a reply the rules couldn't read. Its value is re-read by the rules and read back to the
+    person before use, and it may not contain a number the person didn't type in digits or words."""
+    if not settings.GATEWAY_KEY:
+        return None
+    value = llm.read_reply(raw, expect)
+    if value and nlu.digits_from(raw, value):
+        t.via = "model"
+        return value
+    return None
+
+
+def on_age(t: Turn, raw: str) -> None:
+    s, field = t.s, t.s.stage
+    n = nlu.read_age(raw)
+    if n is None:
+        got = model_read(t, raw, "an age in years")
+        n = nlu.read_age(got) if got else None
+    lo, hi = (max(30, int(s.draft["age"]) + 1), 75) if field == "stop" else (18, 70)
+    if n is None:
+        hint = t.say("hint.stop" if field == "stop" else "hint.age", eg=num(55 if field == "stop" else 29, "example"))
+        return not_an_answer(t, raw, hint)
+    if not lo <= n <= hi:
+        t.say(f"range.{'stop' if field == 'stop' else 'age'}", lo=num(lo, "rules"), hi=num(hi, "rules"))
+        return
+    s.draft[field] = n
+    t.intent = f"answer:{field}"
+    if field == "age":
+        t.say(render.pick(["ack.age.a", "ack.age.b", "ack.age.c"], s.turn_seq), age=age(n, "person"))
+    else:
+        t.say("ack.stop", stop=age(n, "person"), years=num(n - int(s.draft["age"]), "person"))
+    next_field(t, field)
+
+
+def on_money(t: Turn, raw: str) -> None:
+    s, field = t.s, t.s.stage
+    if nlu.is_skip(raw):
+        t.say("skip.saved" if field == "saved" else "skip.money", eg=text("40k", "example"))
+        return
+    if field in ("spend", "save") and nlu.is_income(raw):
+        t.intent = "income_at_" + field
+        t.say(f"income.{field}")
+        return
+    r = nlu.read_money(raw)
+    if r is None:
+        got = model_read(t, raw, "an amount of money in rupees")
+        r = nlu.read_money(got) if got else None
+    if r is None:
+        hint = t.say("hint.money", a=text("45k", "example"), b=text("1.5 lakh", "example"))
+        return not_an_answer(t, raw, hint)
+    if not r.sure:
+        s.draft["unit"] = {"field": field, "value": r.value, "period": r.period}
+        state.move(s, "unit")
+        t.say("unit.ask", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
+        return
+    set_money(t, field, r.text, nlu.rupees(r), r.period, r.range)
+
+
+def set_money(t: Turn, field: str, words: str, value: int, period: str | None, was_range: bool = False) -> None:
+    s = t.s
+    s.draft[field] = words
+    if field in ("spend", "save"):
+        s.draft[f"{field}_period"] = period or "month"
+    t.intent = f"answer:{field}"
+    per = {"month": " a month", "year": " a year"}[s.draft[f"{field}_period"]] if field in ("spend", "save") else ""
+    if value == 0:
+        t.say("ack.zero.saved" if field == "saved" else "ack.zero")
+    elif was_range:
+        t.say("ack.range", amount=render.exact(value, "person"), per=text(per, "copy"))
+    else:
+        t.say(render.pick(["ack.money.a", "ack.money.b", "ack.money.c"], s.turn_seq),
+              amount=render.exact(value, "person"), per=text(per, "copy"))
+    if s.stage == "unit":
+        state.move(s, field)                # back to the question it was about, then on to the next
+    next_field(t, field)
+
+
+def on_unit(t: Turn, unit: str) -> None:
+    u = t.s.draft.pop("unit")
+    words = f"{render.num(u['value'], 'person').shown} {unit}"
+    set_money(t, u["field"], words, nlu.rupees(nlu.read_money(words)), u["period"])
+
+
+def on_equity(t: Turn, value: str | None) -> None:
+    t.s.draft["equity"] = value if value in dict(EQUITY) else None
+    t.intent = "answer:equity"
+    t.say("equity.set" if t.s.draft["equity"] else "equity.unsure")
+    readback(t)
+
+
+def on_equity_text(t: Turn, raw: str) -> None:
+    low = raw.lower()
+    hit = next((v for v, label in EQUITY if label.lower().split()[-1] in low), None)
+    if hit:
+        return on_equity(t, hit)
+    if nlu.is_skip(raw) or "not sure" in low:
+        return on_equity(t, None)
+    hint = t.say("hint.equity")
+    not_an_answer(t, raw, hint)
+
+
+# ---------------------------------------------------------------- read-back, Sixty, the talk-back
+
+def readback(t: Turn) -> None:
+    s = t.s
+    keep = {f: getattr(s.person, f) for f in SECOND_LOOK_FIELDS} if s.person and s.second_look else None
+    out, pending = tools.read_back(s, s.draft)
+    if keep:                               # a correction after the money check keeps its answers
+        for f, v in keep.items():
+            setattr(s.person, f, v)
+        s.second_look = [i.model_dump() for i in service.second_look.build(s.person)]
+    if pending:
+        bad = next(x for x in out if x.needs_confirm)
+        t.tool_say(bad.text)
+        s.draft["edit"] = True
+        return ask(t, {"monthly_spend": "spend", "monthly_saving": "save", "savings_so_far": "saved"}[bad.field])
+    state.move(s, "readback")
+    t.say("readback.ask")
+    amount = {x.field: (render.exact(x.rupees_monthly, "read_back").shown + " a month") if x.rupees_monthly is not None
+              else render.exact(x.rupees, "read_back").shown for x in out}
+    eq = dict(EQUITY).get(s.draft.get("equity") or "", "Not sure")
+    t.card("readback", {"rows": [[LABEL["age"], str(s.draft["age"])], [LABEL["spend"], amount["monthly_spend"]],
+                                 [LABEL["save"], amount["monthly_saving"]], [LABEL["saved"], amount["savings_so_far"]],
+                                 [LABEL["stop"], str(s.draft["stop"])], [LABEL["equity"], eq]]})
+
+
+def talk_back(t: Turn, sx) -> None:
+    e, l, goal = sx.freedom_earliest, sx.freedom_latest, age(sx.stop_age, "person")
+    if e is None:
+        t.say("talk.never", cap=num(75, "product"), goal=goal)
+    elif e == l:
+        t.say("talk.same", e=age(e, "your_sixty"), goal=goal)
+    else:
+        t.say("talk.range", e=age(e, "your_sixty"), l=age(l, "your_sixty"), goal=goal)
+    if sx.gap_today > 0 and sx.extra_monthly > 0:
+        if sx.hand_off:
+            t.say("talk.handoff", years=num(sx.stop_age - sx.age, "person"), first=host())
+        else:
+            t.say("talk.gap", goal=goal, extra=money(sx.extra_monthly, "your_sixty"), first=host())
+    se, sl = sx.freedom_step_up_earliest, sx.freedom_step_up_latest
+    if se is not None and (e is None or se < e):
+        when = age(se, "your_sixty") if se == sl else Val(f"{se} to {age(sl, 'your_sixty').shown}", "your_sixty")
+        t.say("talk.stepup", pct=pct(calc.STEP_UP, "assumptions"), when=when)
+
+
+def show_sixty(t: Turn, name: str | None = None) -> None:
+    sx = tools.your_sixty(t.s)
+    if name:
+        t.say("sample.intro", name=text(name, "sample"))
+    else:
+        t.say("sixty.intro", sixty=num(60, "product"))
+    t.card("sixty", {"sx": sx.model_dump(mode="json"), "name": name.split()[0] if name else None, "id": t.s.turn_seq})
+    talk_back(t, sx)
+
+
+def answer(t: Turn, words: str, hint: str | None = None, during: str | None = None, quiet: bool = False) -> bool:
+    """Their own question, answered in three parts by the answer_question tool. False if it hit a limit."""
+    try:
+        r = tools.answer_question(t.s, words, hint, during)
+    except service.Problem as e:
+        t.problem(e)
+        return False
+    t.intent = "question" if r.topic else "question:host"
+    if r.general:
+        t.tool_say(r.general.text, cites=r.general.cites)
+    if r.yours:
+        t.tool_say(r.yours.text, label="For you", tone="yours", cites=r.yours.cites,
+                   origin="model" if r.reworded else "tool", template=r.template if r.reworded else None)
+    if r.adviser and (not quiet or r.topic is None):
+        t.tool_say(r.adviser.text, label=f"Worth asking {first()}", tone="host", cites=r.adviser.cites)
+    return True
+
+
+def confirm(t: Turn) -> None:
+    show_sixty(t)
+    while t.s.pending_q:
+        q = t.s.pending_q.pop(0)
+        t.say("pending.repeat", q=text(q))
+        answer(t, q)
+    offer_coach(t)
+
+
+def offer_coach(t: Turn) -> None:
+    state.move(t.s, "coach_offer")
+    t.say("coach.offer", first=host())
+
+
+# ---------------------------------------------------------------- coach
+
+def show_coach(t: Turn, q: dict, reflect: bool = True) -> None:
+    state.move(t.s, "coach")
+    if reflect and q.get("reflect"):
+        t.tool_say(q["reflect"])
+    t.tool_say(q["text"], label=f"Question {q['turn']} of {q['max_turns']}")
+
+
+def coach_step(t: Turn) -> None:
+    q = tools.coach_next(t.s)
+    if q["done"]:
+        r = q.get("reflect")
+        if r and r not in ("Thank you.", "Shukriya."):
+            t.tool_say(r)
+        else:
+            t.say("coach.done", first=host())
+        return to_menu(t)
+    show_coach(t, q)
+
+
+def on_coach(t: Turn, raw: str | None, skip: bool = False) -> None:
+    q = tools.coach_next(t.s)
+    if q["done"]:
+        return coach_step(t)
+    if raw and not skip and nlu.is_question(raw):        # a question, not an answer: answer it, then ask again
+        if answer(t, raw, during="coach", quiet=True):
+            t.say("coach.back")
+            show_coach(t, tools.coach_next(t.s), reflect=False)
+        return
+    tools.coach_record(t.s, q["question_id"], raw, skip or not raw)
+    t.intent = "coach:skip" if skip or not raw else "coach:answer"
+    coach_step(t)
+
+
+# ---------------------------------------------------------------- after the result
+
+def to_menu(t: Turn, quiet: bool = False) -> None:
+    state.move(t.s, "free")
+    if not quiet:
+        t.say("menu.ask")
+
+
+def on_free(t: Turn, raw: str) -> None:
+    want = nlu.wants(raw)
+    if want is None and not nlu.is_question(raw) and settings.GATEWAY_KEY:
+        routed = llm.route_message(raw)
+        if routed and routed != "other":
+            want, t.via = {"question": None}.get(routed, routed), "model"
+    if want == "book":
+        return start_booking(t)
+    if want == "check":
+        return start_check(t) if not t.s.second_look else answer(t, raw)
+    if want == "thanks":
+        t.intent = "thanks"
+        t.say("thanks", first=host())
+        return to_menu(t, quiet=True)
+    if want == "topics":
+        return show_topics(t)
+    if want == "share":
+        return share(t)
+    answer(t, raw)
+    to_menu(t, quiet=True)
+
+
+def show_topics(t: Turn) -> None:
+    state.move(t.s, "topics")
+    t.say("topics.ask")
+
+
+def share(t: Turn) -> None:
+    t.intent = "share"
+    t.say("share.intro")
+    t.tool_say(share_text(t.s), tone="quiet", sources=["your_sixty"])
+    to_menu(t, quiet=True)
+
+
+# ---------------------------------------------------------------- money check
+
+def start_check(t: Turn) -> None:
+    t.s.mc = {"at": 0, "answers": {}}
+    state.move(t.s, "mc")
+    t.intent = "check"
+    t.say("mc.intro", n=num(len(MC), "product"))
+    mc_ask(t)
+
+
+def mc_ask(t: Turn) -> None:
+    at = t.s.mc["at"]
+    t.say(f"mc.{MC[at][0]}", label=fill("mc.label", i=num(at + 1, "product"), n=num(len(MC), "product")).text)
+
+
+def mc_set(t: Turn, value: str | None) -> None:
+    fid = MC[t.s.mc["at"]][0]
+    if value is not None:
+        t.s.mc["answers"][fid] = value
+    t.s.mc["at"] += 1
+    if t.s.mc["at"] < len(MC):
+        return mc_ask(t)
+    mc_submit(t)
+
+
+def mc_submit(t: Turn) -> None:
+    try:
+        items = tools.money_check(t.s, t.s.mc["answers"])
+    except service.Problem as e:
+        t.problem(e)
+        t.s.mc = {"at": 0, "answers": {}}
+        t.say("mc.intro", n=num(len(MC), "product"))
+        return mc_ask(t)
+    t.say("mc.done", check=text(check_name().lower(), "host profile"), first=host())
+    t.card("check", {"items": [i.model_dump() for i in items]})
+    to_menu(t, quiet=True)
+
+
+def on_mc_text(t: Turn, raw: str) -> None:
+    _, kind, opts = MC[t.s.mc["at"]]
+    if nlu.is_skip(raw):
+        return mc_set(t, None)
+    if kind == "text":
+        return mc_set(t, redact_pii(raw.strip())[:40])
+    if kind == "money":
+        r = nlu.read_money(raw)
+        if r is None:
+            got = model_read(t, raw, "an amount of money in rupees")
+            r = nlu.read_money(got) if got else None
+        if r is None:
+            t.say("mc.hint.money", eg=text("2 lakh", "example"))
+            return
+        if not r.sure:
+            t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
+            return
+        return mc_set(t, r.text)
+    hit = next((v for v, label in opts if label.lower() == raw.strip().lower() or v == raw.strip()), None)
+    if hit is None:
+        t.say("mc.hint.pick")
+        return
+    mc_set(t, hit)
+
+
+# ---------------------------------------------------------------- booking
+
+def start_booking(t: Turn) -> None:
+    t.intent = "book"
+    free = tools.free_slots(t.s)
+    if not free:
+        t.say("book.none", first=host())
+        return email_flow(t)
+    state.move(t.s, "book_slot")
+    t.say("book.slots", first=host())
+    t.card("slots", {"slots": [x.isoformat() for x in free], "minutes": service.slots.slot_minutes()})
+
+
+def email_flow(t: Turn) -> None:
+    state.move(t.s, "email_contact")
+    t.say("email.intro", first=host())
+    t.card("contact", {"mode": "email"})
+
+
+def on_slot(t: Turn, iso: str | None) -> None:
+    free = {x.isoformat() for x in tools.free_slots(t.s)}
+    if not iso or iso not in free:
+        t.say("book.taken")
+        return start_booking(t)
+    t.s.book = {"slot": iso}
+    state.move(t.s, "book_mode")
+    t.say("book.mode")
+
+
+def on_mode(t: Turn, mode: str | None) -> None:
+    if mode not in dict(MODES):
+        t.say("book.mode")
+        return
+    t.s.book["mode"] = mode
+    state.move(t.s, "book_contact")
+    t.say("book.contact", first=host())
+    t.card("contact", {"mode": "book", "slot": t.s.book["slot"]})
+
+
+def on_contact(t: Turn, c: ContactIn) -> None:
+    why = ("please tick the consent box." if not c.consent else
+           "please add your name." if t.s.stage == "book_contact" and (not c.name or len(c.name.strip()) < 2) else
+           "that email doesn't look right." if not EMAIL.match(c.email.strip()) else None)
+    if why:
+        t.say("contact.bad", why=text(why, "copy"))
+        return
+    if t.s.stage == "book_contact":
+        try:
+            tools.book_meeting(t.s, t.s.book["slot"], t.s.book.get("mode", "call"), c.name.strip(), c.email.strip())
+        except service.Problem as e:
+            if e.status == 409:                     # someone took the slot between the card and the form
+                t.say("book.taken")
+                return start_booking(t)
+            t.problem(e)
+            return
+        metrics.BOOKINGS.inc(kind="meeting")
+        t.intent = "booked"
+        t.card("booked", {"slot": t.s.booking["slot_iso"], "mode": t.s.booking["mode"]})
+        t.say("book.done")
+    else:
+        tools.email_numbers(t.s, c.email.strip())
+        metrics.BOOKINGS.inc(kind="email")
+        t.intent = "emailed"
+        t.say("email.done", first=host())
+    to_menu(t, quiet=True)
+
+
+# ---------------------------------------------------------------- corrections
+
+def on_correction(t: Turn, field: str, raw: str) -> bool:
+    """"Actually I spend 60k". True if handled (said something)."""
+    s, d = t.s, t.s.draft
+    if field not in d and not s.answers_confirmed:
+        return False
+    if field in ("age", "stop"):
+        n = nlu.read_age(raw)
+        if field == "stop" and n <= int(d.get("age", 0)):
+            t.say("stop.after", age=age(d.get("age"), "person"))
+            return True
+        if field == "age" and not 18 <= n <= 70 or field == "stop" and not n <= 75:
+            t.say("range.age" if field == "age" else "range.stop", lo=num(18 if field == "age" else 30, "rules"),
+                  hi=num(70 if field == "age" else 75, "rules"))
+            return True
+        d[field] = n
+        shown = age(n, "person")
+    else:
+        r = nlu.read_money(raw)
+        if not r.sure:
+            t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
+            return True
+        d[field] = r.text
+        if field in ("spend", "save"):
+            d[f"{field}_period"] = r.period or "month"
+        shown = render.exact(nlu.rupees(r), "person")
+    t.intent = f"correction:{field}"
+    t.say("updated", what=text(LABEL[field].lower(), "copy"), value=shown)
+    if s.answers_confirmed or s.stage in ("readback", "change", "coach_offer", "coach", "free", "topics"):
+        if all(k in d for k in ("age", "spend", "save", "saved", "stop")):
+            readback(t)
+        return True
+    if s.stage in QUESTIONS:
+        t.say(QUESTIONS[s.stage][0])
+    return True
+
+
+# ---------------------------------------------------------------- dispatch
+
+def handle(t: Turn, inp: TurnIn) -> None:
+    s, a, raw = t.s, inp.action, (inp.text or "").strip()
+    if a == "say":
+        raw, a = (inp.value or "").strip(), None
+    t.intent = f"action:{a}" if a else "text"
+    t.via = "action" if a else "rule"
+
+    if a == "resume":
+        return
+    if a == "contact":
+        if inp.contact is None:
+            t.say("contact.hint", first=host())
+            return
+        return on_contact(t, inp.contact)
+    if s.stage in ("book_contact", "email_contact") and raw:
+        t.say("contact.hint", first=host())
+        return
+
+    if raw and looks_like_injection(raw):         # never read as an answer, a question or anything else
+        t.intent = "injection"
+        t.events.append({"check": "injection", "result": "ignored", "origin": "person", "key": None})
+        metrics.POLICY.inc(check="injection", result="ignored")
+        t.say("injection")
+        if s.stage in QUESTIONS:
+            t.say(QUESTIONS[s.stage][0])
+        return
+
+    if raw and not a and s.stage in state.CORRECTABLE:
+        fix = nlu.read_correction(raw)
+        if fix and on_correction(t, *fix):
+            return
+
+    st = s.stage
+    if st == "intro":
+        if a == "hello":
+            t.say("greet", host=text(settings.HOST_NAME, "host profile"), sixty=num(60, "product"))
+            lines = settings.disclaimer_lines()
+            t.out.append(Msg(kind="say", origin="disclosure", tone="quiet",
+                             text=f"{lines[0]} {lines[1].split('. ')[0]}. I'm an AI tool, and {first()} checks anything "
+                                  f"emailed to you. {settings.rules()['R-DPDP-CONSENT']['text']} Typing your answers "
+                                  "means you agree to that."))
+            return
+        t.say("intake.intro")
+        return ask(t, "age")
+    if st == "sample":
+        sample = s.sample or {}
+        show_sixty(t, sample.get("name", "A sample person"))
+        if sample.get("question"):
+            t.me(sample["question"])
+            answer(t, sample["question"])
+        return offer_coach(t)
+    if st in ("age", "stop") and raw:
+        return on_age(t, raw)
+    if st in ("spend", "save", "saved") and raw:
+        return on_money(t, raw)
+    if st == "unit":
+        if a == "unit" and inp.value in ("thousand", "lakh"):
+            return on_unit(t, inp.value)
+        if raw:                             # typed instead of tapping: read it again as an answer to that question
+            state.move(s, s.draft.pop("unit")["field"])
+            return on_money(t, raw)
+        return
+    if st == "equity":
+        return on_equity(t, inp.value) if a == "equity" else on_equity_text(t, raw)
+    if st == "readback":
+        if a == "confirm" or (raw and nlu.is_yes(raw)):
+            return confirm(t)
+        if a == "change" or (raw and nlu.is_no(raw)):
+            state.move(s, "change")
+            t.say("change.ask")
+            return
+        if raw and nlu.is_question(raw):
+            s.pending_q.append(redact_pii(raw[:500]))
+            t.say("readback.later")
+        else:
+            t.say("readback.hint")
+        return
+    if st == "change":
+        if a == "edit" and inp.value in state.INTAKE:
+            s.draft["edit"] = True
+            return ask(t, inp.value)
+        t.say("change.ask")
+        return
+    if st == "coach_offer":
+        if a == "coach_yes" or (raw and nlu.is_yes(raw)):
+            return coach_step(t)
+        if a == "coach_no" or (raw and nlu.is_no(raw)):
+            return to_menu(t)
+        if raw and nlu.is_question(raw):
+            answer(t, raw)
+            t.say("coach.offer", first=host())
+            return
+        return coach_step(t)
+    if st == "coach":
+        return on_coach(t, raw or None, skip=a == "coach_skip")
+    if st == "mc":
+        if a == "mc":                       # only a value one of this question's buttons offers
+            ok = {c.value for c in chips(s)[0] if c.id == "mc"}
+            return mc_set(t, inp.value) if inp.value in ok else t.say("mc.hint.pick")
+        if a == "mc_skip":
+            return mc_set(t, None)
+        if a == "mc_done":
+            return mc_submit(t)
+        return on_mc_text(t, raw)
+    if st == "book_slot":
+        if a == "slot":
+            return on_slot(t, inp.value)
+        if a == "email_only":
+            return email_flow(t)
+        if a == "menu":
+            return to_menu(t, quiet=True)
+        if raw:
+            if nlu.is_question(raw):
+                return answer(t, raw)
+            t.say("slot.hint")
+        return
+    if st == "book_mode":
+        if a == "mode":
+            return on_mode(t, inp.value)
+        if a == "menu":
+            return to_menu(t, quiet=True)
+        hit = next((v for v, label in MODES if label.lower() in raw.lower()), None)
+        return on_mode(t, hit)
+    if st in ("book_contact", "email_contact") and a == "menu":
+        return to_menu(t, quiet=True)
+    # free and topics
+    if a == "topics":
+        return show_topics(t)
+    if a == "topic":
+        tid = inp.value or ""
+        topic = settings.topics()["topics"].get(tid)
+        if topic is None:
+            return show_topics(t)
+        answer(t, topic["title"], tid)
+        return to_menu(t, quiet=True)
+    if a == "menu":
+        return to_menu(t, quiet=True)
+    if a == "check":
+        return start_check(t)
+    if a == "book":
+        return start_booking(t)
+    if a == "my_booking":
+        t.card("booked", {"slot": s.booking["slot_iso"], "mode": s.booking["mode"]})
+        return to_menu(t, quiet=True)
+    if a == "share":
+        return share(t)
+    if raw:
+        if st == "topics":
+            state.move(s, "free")
+        return on_free(t, raw)
+
+
+# ---------------------------------------------------------------- the turn
+
+def _record(s: Session, inp: TurnIn, before: str, t: Turn, log: dict, ms: int) -> None:
+    said = ("[contact form]" if inp.contact else
+            f"[tap] {inp.action}{(':' + inp.value) if inp.value and inp.action not in ('share',) else ''}"
+            if inp.action else redact_pii((inp.text or "")[:500]))
+    s.transcript.append({
+        "turn": s.turn_seq, "at": datetime.now(UTC).isoformat(timespec="seconds"), "from": before, "to": s.stage,
+        "in": said, "intent": t.intent, "via": t.via, "tools": [x["name"] for x in log["tools"]],
+        "model": log["model"], "policy": t.events, "ms": ms,
+        "out": [{"kind": m.kind, "text": redact_pii(m.text) if m.text else None, "card": m.card, "origin": m.origin,
+                 "key": m.key, "sources": m.sources} for m in t.out]})
+    del s.transcript[:-TRANSCRIPT_MAX]
+
+
+class NoSession(LookupError):
+    pass
+
+
+def _load(session_id: str) -> Session:
+    try:
+        return REPO.get(session_id)
+    except KeyError:
+        raise NoSession(session_id) from None
+
+
+def _run(session_id: str, inp: TurnIn) -> TurnOut:
+    s = _load(session_id)
+    if inp.turn_id and inp.turn_id in s.seen:
+        metrics.REPLAYS.inc()
+        return TurnOut.model_validate(s.seen[inp.turn_id])
+    started, before = time.monotonic(), s.stage
+    t = Turn(s)
+    log = {"tools": [], "model": []}
+    tok_log, tok_sid = turn_log.set(log), current_session.set(session_id)
+    try:
+        with step("agent_turn", stage=before, turn=s.turn_seq + 1) as span:
+            s.turn_seq += 1
+            if inp.action and inp.action not in allowed(s):
+                metrics.STALE.inc()
+                t.intent, t.via = f"stale:{inp.action}", "action"
+                t.say("stale")
+            else:
+                try:
+                    handle(t, inp)
+                except state.BadMove:
+                    raise
+                except service.Problem as e:
+                    t.problem(e)
+                except ValidationError as e:
+                    t.say("contact.bad", why=text(e.errors()[0]["msg"].replace("Value error, ", ""), "copy"))
+            t.out = policy.gate(t.out, t.events)
+            if s.stage != before:
+                metrics.STAGE_REACHED.inc(stage=s.stage)
+            ch, box = chips(s)
+            out = TurnOut(session_id=session_id, turn=s.turn_seq, stage=s.stage, messages=t.out, chips=ch, input=box)
+            ms = int(1000 * (time.monotonic() - started))
+            _record(s, inp, before, t, log, ms)
+            if inp.turn_id:
+                s.seen[inp.turn_id] = out.model_dump(mode="json")
+                for k in list(s.seen)[:-SEEN_KEEP]:
+                    s.seen.pop(k)
+            REPO.save(s)
+            if span is not None:
+                for k, v in {"stage_after": s.stage, "intent": t.intent, "via": t.via,
+                             "tools": ",".join(x["name"] for x in log["tools"]),
+                             "policy_blocks": len(t.events), "ms": ms}.items():
+                    span.set_attribute(f"hello60.{k}", v)
+            metrics.TURNS.inc(stage=before, via=t.via)
+            metrics.TURN_MS.observe(ms)
+            event("agent_turn", stage=before, to=s.stage, intent=t.intent, via=t.via,
+                  tools=[x["name"] for x in log["tools"]], blocks=len(t.events), ms=ms)
+            return out
+    finally:
+        turn_log.reset(tok_log)
+        current_session.reset(tok_sid)
+
+
+def turn(session_id: str, inp: TurnIn) -> TurnOut:
+    """One turn, retried once from a fresh read if another tap saved the session first."""
+    try:
+        return _run(session_id, inp)
+    except StaleSession:
+        return _run(session_id, inp)
+    except state.BadMove as e:
+        metrics.ERRORS.inc(kind="bad_move")
+        event("agent_error", kind="bad_move", detail=str(e))
+        raise
+    except NoSession:
+        raise
+    except Exception as e:
+        metrics.ERRORS.inc(kind=type(e).__name__)
+        event("agent_error", kind=type(e).__name__)
+        import os
+        if os.getenv("HELLO60_STRICT") == "1":
+            raise
+        s = _load(session_id)
+        ch, box = chips(s)
+        return TurnOut(session_id=session_id, turn=s.turn_seq, stage=s.stage,
+                       messages=[fill("error")], chips=ch, input=box)
+
+
+def card() -> dict:
+    """What this agent is and does, for GET /agent (an agent card, in the spirit of A2A)."""
+    return {
+        "name": "Hello60", "version": AGENT_VERSION,
+        "purpose": "After a money talk, read five answers back, show Sixty, answer the attendee's own questions in "
+                   "three cited parts, ask up to three planning questions, check cash and cover, and book the host.",
+        "loop": ["perceive", "decide", "act", "check", "respond"],
+        "stages": {k: sorted(v) for k, v in state.TRANSITIONS.items()},
+        "tools": [{"name": x.name, "description": x.description, "writes": x.writes} for x in tools.REGISTRY.values()],
+        "policy": ["grounding", "licence", "promises", "privacy", "adviser_only_routing", "hand_off"],
+        "prompts": [{"id": p.id, "version": p.version} for p in map(llm.prompt, ("classify_question", "answer_wording",
+                                                                                "read_reply", "route_message"))],
+        "model": {"primary": settings.MODEL, "fallbacks": list(settings.MODEL_FALLBACKS),
+                  "on": bool(settings.GATEWAY_KEY), "jobs": ["read a messy reply", "route a free message",
+                                                              "sort a question into a topic", "reword checked text"],
+                  "never": ["produce a number", "name a product", "give advice"]},
+        "assumptions_version": calc.ASSUMPTIONS_VERSION,
+        "knowledge_version": coach.library()["version"],
+        "host_profile": settings.active_profile_id(),
+    }

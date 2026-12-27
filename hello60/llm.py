@@ -12,16 +12,17 @@ With no gateway key, both jobs fall back to deterministic code, so the app alway
 """
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
 from dataclasses import dataclass
 from functools import lru_cache
 
-from . import settings
+from pydantic import BaseModel, Field, ValidationError
+
+from . import metrics, settings
 from .guard import number_guard, redact_pii
-from .tracing import current_session, step, tool
+from .tracing import current_session, note_model_call, step, tool
 
 PROMPTS = settings.ROOT / "prompts"
 TIMEOUT = {"connect": 3.0, "read": 8.0}       # a person is waiting on a phone
@@ -84,18 +85,20 @@ def _spend_budget() -> bool:
         return True
 
 
-def _post(model: str, system: str, user: str, max_tokens: int):
+def _post(model: str, system: str, user: str, max_tokens: int, schema: dict | None = None):
     import httpx
-    return httpx.post(
-        f"{settings.GATEWAY_URL}/chat/completions",
-        headers={"Authorization": f"Bearer {settings.GATEWAY_KEY}"},
-        json={"model": model, "temperature": 0, "max_tokens": max_tokens,
-              "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
-        timeout=httpx.Timeout(TIMEOUT["read"], connect=TIMEOUT["connect"]),
-    )
+    body = {"model": model, "temperature": 0, "max_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if schema is not None:                      # structured output: the gateway and model must return this shape
+        body["response_format"] = {"type": "json_schema",
+                                   "json_schema": {"name": schema.get("title", "out"), "strict": True, "schema": schema}}
+    return httpx.post(f"{settings.GATEWAY_URL}/chat/completions",
+                      headers={"Authorization": f"Bearer {settings.GATEWAY_KEY}"}, json=body,
+                      timeout=httpx.Timeout(TIMEOUT["read"], connect=TIMEOUT["connect"]))
 
 
-def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None) -> str | None:
+def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None,
+          schema: dict | None = None) -> str | None:
     """One model answer, or None. Never raises: every caller has a deterministic fallback."""
     if not settings.GATEWAY_KEY:
         return None
@@ -111,7 +114,10 @@ def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None
             for model in (settings.MODEL, *settings.MODEL_FALLBACKS):
                 for attempt in range(2):
                     try:
-                        r = _post(model, system, redact_pii(user), max_tokens)
+                        r = _post(model, system, redact_pii(user), max_tokens, schema)
+                        if r.status_code == 400 and schema is not None:
+                            schema = None                    # this model can't do structured output: plain JSON
+                            r = _post(model, system, redact_pii(user), max_tokens)
                         if r.status_code in RETRY_STATUSES and attempt == 0:
                             time.sleep(0.4)
                             continue
@@ -127,9 +133,12 @@ def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None
             outcome = "all_failed"
             return None
         finally:
+            ms = int(1000 * (time.monotonic() - started))
             if span is not None:
                 span.set_attribute("hello60.outcome", outcome)
-                span.set_attribute("hello60.latency_ms", int(1000 * (time.monotonic() - started)))
+                span.set_attribute("hello60.latency_ms", ms)
+            metrics.LLM_CALLS.inc(outcome=outcome.split(":")[0], prompt=p.id if p else "adhoc")
+            note_model_call(f"{p.id}@{p.version}" if p else "adhoc", outcome.split(":")[0], ms)
 
 
 def output_ok(template_text: str, model_text: str) -> bool:
@@ -142,24 +151,21 @@ def output_ok(template_text: str, model_text: str) -> bool:
     return not any(re.search(rf"\b{w}", m) and not re.search(rf"\b{w}", t) for w in PRODUCT_WORDS)
 
 
+class ClassifyOut(BaseModel):
+    topic: str | None = Field(default=None, max_length=40)
+    confidence: float = Field(ge=0, le=1)
+
+
 @tool("classify_question", "Pick one of eight topics or route to the host")
 def classify_llm(question: str, topic_ids: list[str]) -> tuple[str | None, float] | None:
     p = prompt("classify_question")
     system = (p.text.replace("{{TOPICS}}", ", ".join(topic_ids))
               .replace("{{HOST_LABEL}}", settings.active_profile()["label"]))
-    out = _chat(system, f"<question>{question.replace('<', ' ')}</question>", 60, p)
-    if not out:
-        return None
-    try:
-        m = re.search(r"\{.*\}", out, re.DOTALL)          # tolerate code fences or extra words
-        if not m:
-            return None                                    # not JSON at all: use the keyword classifier
-        data = json.loads(m.group(0))
-        topic = data.get("topic")
-        conf = min(1.0, max(0.0, float(data.get("confidence", 0))))
-        return (topic if topic in topic_ids else None), conf
-    except Exception:  # noqa: BLE001 - malformed model output: fall back to keywords
-        return None
+    out = _json_out(_chat(system, f"<question>{question.replace('<', ' ')}</question>", 60, p, _schema(ClassifyOut)),
+                    ClassifyOut)
+    if out is None:
+        return None                                        # not valid JSON in the schema: keyword classifier
+    return (out.topic if out.topic in topic_ids else None), out.confidence
 
 
 @tool("word_answer", "Reword a checked template in plain words without adding numbers or products")
@@ -170,3 +176,54 @@ def word_answer(template_text: str) -> str:
     if out and output_ok(template_text, out):
         return out.strip()
     return template_text
+
+
+def _json_out(raw: str | None, model: type[BaseModel]) -> BaseModel | None:
+    """Validate the model's JSON against a pydantic model. Anything else is None, and code takes over."""
+    if not raw:
+        return None
+    m = re.search(r"\{.*\}", raw, re.DOTALL)        # tolerate code fences when a model ignores the schema
+    if not m:
+        return None
+    try:
+        return model.model_validate_json(m.group(0))
+    except (ValidationError, ValueError):
+        return None
+
+
+class ReadOut(BaseModel):
+    """What read_reply may return: one value in plain form, or nothing."""
+    value: str | None = Field(default=None, max_length=40)
+    confidence: float = Field(ge=0, le=1)
+
+
+class RouteOut(BaseModel):
+    intent: str = Field(pattern="^(question|book|check|thanks|other)$")
+    confidence: float = Field(ge=0, le=1)
+
+
+def _schema(model: type[BaseModel]) -> dict:
+    s = model.model_json_schema()
+    s["additionalProperties"] = False
+    s["required"] = list(s.get("properties", {}))
+    return s
+
+
+@tool("read_reply", "Rewrite a messy reply's age or amount in plain form for the parser (never a new number)")
+def read_reply(reply: str, expect: str) -> str | None:
+    p = prompt("read_reply")
+    out = _json_out(_chat(p.text.replace("{{EXPECT}}", expect),
+                          f"<reply>{reply.replace('<', ' ')[:300]}</reply>", 60, p, _schema(ReadOut)), ReadOut)
+    if out is None or out.value is None or out.confidence < 0.7:
+        return None
+    return out.value
+
+
+@tool("route_message", "Sort a free message: question, book, check, thanks or other")
+def route_message(message: str) -> str | None:
+    p = prompt("route_message")
+    out = _json_out(_chat(p.text, f"<message>{message.replace('<', ' ')[:400]}</message>", 40, p,
+                          _schema(RouteOut)), RouteOut)
+    if out is None or out.confidence < 0.7:
+        return None
+    return out.intent

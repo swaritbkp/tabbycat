@@ -27,7 +27,7 @@ def gateway(monkeypatch):
     def fake(responses):
         it = iter(responses)
 
-        def post(model, system, user, max_tokens):
+        def post(model, system, user, max_tokens, schema=None):
             calls.append((model, user))
             r = next(it)
             if isinstance(r, Exception):

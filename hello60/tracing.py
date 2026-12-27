@@ -14,6 +14,20 @@ PROJECT = os.getenv("HELLO60_TRACE_PROJECT", "HELLO60")
 # The attendee session in play. Every span carries it as session.id, so Future AGI shows one conversation per
 # attendee instead of a pile of steps; the model budget is counted per session with it too.
 current_session: contextvars.ContextVar[str | None] = contextvars.ContextVar("hello60_session", default=None)
+# Per-turn record of tools and model calls, filled while the agent runs one turn (agent/loop.py).
+turn_log: contextvars.ContextVar[dict | None] = contextvars.ContextVar("hello60_turn_log", default=None)
+
+
+def note_tool(name: str, ms: int) -> None:
+    log = turn_log.get()
+    if log is not None:
+        log["tools"].append({"name": name, "ms": ms})
+
+
+def note_model_call(prompt: str, outcome: str, ms: int) -> None:
+    log = turn_log.get()
+    if log is not None:
+        log["model"].append({"prompt": prompt, "outcome": outcome, "ms": ms})
 _tracer = None
 
 if os.getenv("FI_API_KEY") and os.getenv("FI_SECRET_KEY"):

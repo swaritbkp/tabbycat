@@ -17,7 +17,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from . import brief as brief_mod
-from . import calc, coach, followup, ics, second_look, service, settings, slots, upkeep
+from . import calc, coach, followup, ics, metrics, second_look, service, settings, slots, upkeep
+from .agent import loop as agent
+from .agent.schemas import TurnIn, TurnOut
 from .guard import looks_like_injection, redact_pii
 from .limits import AbuseLimits, bad_json_is_400
 from .obs import Idempotency, RequestLog, stale, unhandled
@@ -142,6 +144,9 @@ def demo_session(persona_id: str):
                            equity_share=calc.equity_share_from_chip(x["equity_chip"]),
                            city_tier=calc.city_tier(x.get("city")))
     s.answers_confirmed = True
+    s.stage, s.sample = "sample", {"name": x["name"], "question": x["question"]}
+    s.draft = {"age": x["age"], "spend": str(x["monthly_spend"]), "save": str(x["monthly_saving"]),
+               "saved": str(x["savings_so_far"]), "stop": x["stop_age"], "equity": x["equity_chip"]}
     if x.get("second_look"):                        # money check answers the persona would give
         for k, v in x["second_look"].items():
             setattr(s.person, k, v)
@@ -269,6 +274,39 @@ def email_only(session_id: str, body: EmailOptIn):
     with step("email_only"):
         brief_id = _service(service.email_only, s, body.email)
     return {"saved": True, "brief_id": brief_id}
+
+
+@app.post("/sessions/{session_id}/turn", response_model=TurnOut, response_model_exclude_none=True)
+def agent_turn(session_id: str, body: TurnIn):
+    """The agent: send what the person typed or tapped, get back replies, cards, quick replies and the input hint.
+    One turn = perceive, decide, act (tools), check (policy gate), respond. See hello60/agent/loop.py."""
+    try:
+        return agent.turn(session_id, body)
+    except agent.NoSession:
+        raise HTTPException(404, "session not found")
+
+
+@app.get("/sessions/{session_id}/transcript")
+def transcript(session_id: str):
+    """The conversation as the server saw it: redacted text, stages, tools called, model calls and policy events.
+    Contact details never appear here. The session id is the key, as for every attendee endpoint."""
+    s = _session(session_id)
+    return {"session_id": session_id, "agent_version": agent.AGENT_VERSION, "stage": s.stage,
+            "assumptions_version": calc.ASSUMPTIONS_VERSION, "knowledge_version": coach.library()["version"],
+            "turns": s.transcript}
+
+
+@app.get("/agent")
+def agent_card():
+    """What the agent is: loop, stages and moves, tools, policy checks, prompt versions and model jobs."""
+    return agent.card()
+
+
+@app.get("/metrics", dependencies=[Depends(host_auth)])
+def metrics_text():
+    """Live counters in Prometheus text format (host token): turns, stages reached, tools, policy events, model
+    outcomes, stale taps, replays, bookings, errors and turn latency."""
+    return Response(metrics.render(), media_type="text/plain; version=0.0.4")
 
 
 @app.delete("/sessions/{session_id}")

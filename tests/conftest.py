@@ -2,6 +2,8 @@ import os
 
 import pytest
 
+os.environ.setdefault("HELLO60_STRICT", "1")     # a bug in the agent's own copy raises in tests
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _clean_database():
