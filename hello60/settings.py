@@ -53,6 +53,7 @@ def disclaimer_lines() -> list[str]:
 GATEWAY_URL = os.getenv("FI_GATEWAY_URL", "https://gateway.futureagi.com/v1")
 GATEWAY_KEY = os.getenv("FI_GATEWAY_KEY", "")
 MODEL = os.getenv("HELLO60_MODEL", "gpt-4o-mini")
+MODEL_FALLBACKS = tuple(m for m in os.getenv("HELLO60_MODEL_FALLBACKS", "").split(",") if m)  # tried in order
 DATABASE_URL = os.getenv("DATABASE_URL", "")          # empty = in-memory store
 HOST_NAME = os.getenv("HELLO60_HOST_NAME", "Neha Sharma")         # demo host
 HOST_REG_NO = os.getenv("HELLO60_HOST_REG_NO", "000000")      # placeholder for the demo

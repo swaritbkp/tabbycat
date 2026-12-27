@@ -28,6 +28,7 @@ class Session:
     second_look: list[dict] = field(default_factory=list)
     booking: dict | None = None                               # slot, mode (no contact details here)
     consent_at: datetime | None = None
+    discovery: list[dict] = field(default_factory=list)       # coach questions and answers, in their words
 
 
 @dataclass

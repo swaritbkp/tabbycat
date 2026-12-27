@@ -1,6 +1,7 @@
 """Hello60 API (FastAPI). Run: uvicorn hello60.app:app --reload
 
-Attendee: POST /sessions -> /answers -> /confirm -> /question (repeat) -> /second-look -> /booking or /email
+Attendee: POST /sessions -> /answers -> /confirm -> /question (repeat) -> /second-look -> /next-question and
+          /discovery (up to 3) -> /booking or /email
 Demo:     POST /sessions/demo/{persona_id} (preloaded made-up persona, no typing)
 Host (distributor, RM or adviser): GET /host/briefs, POST /host/briefs/{id}/approve (bearer token)
 """
@@ -16,16 +17,19 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
 
 from . import brief as brief_mod
-from . import calc, followup, ics, second_look, settings, slots, topics
+from . import calc, coach, followup, ics, second_look, settings, slots, topics
 from .engine import run_planning_engine
 from .limits import MAX_QUESTIONS, AbuseLimits, bad_json_is_400
+from .llm import current_session
 from .money import parse_money, to_monthly
 from .schemas import (
     AnswersOut,
     BookingIn,
     BriefOut,
+    DiscoveryIn,
     EmailOptIn,
     FiveAnswersIn,
+    NextQuestionOut,
     QuestionIn,
     Range,
     ReadBack,
@@ -162,11 +166,40 @@ def question(session_id: str, body: QuestionIn):
     if len(s.questions) >= MAX_QUESTIONS:
         raise HTTPException(429, f"{MAX_QUESTIONS} questions is the limit here; {settings.HOST_NAME} can take "
                                  "the rest when you meet")
-    with step("ask_your_question"):
-        ans = topics.answer(session_id, body.text, s.person, body.topic_hint)
+    token = current_session.set(session_id)          # per-session model budget
+    try:
+        with step("ask_your_question"):
+            ans = topics.answer(session_id, body.text, s.person, body.topic_hint)
+    finally:
+        current_session.reset(token)
+    with step("save_question"):
         s.questions.append({"text": body.text, "topic": ans.topic, "yours": ans.yours.text if ans.yours else None})
         REPO.save(s)
     return ans
+
+
+@app.get("/sessions/{session_id}/next-question", response_model=NextQuestionOut)
+def next_question(session_id: str):
+    """Discovery coach: one open question at a time, chosen from the person's own numbers."""
+    s = _session(session_id)
+    if not s.answers_confirmed:
+        raise HTTPException(409, "confirm answers first")
+    with step("coach_next_question", turn=len(s.discovery)):
+        return coach.next_question(s)
+
+
+@app.post("/sessions/{session_id}/discovery", response_model=NextQuestionOut)
+def discovery(session_id: str, body: DiscoveryIn):
+    s = _session(session_id)
+    if not s.answers_confirmed:
+        raise HTTPException(409, "confirm answers first")
+    nq = coach.next_question(s)
+    if nq["done"] or nq["question_id"] != body.question_id:
+        raise HTTPException(409, "answer the current question; GET next-question for it")
+    with step("coach_record", question_id=body.question_id, skipped=body.skip):
+        coach.record(s, body.question_id, body.answer, body.skip)
+        REPO.save(s)
+        return coach.next_question(s)
 
 
 @app.post("/sessions/{session_id}/second-look", response_model=SecondLookOut)

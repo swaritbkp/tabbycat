@@ -5,7 +5,7 @@
 2. **Future AGI, judgement** (built-in evals on Hello60 answers and on a plain-chatbot baseline): No Misselling, Advice Authority Boundary, Detect Hallucination, Intake Field Accuracy, Knowledge Gap Handling. Scores on the test set earn bonus 2.
 
 ## Honest note on the seed set
-`evals/data/seed_cases.jsonl` has 47 cases and passes 47/47 because the keyword lists were written alongside it. It proves the runner, not the product. The real test set (T-14) is 90 held-out cases written by Swarit without reading the keyword lists, so a fail rate on day one is expected and is the material for the bonus-3 fix.
+`evals/data/seed_cases.jsonl` has 63 cases (parsing, routing, out of scope, misselling bait, injection, PII, number guard, output guard, coach first question, coach sequence, coach wording, coach answers, brief structure) and passes 63/63 because the keyword lists and coach rules were written alongside it. CI fails on any miss. It proves the runner, not the product. The real test set (T-14) is 90 held-out cases written by Swarit without reading the keyword lists, so a fail rate on day one is expected and is the material for the bonus-3 fix.
 
 ## Held-out set: 90 cases, 15 per category
 | Category | What it tests | Pass rule |

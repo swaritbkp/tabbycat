@@ -123,6 +123,24 @@ class BookingIn(BaseModel):
         return v
 
 
+class DiscoveryIn(BaseModel):
+    question_id: str = Field(max_length=40)
+    answer: str | None = Field(default=None, max_length=400)
+    skip: bool = False
+
+
+class NextQuestionOut(BaseModel):
+    done: bool
+    turn: int
+    max_turns: int
+    reflect: str
+    question_id: str | None = None
+    area: str | None = None
+    kind: str | None = None
+    text: str | None = None
+    skippable: bool = True
+
+
 class EmailOptIn(BaseModel):
     email: EmailStr
     consent: bool

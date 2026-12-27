@@ -37,7 +37,7 @@ make run                    # http://localhost:8000/docs
 Postgres (optional): `docker compose up -d db`, `pip install -e ".[db]"`, set `DATABASE_URL`. The schema in `db/schema.sql` is applied on start. CI runs every test twice, in memory and on Postgres.
 
 ## Layout
-See `AGENTS.md` (rules and map), `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TASKS.md`, `docs/EVALS.md`, `docs/PERSONAS.md`, `docs/SECURITY_PRIVACY.md`, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION_CHECKLIST.md`, `docs/FUTURE_AGI_SETUP.md`, `docs/DECISIONS.md`.
+See `AGENTS.md` (rules and map), `docs/AGENT_DESIGN.md` (agent practices and planning knowledge), `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TASKS.md`, `docs/EVALS.md`, `docs/PERSONAS.md`, `docs/SECURITY_PRIVACY.md`, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION_CHECKLIST.md`, `docs/FUTURE_AGI_SETUP.md`, `docs/DECISIONS.md`.
 
 ## Not advice
 Numbers are illustrations, not promises. Hello60 does not recommend products. Personas in `demo/` are made up.

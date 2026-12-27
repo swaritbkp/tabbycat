@@ -20,3 +20,5 @@
 | POST /host/briefs/{id}/approve?answer_text= | - | status, email | Sends the approved answer |
 | GET /host | - | host dashboard (HTML) | Sign in with the host token; cookie is HttpOnly and SameSite=Strict |
 | POST /host/briefs/{id}/send | answer_text, confirm? | redirect | Warns if the edited answer adds a number or a forbidden word; "Send anyway" to override |
+| GET /sessions/{id}/next-question | - | done, turn, max_turns, reflect, question_id, area, kind, text | Discovery coach: one open question at a time, at most 3; 409 before answers are confirmed |
+| POST /sessions/{id}/discovery | question_id, answer?, skip? | the next question | Only the current question; answers go only to the host brief, PII redacted |

@@ -1,0 +1,126 @@
+# Planning knowledge for Hello60's discovery questions and the host's brief.
+#
+# Built on the six-step financial planning process used by FPSB and CFP professionals, applied to salaried
+# people in India. This file shapes WHAT Hello60 asks and how the brief is laid out. It states no facts to the
+# person and recommends no product: numbers still come only from the calculators, facts only from
+# rules/rules.yaml, and every line passes the host's licence wording check (tests/test_coach.py).
+#
+# Each question is open (what, how, tell me, which), asks one thing, and uses everyday words.
+# kind follows SPIN discovery: situation, problem, implication, need_payoff.
+
+process:   # FPSB six steps; Hello60 covers steps 1 to 3 before the meeting, the host does 4 to 6 with them
+  - id: understand
+    name: "Understand the person's situation"
+    hello60: "Five answers, confirmed by read-back, plus one or two discovery answers in their own words"
+  - id: goals
+    name: "Identify and select goals"
+    hello60: "Stop age, the question they chose to ask, and what they say matters most"
+  - id: analyse
+    name: "Analyse the current course and other courses"
+    hello60: "Sixty ranges, freedom age, gap, and the money check on cash, cover and goal"
+  - id: develop
+    name: "Develop recommendations"
+    hello60: "Not in Hello60. The host does this in the meeting, within their licence"
+  - id: present
+    name: "Present recommendations"
+    hello60: "Not in Hello60. The brief gives the host the person's words and numbers to start from"
+  - id: implement_monitor
+    name: "Implement and monitor"
+    hello60: "Not in Hello60. Follow-up only after the host approves each answer"
+
+areas:     # planning areas, in the order a planner usually works through them
+  - id: cash_flow
+    name: "Cash flow and emergency fund"
+    why_first: "Without a buffer, any shock forces people to stop SIPs or borrow."
+  - id: protection
+    name: "Protection: term and health cover"
+    why_first: "One illness or death can undo years of saving for a family."
+  - id: goals
+    name: "Goals and investing"
+    why_first: "Goals give saving a reason, which is what keeps people going in bad markets."
+  - id: retirement
+    name: "Retirement and freedom age"
+    why_first: "The longest goal, and the one that compounding helps most when started early."
+  - id: tax
+    name: "Tax"
+    why_first: "Under the new regime most deductions are gone, so tax is a question for the meeting, not a product."
+  - id: estate
+    name: "Nominations and will"
+    why_first: "Missing nominations are a common, easily fixed problem for families."
+
+# One question at a time. Hello60 picks the first question whose signal holds, in this order, and never asks
+# more than coach_max_turns. Signals come from calculator outputs only.
+coach_max_turns: 3
+questions:
+  - id: Q-CASH-SHORT
+    area: cash_flow
+    kind: implication
+    signal: emergency_short          # liquid cash given and below six months of spend plus EMIs
+    text: "If your income stopped for a few months, how would your family manage the bills?"
+    why: "Their cash is below six months of spending. Their answer shows how real that risk feels to them."
+  - id: Q-COVER-DEPENDANTS
+    area: protection
+    kind: implication
+    signal: term_gap                  # dependants and a term cover gap
+    text: "If something happened to you, who would depend on your income, and for how long?"
+    why: "Term cover looks short for their dependants. Let them say who it is for before any number."
+  - id: Q-HEALTH-JOB
+    area: protection
+    kind: problem
+    signal: health_employer_only      # health cover mostly from the employer
+    text: "What would you do about health cover if you changed jobs or took a break from work?"
+    why: "Most of their health cover comes from the employer and is tied to the job."
+  - id: Q-GOAL-MEANING
+    area: goals
+    kind: situation
+    signal: always
+    text: "What would stopping work at {stop_age} let you do that you can't do now?"
+    why: "A goal in their own words is what keeps them saving. Use it in the meeting."
+  - id: Q-GAP-FEEL
+    area: retirement
+    kind: need_payoff
+    signal: goal_gap                  # gap at the chosen stop age
+    text: "Which would feel easier for you: saving a bit more each month, or working a few more years?"
+    why: "They have a gap to their stop age. Their answer tells the host which option to explore first."
+  - id: Q-STEP-UP
+    area: goals
+    kind: need_payoff
+    signal: step_up_helps             # step-up moves the freedom age earlier
+    text: "How does your pay usually grow each year, and how much of a raise could go to saving?"
+    why: "A yearly step-up makes a large difference for them. This checks whether it is realistic."
+  - id: Q-EXISTING
+    area: goals
+    kind: situation
+    signal: always
+    text: "Tell me a little about what you hold today, like PF, FDs, SIPs or policies. What made you choose them?"
+    why: "People change only when they see real value. Start from what they already chose and why."
+  - id: Q-WORRY
+    area: goals
+    kind: problem
+    signal: always
+    text: "What worries you most about money right now?"
+    why: "The worry is usually the real reason they came to talk."
+  - id: Q-NOMINEE
+    area: estate
+    kind: situation
+    signal: has_dependants
+    text: "Who is the nominee on your PF, bank account and investments today?"
+    why: "A quick, practical check for anyone with dependants. Nothing to sell."
+
+# Conversation rules Hello60 follows and the host can see in the brief.
+conversation:
+  - "Reflect back what they said, with their own numbers, before asking anything."
+  - "Ask one open question at a time. Never two in one message."
+  - "Plain words. No jargon such as corpus, CAGR, XIRR or asset allocation unless they use it first."
+  - "Never judge a past choice. Ask what made them choose it."
+  - "No product, fund or policy name. Those belong in the meeting, within the host's licence."
+  - "They can skip any question. Skipping is fine and goes in the brief as skipped."
+
+# SPIN questions the brief suggests for the host's first meeting, keyed by the same signals.
+meeting_questions:
+  emergency_short: "What would change for you if you had six months of expenses set aside?"
+  term_gap: "How would your family's plans change if your income stopped tomorrow?"
+  health_employer_only: "How would you handle a large hospital bill between jobs?"
+  goal_gap: "What would it mean to you to close the gap to {stop_age}?"
+  step_up_helps: "What would make it easy to raise your SIP when your salary goes up?"
+  always: "What has stopped you from changing anything so far?"

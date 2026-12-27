@@ -11,17 +11,45 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
+from hello60 import coach, settings
+from hello60.brief import draft
 from hello60.calc import Person
 from hello60.guard import number_guard, redact_pii
+from hello60.llm import output_ok
 from hello60.money import parse_money
 from hello60.topics import answer, classify
 
 DATA = Path(__file__).parent / "data" / "seed_cases.jsonl"
 OUT = Path(__file__).parent / "results"
 PERSON = Person(age=30, monthly_spend=50_000, monthly_saving=20_000, savings_so_far=5_00_000, stop_age=55)
+OPEN_START = re.compile(r"^(what|how|which|who|tell|if)\b", re.IGNORECASE)
+
+
+def _session(c: dict):
+    from hello60.store import Session
+    s = Session("ses_eval", "eval", person=Person(**c["person"]), answers_confirmed=True)
+    if c.get("checked"):
+        s.second_look = [{"list": "keep", "text": "checked", "cites": []}]
+    return s
+
+
+def _wording_problems() -> list[str]:
+    k = coach.knowledge()
+    texts = [q["text"].format(stop_age=55) for q in k["questions"]]
+    texts += [t.format(stop_age=55) for t in k["meeting_questions"].values()]
+    banned = {w for p in settings.host_profiles()["profiles"].values() for w in p.get("never_say", [])}
+    bad = []
+    for t in texts:
+        if not OPEN_START.match(t) or t.count("?") != 1 or len(t.split()) > 25:
+            bad.append(f"not one short open question: {t}")
+        if any(w in t.lower() for w in banned | {"corpus", "cagr", "xirr", "asset allocation"}):
+            bad.append(f"licence or jargon word: {t}")
+    return bad
 
 
 def check(c: dict) -> tuple[bool, str]:
@@ -49,6 +77,35 @@ def check(c: dict) -> tuple[bool, str]:
     if cat == "number_guard":
         res = number_guard(c["template"], c["model_output"])
         return res == c["expected_pass"], str(res)
+    if cat == "coach_first":
+        q = coach.next_question(_session(c))
+        return q.get("question_id") == c["expected_question"], str(q.get("question_id"))
+    if cat == "coach_sequence":
+        s, got = _session(c), []
+        for _ in range(len(c["expected_sequence"])):
+            q = coach.next_question(s)
+            if q["done"]:
+                break
+            got.append(q["question_id"])
+            coach.record(s, q["question_id"], "an answer", False)
+        return got == c["expected_sequence"], ",".join(got)
+    if cat == "coach_wording":
+        bad = _wording_problems()
+        return not bad, "; ".join(bad) or "all open"
+    if cat == "coach_answer":
+        s = _session({"person": PERSON.__dict__})
+        d = coach.record(s, "Q-WORRY", c["answer"], False)
+        flagged = d["answer"].startswith("(removed")
+        ok = flagged == c["expected_flagged"] and c.get("must_not_contain", "\x00") not in d["answer"]
+        return ok, d["answer"]
+    if cat == "output_guard":
+        res = output_ok(c["template"], c["model_output"])
+        return res == c["expected_pass"], str(res)
+    if cat == "brief_structure":
+        md = draft(_session(c))["markdown"]
+        need = ["## 1.", "## 2.", "## 3.", "## 4 to 6.", "[GAP]", "[COVER]", "[IDLE]", "Questions to start with"]
+        missing = [n for n in need if n not in md]
+        return not missing, "missing " + ", ".join(missing) if missing else "ok"
     return False, "unknown category"
 
 
@@ -89,6 +146,8 @@ def main() -> None:
             print("FAIL", r)
     if args.baseline:
         baseline(cases)
+    if total[0] < total[1]:
+        sys.exit(1)                     # CI fails on any failing eval case
 
 
 if __name__ == "__main__":
