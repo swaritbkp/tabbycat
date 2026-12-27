@@ -81,6 +81,12 @@ COPY: dict[str, str] = {
     "share.text": "I tried Hello60 at {first}'s money talk. If I keep saving as I do now, at {sixty} I may have "
                   "about {low} to {high} in today's money. I'd like the choice to stop work at {goal}. Can we look "
                   "at it together?",
+    # market facts
+    "market.note": "These are facts about the markets, not a forecast, and they don't change your Sixty. {first} "
+                   "can talk through what they mean for you.",
+    "market.missing": "I couldn't check {what} just now, so I've left it out rather than guess.",
+    "market.forecast": "Nobody can say where markets or rates will go next, and I won't guess. I've saved your "
+                       "question for {first}, who can talk through what a rise or a fall would mean for your plan.",
     # money check
     "mc.intro": "{n} quick questions on cash, cover and family. Skip any; where I don't know something, I'll say "
                 "so rather than guess.",

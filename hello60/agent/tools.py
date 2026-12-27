@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .. import coach, metrics, service
+from .. import coach, market, metrics, service
 from ..tracing import note_tool, tool
 
 
@@ -91,3 +91,8 @@ def book_meeting(s, slot_iso: str, mode: str, name: str, email: str) -> str:
 @register("email_numbers", "Save their email and consent so the host can check and send their numbers", writes=True)
 def email_numbers(s, email: str) -> str:
     return service.email_only(s, email)
+
+
+@register("market_now", "Index levels and today's rates, each with its source and time; facts only, never a forecast")
+def market_now(text: str):
+    return market.answer(text)

@@ -101,6 +101,15 @@ class Window(BaseModel):
     end: time
 
 
+class MarketFact(BaseModel):
+    label: str = Field(min_length=3)
+    value: str = Field(min_length=1)
+    as_of: date
+    expires: date
+    source: str = Field(min_length=3)
+    url: str = Field(pattern=r"^https://")
+
+
 def problems() -> list[str]:
     from .coach import SIGNALS
     out: list[str] = []
@@ -115,6 +124,10 @@ def problems() -> list[str]:
             out.append(f"{where}: {e.errors()[0]['loc']} {e.errors()[0]['msg']}")
             return None
 
+    for k, f in load("config/market_facts.yaml")["facts"].items():
+        m = check(MarketFact, f, f"market_facts/{k}")
+        if m and m.expires < m.as_of:
+            out.append(f"market_facts/{k}: expires before it was read")
     rules = {r["id"]: check(Rule, r, f"rules/{r.get('id')}") for r in load("rules/rules.yaml")["rules"]}
     if len(rules) != len(load("rules/rules.yaml")["rules"]):
         out.append("rules: duplicate ids")

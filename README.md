@@ -78,6 +78,7 @@ Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema i
 | `HELLO60_DB_POOL_MAX` | Postgres connections per server | 10 |
 | `HELLO60_SMTP_URL` | Email sending | empty: printed |
 | `HELLO60_RETAIN_DAYS` | Days before unbooked answers are deleted | 30 |
+| `HELLO60_MARKET_LIVE` | Live Nifty and Sensex levels in the chat (Yahoo Finance, no key). 0 turns them off; dated rates still show | 1 |
 | `HELLO60_RETAIN_BOOKED_DAYS` | Days after the meeting or email request before those answers and contact details are deleted | 90 |
 | `HELLO60_PUBLIC_URL` | Public address used on posters and in emails | the request's address |
 | `HELLO60_PROXY_HOPS` | Behind a proxy chain, which X-Forwarded-For entry from the right to trust | 1 |
@@ -92,7 +93,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 298 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 307 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 44 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -101,7 +102,7 @@ make ui          # optional: walk every phone screen in a browser and save scree
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), both eval sets, pip-audit on pinned versions, bandit and a secret scan.
 
 ## By the numbers
-29 endpoints, 42 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+30 endpoints, 42 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Future AGI
 - **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).

@@ -34,3 +34,7 @@
     and vanish from the screen once sent. Reason: the transcript and any model context stay free of personal data.
 27. **Optimistic locking.** Every save names the version it read. Reason: a double tap or second tab must never
     overwrite answers silently; the loser retries once from a fresh read.
+28. **Market facts, not market views** (Dec 28, Swarit: "enable the all to check and see live market data and answer
+    based on that"). The agent quotes index levels and rates with source and time, and declines forecasts and timing.
+    Live numbers never enter the projections, which use only the approved assumptions. Reason: a fact with a source
+    is education; a view on where markets go is advice the host licence doesn't cover.

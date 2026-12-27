@@ -1,0 +1,53 @@
+# Market facts the agent may quote, each with its source and the date it was read. Facts only: they are never used
+# in the projections (those use config/assumptions.yaml, which the team approves). Refresh before each event;
+# a fact past its expiry is not quoted (the agent says it couldn't check it).
+facts:
+  repo_rate:
+    label: "RBI repo rate"
+    value: "6.00%"
+    as_of: 2026-12-18
+    expires: 2027-02-10
+    source: "RBI monetary policy statement, 2-4 Dec 2026 (repo raised 50 bps)"
+    url: "https://taxguru.in/rbi/rbi-raises-repo-rate-6-percent-december-2026-mpc-meeting.html"
+  cpi:
+    label: "Retail inflation (CPI, year on year, Nov 2026)"
+    value: "6.17%"
+    as_of: 2026-12-14
+    expires: 2027-01-13
+    source: "MoSPI CPI press release, base 2024=100"
+    url: "https://teamleaseregtech.com/updates/article/62157/mospi-consumer-price-index-cpi-and-retail-inflation-for-november-2026/"
+  ppf:
+    label: "PPF interest rate"
+    value: "7.1% a year"
+    as_of: 2026-12-24
+    expires: 2026-12-31
+    source: "Ministry of Finance small savings rates, Oct-Dec 2026 quarter"
+    url: "https://upstox.com/news/personal-finance/investing/small-savings-schemes-6-things-ppf-nsc-scss-kvp-and-post-office-deposit-investors-should-know-going-into-2027/article-205589/"
+  epf:
+    label: "EPF interest rate (2025-26)"
+    value: "8.25% a year"
+    as_of: 2026-06-18
+    expires: 2027-03-31
+    source: "EPFO, ratified by the government"
+    url: "https://www.businesstoday.in/amp/personal-finance/story/epfo-approves-825-interest-rate-for-2025-26-518810-2026-03-02"
+  fd_rates:
+    label: "SBI fixed deposit rates (general, below 3 crore)"
+    value: "6.50% for 1 to 2 years, 6.65% for 2 to 3 years, 6.05% for 5 to 10 years"
+    as_of: 2026-12-15
+    expires: 2027-02-15
+    source: "SBI revised rates effective 15 Dec 2026"
+    url: "https://upstox.com/news/personal-finance/investing/state-bank-of-india-hikes-fixed-deposit-rates-by-up-to-30-bps-check-revised-sbi-fd-interest-rates-for-general-and-senior-citizens-effective-15-december-2026/article-205028/"
+  gsec_10y:
+    label: "10-year government bond yield"
+    value: "7.27%"
+    as_of: 2026-12-24
+    expires: 2027-01-10
+    source: "countryeconomy.com, India 10-year bond"
+    url: "https://countryeconomy.com/bonds/india?dr=2026-12"
+  nifty_long_run:
+    label: "Nifty 50 total return, a year on average"
+    value: "12.6% over 5 years (to Nov 2026); 12.4% over 20 years and 12.3% over 15 years (to Feb 2026)"
+    as_of: 2026-11-30
+    expires: 2027-03-31
+    source: "NSE Indices factsheet, 30 Nov 2026; NSE Indices report, Mar 2026"
+    url: "https://archives.nseindia.com/content/indices/ind_nifty50.pdf"

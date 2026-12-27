@@ -3,6 +3,14 @@
 
 
 
+## 0.9.3 (Dec 28, 2026): market facts in the chat
+- The agent answers "where is the Nifty?", "what's the repo rate?" and similar with facts only: live Nifty and Sensex
+  level, day and year change (Yahoo Finance, no key, may be delayed up to 15 minutes, cached five minutes, three-second
+  timeout, paused after a failure), and dated rates from config/market_facts.yaml (repo, CPI, PPF, EPF, SBI FD,
+  10-year bond, Nifty long-run return), each with source and date. A fact past its expiry is not quoted.
+- Forecast and timing questions ("will the market fall?", "good time to invest?") get a plain no and go to the host.
+- Market data never feeds the projections; a test checks calc.py doesn't import it. GET /market shows what's quotable.
+
 ## 0.9.2 (Dec 28, 2026): security review to 10 of 10
 - Security headers on every response (nosniff, no framing, no referrer, COOP, CORP, HSTS behind HTTPS, no-store on
   personal responses); host pages get a CSP that allows no scripts.

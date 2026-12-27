@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 
 from pydantic import ValidationError
 
-from .. import calc, coach, llm, metrics, service, settings
+from .. import calc, coach, llm, market, metrics, service, settings
 from ..guard import looks_like_injection, redact_pii
 from ..obs import event
 from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
@@ -433,7 +433,34 @@ def to_menu(t: Turn, quiet: bool = False) -> None:
         t.say("menu.ask")
 
 
+def save_for_host(t: Turn, raw: str, topic: str) -> None:
+    t.s.questions.append({"text": redact_pii(raw.strip()[:500]), "topic": topic, "yours": None})
+
+
+def on_market(t: Turn, raw: str) -> bool:
+    """Facts about the markets with source and time, or a kind no to a forecast. True if it was that kind of ask."""
+    if market.is_forecast_question(raw) and (market.is_market_question(raw) or "invest" in raw.lower()):
+        t.intent = "market:forecast"
+        save_for_host(t, raw, "market_forecast")
+        t.say("market.forecast", first=host())
+        return True
+    if not market.is_market_question(raw):
+        return False
+    t.intent = "market:facts"
+    facts, missing = tools.market_now(raw)
+    for f in facts:
+        t.tool_say(f"{f.text} Source: {f.source}, {f.as_of}.", sources=["market_now"])
+    if missing:
+        t.say("market.missing", what=text(", ".join(missing), "market_now"))
+    if facts:
+        t.say("market.note", first=host())
+    save_for_host(t, raw, "market")
+    return True
+
+
 def on_free(t: Turn, raw: str) -> None:
+    if on_market(t, raw):
+        return to_menu(t, quiet=True)
     want = nlu.wants(raw)
     if want is None and not nlu.is_question(raw) and settings.GATEWAY_KEY:
         routed = llm.route_message(raw)

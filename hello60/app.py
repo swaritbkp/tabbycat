@@ -45,7 +45,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.9.2", lifespan=upkeep.lifespan)
+app = FastAPI(title="Hello60", version="0.9.3", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
@@ -297,6 +297,14 @@ def transcript(session_id: str):
     return {"session_id": session_id, "agent_version": agent.AGENT_VERSION, "stage": s.stage,
             "assumptions_version": calc.ASSUMPTIONS_VERSION, "knowledge_version": coach.library()["version"],
             "turns": s.transcript}
+
+
+@app.get("/market")
+def market_facts():
+    """Market facts the agent can quote: live index levels (may be delayed) and dated rates, each with source and
+    time. Facts only; never used in the projections."""
+    from . import market
+    return market.snapshot()
 
 
 @app.get("/agent")

@@ -22,6 +22,7 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 |---|---|---|---|
 | POST /sessions/{id}/turn | text? or action + value?, contact? (contact card only), turn?, turn_id? | turn, stage, messages (say, card, me; with origin and sources), chips (quick replies), input (kind and placeholder) | One turn of the agent loop: perceive, decide, act (tools), check (policy gate), respond. A repeated turn_id gets the first reply; a tap from an earlier turn gets the current buttons; contact details are never written to the transcript |
 | GET /sessions/{id}/transcript | - | agent_version, stage, assumptions and knowledge versions, turns (redacted text, intent, how it was read, tools, model calls, policy events, timing) | The conversation as the server saw it; no names or emails |
+| GET /market | - | market facts the agent can quote: Nifty and Sensex level and change (Yahoo Finance, may be delayed up to 15 minutes; cached five minutes) and dated rates (repo, CPI, PPF, EPF, SBI FD, 10-year bond, Nifty long-run return), each with source and time. Facts only, never used in projections | No personal data |
 | GET /agent | - | agent card: loop, stages and moves, tools, policy checks, prompt ids and versions, model jobs and limits | No personal data |
 | GET /metrics | - | Prometheus text: turns, stages reached, tool calls, policy events, model outcomes, stale taps, replays, bookings, errors, turn latency | `Authorization: Bearer <HELLO60_HOST_TOKEN>` |
 
