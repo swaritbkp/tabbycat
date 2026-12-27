@@ -117,6 +117,13 @@ class Idempotency(BaseHTTPMiddleware):
             return Response(data, status_code=response.status_code, headers=dict(response.headers))
 
 
+async def stale(request: Request, exc: Exception):
+    """Two saves raced on one session (double tap, second tab). Nothing was overwritten; the phone retries."""
+    event("stale_session", request_id=getattr(request.state, "request_id", None))
+    return JSONResponse({"detail": "That was saved from another tap a moment ago. Please try again."},
+                        status_code=409, headers={"Retry-After": "1"})
+
+
 async def unhandled(request: Request, exc: Exception):
     rid = getattr(request.state, "request_id", "")
     transient = type(exc).__name__ in ("OperationalError", "PoolTimeout", "ConnectionTimeout")

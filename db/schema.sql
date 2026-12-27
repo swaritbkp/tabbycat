@@ -43,3 +43,7 @@ create table if not exists reminders (    -- one row per sent reminder: the prim
   primary key (session_id, kind));
 
 create index if not exists sessions_created on sessions(created_at);
+
+-- Optimistic lock (0.9): every save bumps the version and must name the version it read, so two taps or two
+-- tabs can never silently overwrite each other's answers.
+alter table sessions add column if not exists version integer not null default 0;

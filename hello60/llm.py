@@ -12,7 +12,6 @@ With no gateway key, both jobs fall back to deterministic code, so the app alway
 """
 from __future__ import annotations
 
-import contextvars
 import json
 import re
 import threading
@@ -22,7 +21,7 @@ from functools import lru_cache
 
 from . import settings
 from .guard import number_guard, redact_pii
-from .tracing import step, tool
+from .tracing import current_session, step, tool
 
 PROMPTS = settings.ROOT / "prompts"
 TIMEOUT = {"connect": 3.0, "read": 8.0}       # a person is waiting on a phone
@@ -31,8 +30,6 @@ BREAKER_FAILS, BREAKER_COOLDOWN_S = 3, 60
 SESSION_BUDGET = 20                           # model calls per attendee session; the rest use code
 PRODUCT_WORDS = ("fund", "scheme", "policy", "insurer", "ulip", "nps", "elss", "stock", "share", "buy", "sell",
                  "switch", "guarantee", "assured", "best", "top-rated")
-
-current_session: contextvars.ContextVar[str | None] = contextvars.ContextVar("hello60_session", default=None)
 
 
 @dataclass(frozen=True)

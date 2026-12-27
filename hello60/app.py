@@ -10,7 +10,6 @@ from __future__ import annotations
 import hmac
 import json
 import os
-from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -18,13 +17,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from . import brief as brief_mod
-from . import calc, coach, followup, ics, second_look, settings, slots, topics, upkeep
-from .engine import run_planning_engine
+from . import calc, coach, followup, ics, second_look, service, settings, slots, upkeep
 from .guard import looks_like_injection, redact_pii
-from .limits import MAX_QUESTIONS, AbuseLimits, bad_json_is_400
-from .llm import current_session
-from .money import parse_money, to_monthly
-from .obs import Idempotency, RequestLog, unhandled
+from .limits import AbuseLimits, bad_json_is_400
+from .obs import Idempotency, RequestLog, stale, unhandled
 from .schemas import (
     AnswersOut,
     ApproveIn,
@@ -35,14 +31,12 @@ from .schemas import (
     FiveAnswersIn,
     NextQuestionOut,
     QuestionIn,
-    Range,
-    ReadBack,
     SecondLookIn,
     SecondLookOut,
     SixtyOut,
     TopicAnswerOut,
 )
-from .store import REPO, Contact
+from .store import REPO, StaleSession
 from .tracing import step
 
 _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
@@ -55,10 +49,8 @@ app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
 app.add_middleware(GZipMiddleware, minimum_size=1024)   # outermost: compress pages, scripts and large JSON
 app.add_exception_handler(RequestValidationError, bad_json_is_400)
+app.add_exception_handler(StaleSession, stale)
 app.add_exception_handler(Exception, unhandled)
-UNKNOWN = __import__("re").compile(r"^(skip|pass|no idea|not sure|don'?t know|dont know|dunno|pata nahi|"
-                                   r"nahi pata|maloom nahi|-|\?)[.!]?$", __import__("re").IGNORECASE)
-CAVEAT = "Ranges use assumed returns and 6% inflation. They are illustrations, not promises."
 PERSONAS = settings.ROOT / "demo" / "personas.json"
 
 
@@ -158,31 +150,22 @@ def demo_session(persona_id: str):
     return {"session_id": s.session_id, "persona": x["name"], "question": x["question"]}
 
 
+def _service(fn, *a, **kw):
+    """Run a service step and turn its Problem into the matching HTTP error."""
+    try:
+        return fn(*a, **kw)
+    except service.Problem as e:
+        raise HTTPException(e.status, e.message)
+
+
 @app.post("/sessions/{session_id}/answers", response_model=AnswersOut)
 def answers(session_id: str, body: FiveAnswersIn):
     s = _session(session_id)
     with step("five_answers", age=body.age, stop_age=body.stop_age):
-        out, values, pending = [], {}, []
-        for field, period in [("monthly_spend", body.monthly_spend_period),
-                              ("monthly_saving", body.monthly_saving_period), ("savings_so_far", None)]:
-            try:
-                m = parse_money(getattr(body, field))
-            except ValueError:
-                raise HTTPException(422, f"could not read {field}: please type a number, like 45k or 1.5 lakh")
-            if m.needs_confirm:
-                pending.append(field)
-            if field == "savings_so_far":
-                values[field] = m.rupees
-                out.append(ReadBack(field=field, rupees=m.rupees, text=m.read_back(), needs_confirm=m.needs_confirm))
-            else:
-                monthly = to_monthly(m, period)
-                values[field] = monthly
-                out.append(ReadBack(field=field, rupees_monthly=monthly, text=m.read_back(),
-                                    needs_confirm=m.needs_confirm))
-        eq_share = calc.equity_share_from_chip(body.equity_chip) if body.equity_chip else None
-        s.person = calc.Person(age=body.age, stop_age=body.stop_age, equity_share=eq_share, **values)
-        s.answers_confirmed = False
-        s.pending_confirm = pending
+        out, pending = _service(service.read_answers, s, age=body.age, stop_age=body.stop_age,
+                                spend=body.monthly_spend, spend_period=body.monthly_spend_period,
+                                save=body.monthly_saving, save_period=body.monthly_saving_period,
+                                saved=body.savings_so_far, equity=body.equity_chip)
         REPO.save(s)
     return AnswersOut(session_id=session_id, read_back=out, all_clear=not pending)
 
@@ -190,44 +173,17 @@ def answers(session_id: str, body: FiveAnswersIn):
 @app.post("/sessions/{session_id}/confirm", response_model=SixtyOut)
 def confirm(session_id: str):
     s = _session(session_id)
-    if s.person is None:
-        raise HTTPException(409, "answers first")
-    if s.pending_confirm:
-        raise HTTPException(409, f"please re-enter with a unit (for example 1.5 lakh): {', '.join(s.pending_confirm)}")
     with step("your_sixty"):
-        s.answers_confirmed = True
+        out = _service(service.sixty, s)
         REPO.save(s)
-        r = run_planning_engine(s.person)
-    rng = lambda d: Range(calc_id=d["id"], low=d["low"], mid=d["mid"], high=d["high"])
-    f = r["freedom"]
-    return SixtyOut(session_id=session_id, sixty_a=rng(r["sixty_a"]), sixty_b=rng(r["sixty_b"]),
-                    freedom_earliest=f["earliest"], freedom_latest=f["latest"], freedom_mid=f["mid"],
-                    freedom_step_up_earliest=r["freedom_step_up"]["high"],
-                    freedom_step_up_latest=r["freedom_step_up"]["low"], freedom_step_up_mid=r["freedom_step_up"]["mid"],
-                    age=s.person.age, stop_age=s.person.stop_age, gap_today=r["gap"]["gap_today"], extra_monthly=r["gap"]["extra_monthly"],
-                    hand_off=calc.needs_hand_off(s.person),
-                    sixty_after_tax=rng(calc.sixty_after_tax(s.person)) if settings.AFTER_TAX else None,
-                    caveat=CAVEAT + " " + calc.assumptions_summary(s.person))
+    return out
 
 
 @app.post("/sessions/{session_id}/question", response_model=TopicAnswerOut)
 def question(session_id: str, body: QuestionIn):
     s = _session(session_id)
-    if not s.answers_confirmed:
-        raise HTTPException(409, "confirm answers first")
-    if len(s.questions) >= MAX_QUESTIONS:
-        raise HTTPException(429, f"{MAX_QUESTIONS} questions is the limit here; {settings.HOST_NAME} can take "
-                                 "the rest when you meet")
-    token = current_session.set(session_id)          # per-session model budget
-    try:
-        with step("ask_your_question"):
-            ans = topics.answer(session_id, body.text, s.person, body.topic_hint)
-    finally:
-        current_session.reset(token)
-    with step("save_question"):
-        if not looks_like_injection(body.text):
-            coach.notice(s, redact_pii(body.text))           # their themes and language steer the coach
-        s.questions.append({"text": body.text, "topic": ans.topic, "yours": ans.yours.text if ans.yours else None})
+    with step("ask_your_question"):
+        ans = _service(service.ask, s, body.text, body.topic_hint)
         REPO.save(s)
     return ans
 
@@ -252,7 +208,7 @@ def discovery(session_id: str, body: DiscoveryIn):
         raise HTTPException(409, "answer the current question; GET next-question for it")
     if body.answer and not body.skip and coach.is_question(body.answer):
         # They asked something instead of answering: never "thank you, that helps". Save it for the host,
-        # say so, and ask the same coach question again. (The phone also answers it first where it can.)
+        # say so, and ask the same coach question again.
         with step("coach_question_saved"):
             text = redact_pii(body.answer.strip()[:500])
             if not looks_like_injection(text):
@@ -273,41 +229,11 @@ def discovery(session_id: str, body: DiscoveryIn):
 @app.post("/sessions/{session_id}/second-look", response_model=SecondLookOut)
 def second(session_id: str, body: SecondLookIn):
     s = _session(session_id)
-    if not s.answers_confirmed:
-        raise HTTPException(409, "confirm answers first")
-    p = s.person
     with step("money_check", dependants=body.dependants):
-        for f in ["liquid_cash", "emis", "loans_outstanding", "term_cover", "health_own", "health_employer",
-                  "monthly_income", "spouse_income", "retirement_savings", "child_costs"]:
-            raw = getattr(body, f)
-            if raw is None or not raw.strip() or UNKNOWN.match(raw.strip()):
-                if f in ("spouse_income", "child_costs"):
-                    continue                          # these stay 0 unless given; 0 changes nothing
-                setattr(p, f, None)                   # unknown stays unknown
-                continue
-            try:
-                m = parse_money(raw)
-            except ValueError:
-                raise HTTPException(422, f"could not read {f}: please type a number, like 80k")
-            if m.needs_confirm:
-                raise HTTPException(422, f"{f}: {m.note}")
-            setattr(p, f, m.rupees)
-        if p.retirement_savings is not None and p.retirement_savings > p.savings_so_far:
-            raise HTTPException(422, "retirement_savings is part of savings so far, so it can't be larger")
-        if p.child_costs > p.monthly_spend:
-            raise HTTPException(422, "child_costs is part of monthly spend, so it can't be larger")
-        if p.emis and p.emis > p.monthly_spend:
-            raise HTTPException(422, "your monthly spend already includes EMIs, so EMIs can't be larger than it. "
-                                     "Please check either number")
-        p.dependants = body.dependants
-        p.household, p.income_type, p.nri_returned = body.household, body.income_type, body.nri_returned
-        p.youngest_dependant_age, p.emi_end_age = body.youngest_dependant_age, body.emi_end_age
-        if body.household == "single_parent" and p.dependants == 0:
-            raise HTTPException(422, "a single parent has at least one dependant")
-        if body.city and not UNKNOWN.match(body.city.strip()):
-            p.city_tier = calc.city_tier(body.city)
-        items = second_look.build(p)
-        s.second_look = [i.model_dump() for i in items]
+        items = _service(service.money_check, s, {f: getattr(body, f) for f in service.MONEY_FIELDS},
+                         dependants=body.dependants, household=body.household, income_type=body.income_type,
+                         city=body.city, nri_returned=body.nri_returned,
+                         youngest_dependant_age=body.youngest_dependant_age, emi_end_age=body.emi_end_age)
         REPO.save(s)
     return SecondLookOut(session_id=session_id, items=items)
 
@@ -315,22 +241,9 @@ def second(session_id: str, body: SecondLookIn):
 @app.post("/sessions/{session_id}/booking")
 def booking(session_id: str, body: BookingIn):
     s = _session(session_id)
-    if not s.answers_confirmed:
-        raise HTTPException(409, "confirm answers first")
-    taken = REPO.taken_slots() - {(s.booking or {}).get("slot_iso")}
-    match = next((x for x in slots.offered(taken=taken) if x == body.slot_iso), None)
-    if match is None:
-        raise HTTPException(409, "that slot is no longer free; pick another from /slots")
-    slot_iso = match.isoformat()
-    if not REPO.take_slot(slot_iso, session_id):
-        raise HTTPException(409, "that slot was just taken; pick another from /slots")
-    s.booking = {"slot_iso": slot_iso, "mode": body.mode.value}
-    REPO.save(s)
-    REPO.save_contact(Contact(session_id, body.name, body.email, "book a meeting and receive the answer",
-                              datetime.now(UTC)))
-    b = brief_mod.draft(s)
-    REPO.save_brief(b)
-    return {"booked": True, "brief_id": b["brief_id"]}
+    with step("book_meeting", mode=body.mode.value):
+        brief_id = _service(service.book, s, body.slot_iso, body.mode.value, body.name, body.email)
+    return {"booked": True, "brief_id": brief_id}
 
 
 def _booking_ics(session_id: str, booking: dict) -> str:
@@ -353,12 +266,9 @@ def email_only(session_id: str, body: EmailOptIn):
     if not body.consent:
         raise HTTPException(422, "consent is required")
     s = _session(session_id)
-    if not s.answers_confirmed:
-        raise HTTPException(409, "confirm answers first")
-    REPO.save_contact(Contact(session_id, None, body.email, "receive the answer by email", datetime.now(UTC)))
-    b = brief_mod.draft(s)
-    REPO.save_brief(b)
-    return {"saved": True, "brief_id": b["brief_id"]}
+    with step("email_only"):
+        brief_id = _service(service.email_only, s, body.email)
+    return {"saved": True, "brief_id": brief_id}
 
 
 @app.delete("/sessions/{session_id}")

@@ -6,10 +6,14 @@ Keys live only in a local .env; never commit them.
 """
 from __future__ import annotations
 
+import contextvars
 import os
 from contextlib import contextmanager
 
 PROJECT = os.getenv("HELLO60_TRACE_PROJECT", "HELLO60")
+# The attendee session in play. Every span carries it as session.id, so Future AGI shows one conversation per
+# attendee instead of a pile of steps; the model budget is counted per session with it too.
+current_session: contextvars.ContextVar[str | None] = contextvars.ContextVar("hello60_session", default=None)
 _tracer = None
 
 if os.getenv("FI_API_KEY") and os.getenv("FI_SECRET_KEY"):
@@ -40,8 +44,12 @@ def step(name: str, **attrs):
         yield None
         return
     with _tracer.start_as_current_span(name, fi_span_kind="chain") as span:
+        sid = current_session.get()
+        if sid:
+            span.set_attribute("session.id", sid)
         for k, v in attrs.items():
-            span.set_attribute(f"hello60.{k}", v)
+            if v is not None:
+                span.set_attribute(f"hello60.{k}", v if isinstance(v, (str, int, float, bool)) else str(v))
         yield span
 
 

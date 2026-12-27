@@ -4,8 +4,10 @@ Personal data (name, email) lives only in the contacts record, never in traces o
 """
 from __future__ import annotations
 
+import copy
 import secrets
-from dataclasses import dataclass, field
+import threading
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -32,6 +34,45 @@ class Session:
     lang: str = "en"                                          # "hinglish" once they type Hindi in Latin script
     cues: list[str] = field(default_factory=list)             # themes they raised in their own words, in order
     quotes: dict[str, str] = field(default_factory=dict)      # cue -> the short phrase they used for it
+    # The conversation, run by the agent on the server (hello60/agent). No names or emails ever go in here.
+    stage: str = "intro"                                      # see agent/state.py for stages and transitions
+    draft: dict = field(default_factory=dict)                 # intake answers as read, before the read-back
+    mc: dict = field(default_factory=dict)                    # money check progress: {"at": i, "answers": {}}
+    book: dict = field(default_factory=dict)                  # slot and mode while booking (no contact details)
+    pending_q: list[str] = field(default_factory=list)        # questions asked before Sixty, answered after it
+    sample: dict | None = None                                # made-up persona name and question, demo only
+    turn_seq: int = 0                                         # last turn number; chips carry the turn they belong to
+    seen: dict = field(default_factory=dict)                  # client turn id -> reply, last few, for double taps
+    transcript: list[dict] = field(default_factory=list)      # redacted turns: what was said, tools, policy, timing
+    version: int = 0                                          # optimistic lock; bumped by every save
+
+
+class StaleSession(Exception):
+    """Someone else saved this session since it was read (a double tap or a second tab). Read it again."""
+
+
+TRANSCRIPT_MAX = 300
+
+
+def to_state(s: Session) -> dict:
+    """The JSON document stored for a session (everything but its keys and version)."""
+    d = asdict(s)
+    for k in ("created_at", "consent_at"):
+        d[k] = d[k].isoformat() if d[k] else None
+    for k in ("session_id", "event_id", "version"):
+        d.pop(k)
+    return d
+
+
+def from_state(session_id: str, event_id: str, d: dict, version: int = 0) -> Session:
+    d = {k: v for k, v in d.items() if k in Session.__dataclass_fields__}
+    for k in ("created_at", "consent_at"):
+        d[k] = datetime.fromisoformat(d[k]) if d.get(k) else None
+    if d.get("created_at") is None:
+        d.pop("created_at", None)
+    d["person"] = Person(**d["person"]) if d.get("person") else None
+    d.pop("version", None)
+    return Session(session_id=session_id, event_id=event_id, version=version, **d)
 
 
 @dataclass
@@ -61,11 +102,16 @@ class Repo(Protocol):
     def purge_unbooked(self, older_than: datetime) -> int: ...
     def bookings(self) -> list[tuple[str, str]]: ...
     def claim_reminder(self, session_id: str, kind: str) -> bool: ...
+    def book(self, s: Session, slot_iso: str | None, contact: Contact, brief: dict) -> bool: ...
 
 
 class MemoryRepo:
+    """Keeps each session as its stored JSON and a version, exactly like Postgres, so tests catch a field that
+    can't be stored and a save that would overwrite someone else's."""
+
     def __init__(self) -> None:
-        self._s: dict[str, Session] = {}
+        self._s: dict[str, tuple[str, dict, int]] = {}     # session id -> (event id, state, version)
+        self._lock = threading.Lock()
         self._c: dict[str, Contact] = {}
         self._b: dict[str, dict] = {}
         self.consent_log: list[dict] = []     # session id, purpose, action, time; no personal data
@@ -81,17 +127,38 @@ class MemoryRepo:
 
     def create_session(self, event_id: str) -> Session:
         s = Session(new_id("ses"), event_id, consent_at=datetime.now(UTC))
-        self._s[s.session_id] = s
+        self._s[s.session_id] = (event_id, to_state(s), 0)
         self.log_consent(s.session_id, "see my numbers", "given")
         return s
 
     def get(self, session_id: str) -> Session:
         if session_id not in self._s:
             raise KeyError(session_id)
-        return self._s[session_id]
+        event_id, state, version = self._s[session_id]
+        return from_state(session_id, event_id, copy.deepcopy(state), version)
 
     def save(self, s: Session) -> None:
-        self._s[s.session_id] = s
+        with self._lock:
+            have = self._s.get(s.session_id)
+            if have is not None and have[2] != s.version:
+                raise StaleSession(s.session_id)
+            s.version += 1
+            self._s[s.session_id] = (s.event_id, copy.deepcopy(to_state(s)), s.version)
+
+    def book(self, s: Session, slot_iso: str | None, contact: Contact, brief: dict) -> bool:
+        """Slot, session, contact and brief together, or nothing (False if the slot was just taken)."""
+        with self._lock:
+            have = self._s.get(s.session_id)
+            if have is not None and have[2] != s.version:
+                raise StaleSession(s.session_id)
+            if slot_iso is not None and self._slots.get(slot_iso, s.session_id) != s.session_id:
+                return False
+        if slot_iso is not None:
+            self.take_slot(slot_iso, s.session_id)
+        self.save(s)
+        self.save_contact(contact)
+        self.save_brief(brief)
+        return True
 
     def save_contact(self, c: Contact) -> None:
         self._c[c.session_id] = c
@@ -135,7 +202,8 @@ class MemoryRepo:
     # host funnel, retention and reminders
     def funnel(self) -> list[dict]:
         out: dict[str, dict] = {}
-        for s in self._s.values():
+        for sid in list(self._s):
+            s = self.get(sid)
             row = out.setdefault(s.event_id, {"event_id": s.event_id, "started": 0, "finished": 0, "asked": 0,
                                               "booked": 0, "emailed": 0})
             row["started"] += 1
@@ -147,7 +215,7 @@ class MemoryRepo:
 
     def purge_unbooked(self, older_than: datetime) -> int:
         """Drop sessions with no booking and no contact, older than the cut-off."""
-        old = [k for k, s in self._s.items() if s.created_at < older_than and k not in self._c
+        old = [k for k in list(self._s) if self.get(k).created_at < older_than and k not in self._c
                and k not in self._slots.values()]
         for k in old:
             self._s.pop(k)

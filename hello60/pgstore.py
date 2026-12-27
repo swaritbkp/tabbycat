@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,27 +17,11 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
-from .calc import Person
-from .store import Contact, Session, new_id
+from .store import Contact, Session, StaleSession, from_state, new_id, to_state
 
 SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
 
 
-def to_state(s: Session) -> dict:
-    d = asdict(s)
-    for k in ("created_at", "consent_at"):
-        d[k] = d[k].isoformat() if d[k] else None
-    d.pop("session_id")
-    d.pop("event_id")
-    return d
-
-
-def from_state(session_id: str, event_id: str, d: dict) -> Session:
-    d = dict(d)
-    for k in ("created_at", "consent_at"):
-        d[k] = datetime.fromisoformat(d[k]) if d.get(k) else None
-    d["person"] = Person(**d["person"]) if d.get("person") else None
-    return Session(session_id=session_id, event_id=event_id, **d)
 
 
 def _jsonb(x: dict) -> Jsonb:
@@ -81,33 +64,66 @@ class PostgresRepo:
     def create_session(self, event_id: str) -> Session:
         s = Session(new_id("ses"), event_id, consent_at=datetime.now(UTC))
         with self._conn() as c:
-            c.execute("insert into sessions (session_id, event_id, state) values (%s, %s, %s)",
+            c.execute("insert into sessions (session_id, event_id, state, version) values (%s, %s, %s, 0)",
                       (s.session_id, event_id, _jsonb(to_state(s))))
             self.log_consent(s.session_id, "see my numbers", "given", c)
         return s
 
     def get(self, session_id: str) -> Session:
         with self._conn() as c:
-            r = c.execute("select event_id, state from sessions where session_id = %s", (session_id,)).fetchone()
+            r = c.execute("select event_id, state, version from sessions where session_id = %s",
+                          (session_id,)).fetchone()
         if r is None:
             raise KeyError(session_id)
-        return from_state(session_id, r["event_id"], r["state"])
+        return from_state(session_id, r["event_id"], r["state"], r["version"])
 
-    def save(self, s: Session) -> None:
-        with self._conn() as c:
-            c.execute("insert into sessions (session_id, event_id, state) values (%s, %s, %s) "
-                      "on conflict (session_id) do update set state = excluded.state",
-                      (s.session_id, s.event_id, _jsonb(to_state(s))))
+    def save(self, s: Session, conn: psycopg.Connection | None = None) -> None:
+        """Compare-and-swap on the version: a save based on an old read raises StaleSession, never overwrites."""
+        if conn is None:
+            with self._conn() as c:
+                return self.save(s, c)
+        cur = conn.execute("update sessions set state = %s, version = version + 1 "
+                           "where session_id = %s and version = %s",
+                           (_jsonb(to_state(s)), s.session_id, s.version))
+        if cur.rowcount == 0:
+            exists = conn.execute("select 1 from sessions where session_id = %s", (s.session_id,)).fetchone()
+            if exists:
+                raise StaleSession(s.session_id)
+            conn.execute("insert into sessions (session_id, event_id, state, version) values (%s, %s, %s, 1)",
+                         (s.session_id, s.event_id, _jsonb(to_state(s))))
+        s.version += 1
+
+    def book(self, s: Session, slot_iso: str | None, contact: Contact, brief: dict) -> bool:
+        """Slot, session, contact, consent and brief in one transaction: all of them or none."""
+        before = s.version
+        try:
+            with self._conn() as c:
+                if slot_iso is not None:
+                    c.execute("insert into bookings (session_id, slot) values (%s, %s) "
+                              "on conflict (session_id) do update set slot = excluded.slot", (s.session_id, slot_iso))
+                self.save(s, c)
+                self._contact(c, contact)
+                self._brief(c, brief)
+            return True
+        except psycopg.errors.UniqueViolation:
+            s.version = before                      # the transaction rolled back, so the save did too
+            return False
+        except Exception:
+            s.version = before
+            raise
 
     # contacts
     def save_contact(self, ct: Contact) -> None:
         with self._conn() as c:
-            c.execute("insert into contacts (session_id, name, email, consent_purpose, consent_at) "
-                      "values (%s, %s, %s, %s, %s) on conflict (session_id) do update set name = excluded.name, "
-                      "email = excluded.email, consent_purpose = excluded.consent_purpose, "
-                      "consent_at = excluded.consent_at",
-                      (ct.session_id, ct.name, ct.email, ct.consent_purpose, ct.consent_at))
-            self.log_consent(ct.session_id, ct.consent_purpose, "given", c)
+            self._contact(c, ct)
+
+    def _contact(self, c: psycopg.Connection, ct: Contact) -> None:
+        c.execute("insert into contacts (session_id, name, email, consent_purpose, consent_at) "
+                  "values (%s, %s, %s, %s, %s) on conflict (session_id) do update set name = excluded.name, "
+                  "email = excluded.email, consent_purpose = excluded.consent_purpose, "
+                  "consent_at = excluded.consent_at",
+                  (ct.session_id, ct.name, ct.email, ct.consent_purpose, ct.consent_at))
+        self.log_consent(ct.session_id, ct.consent_purpose, "given", c)
 
     def contact(self, session_id: str) -> Contact | None:
         with self._conn() as c:
@@ -117,10 +133,13 @@ class PostgresRepo:
     # briefs
     def save_brief(self, brief: dict) -> None:
         with self._conn() as c:
-            c.execute("insert into briefs (brief_id, session_id, status, doc) values (%s, %s, %s, %s) "
-                      "on conflict (brief_id) do update set status = excluded.status, doc = excluded.doc, "
-                      "updated_at = now()",
-                      (brief["brief_id"], brief["session_id"], brief["status"], _jsonb(brief)))
+            self._brief(c, brief)
+
+    def _brief(self, c: psycopg.Connection, brief: dict) -> None:
+        c.execute("insert into briefs (brief_id, session_id, status, doc) values (%s, %s, %s, %s) "
+                  "on conflict (brief_id) do update set status = excluded.status, doc = excluded.doc, "
+                  "updated_at = now()",
+                  (brief["brief_id"], brief["session_id"], brief["status"], _jsonb(brief)))
 
     def briefs(self, status: str | None = None) -> list[dict]:
         with self._conn() as c:

@@ -42,7 +42,7 @@ def test_per_session_rate_limit(monkeypatch):
 
 
 def test_question_cap(monkeypatch):
-    monkeypatch.setattr("hello60.app.MAX_QUESTIONS", 2)
+    monkeypatch.setattr("hello60.service.MAX_QUESTIONS", 2)
     sid = client.post("/sessions/demo/arjun").json()["session_id"]
     codes = [client.post(f"/sessions/{sid}/question", json={"text": "is my sip enough"}).status_code
              for _ in range(3)]
