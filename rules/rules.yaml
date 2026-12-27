@@ -132,3 +132,155 @@ rules:
   check_next: Check which rules are already in force on Dec 27, 2026 under the phased schedule in the Rules text
     (meity.gov.in). Hello60 deletes at once, inside the 90 days.
   checked_on: '2026-12-27'
+- id: R-TAX-NEW-REGIME
+  type: regulation
+  text: Under the new tax regime for FY 2026-27, salaried people get a ₹75,000 standard deduction and pay no tax
+    on taxable income up to ₹12 lakh. Most deductions such as 80C, 80D and HRA are not allowed; the employer's NPS
+    contribution up to 14% of basic pay is.
+  source: Income-tax Act as amended; Budget 2026 made no change for salaried people (reported)
+  source_url: https://www.caclubindia.com/articles/deductions-allowed-to-salaried-individuals-under-new-tax-regime-for-fy-202627-54941.asp
+  evidence: Standard deduction ₹75,000; 87A rebate makes tax nil up to ₹12 lakh taxable; 80C, 80D, 80E, HRA, LTA
+    and own NPS not allowed; employer NPS deductible up to 14% of basic plus DA.
+  check_next: Confirm on incometax.gov.in; replace the secondary link.
+  valid_until: '2027-03-31'
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-TAX-EQUITY-GAINS
+  type: regulation
+  text: Gains on listed shares and equity mutual funds held over 12 months are taxed at 12.5% above ₹1.25 lakh a
+    year; gains within 12 months are taxed at 20%.
+  source: Finance Act 2024 rates; Budget 2026 left them unchanged (reported Feb 1, 2026)
+  source_url: https://www.business-standard.com/budget/news/budget-2026-ltcg-tax-rates-unchanged-for-fy27-fm-sitharaman-126020100424_1.html
+  evidence: LTCG 12.5% without indexation above ₹1.25 lakh, long-term after 12 months; STCG 20% (Business Standard
+    rate table, Feb 2025).
+  check_next: Confirm on incometax.gov.in.
+  valid_until: '2027-03-31'
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-TAX-DEBT-FUNDS
+  type: regulation
+  text: Gains on debt mutual funds bought on or after April 1, 2023 are taxed at your income slab rate, however
+    long you hold them.
+  source: Finance Act 2023 (reported)
+  source_url: https://www.business-standard.com/finance/personal-finance/budget-2025-all-the-latest-tax-rates-and-holding-period-for-all-assets-125020300541_1.html
+  evidence: 'Debt MFs bought on or after Apr 1, 2023: short and long-term gains at slab rates, no indexation.'
+  check_next: Confirm on incometax.gov.in.
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-EPF-TAX-LIMIT
+  type: regulation
+  text: Interest on your own EPF and VPF contributions above ₹2.5 lakh a year is taxable, from FY 2021-22.
+  source: Income-tax Rule 9D, Notification 95/2021 dated Aug 31, 2021 (reported)
+  source_url: https://cleartax.in/s/epf-interest-taxation-exceeding-2-5-lakh
+  evidence: Interest on employee contributions over ₹2.5 lakh a year is taxable from Apr 1, 2021; ₹5 lakh where
+    the employer does not contribute.
+  check_next: Confirm the rule text on incometax.gov.in.
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-PPF-LIMITS
+  type: official_rate
+  text: PPF takes ₹500 to ₹1.5 lakh a year for 15 years, can be extended in 5-year blocks, and its interest and
+    maturity are tax-free.
+  source: PPF Scheme rules (bank summary)
+  source_url: https://www.icici.bank.in/personal-banking/investments/ppf
+  evidence: ₹1.5 lakh yearly maximum, ₹500 minimum, 15-year term, 5-year extensions, partial withdrawals after 5
+    years, interest and maturity tax-free.
+  check_next: Replace with the National Savings Institute or India Post page.
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-NPS-EXIT
+  type: regulation
+  text: For private-sector NPS members at normal exit, up to 80% can be taken as a lump sum and at least 20% buys
+    a pension (annuity); a total of ₹8 lakh or less can be taken in full.
+  source: PFRDA (Exits and Withdrawals under NPS) Amendment Regulations, 2025 (reported Dec 2025)
+  source_url: https://www.business-standard.com/finance/personal-finance/nps-changes-2025-80-withdrawal-more-lump-sum-less-annuity-exit-relief-125122200156_1.html
+  evidence: 'Non-government subscribers: lump sum up to 80% (was 60%), annuity at least 20% (was 40%); corpus up
+    to ₹8 lakh can be fully withdrawn; ₹8 to ₹12 lakh has staged options.'
+  check_next: Read the PFRDA gazette notification on pfrda.org.in for the exact thresholds.
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-HEALTH-WAITING
+  type: regulation
+  text: Health policies can make you wait at most 3 years for pre-existing illnesses, and after 5 years of continuous
+    cover a claim cannot be refused for non-disclosure except for fraud.
+  source: IRDAI (Insurance Products) Regulations, 2024 and Master Circular on Health Insurance, May 29, 2024 (reported)
+  source_url: https://www.policybazaar.com/health-insurance/individual-health-insurance/articles/irda-rules-to-standardize-health-insurance/
+  evidence: Pre-existing disease waiting cut from 4 to 3 years; moratorium cut from 8 to 5 years, from Apr 1, 2024.
+  check_next: Confirm in the IRDAI master circular text on irdai.gov.in.
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-NOMINATION-10
+  type: regulation
+  text: You can name up to 10 nominees on a demat account or mutual fund folio, with a share for each, from March
+    1, 2025.
+  source: SEBI circular on revised nomination norms, Jan 2025 (reported)
+  source_url: https://moneylife.in/article/sebi-allows-up-to-10-nominees-in-mutual-funds-demat-accounts/76086.html
+  evidence: Up to 10 nominees per account or folio, optional percentage split, effective Mar 1, 2025.
+  check_next: Read the SEBI circular itself and any 2025 revisions.
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-MF-CATEGORIES
+  type: regulation
+  text: SEBI groups mutual fund schemes into equity, debt, hybrid, solution-oriented and other categories, so funds
+    in one category follow similar rules.
+  source: SEBI circular on categorisation and rationalisation of mutual fund schemes, Oct 6, 2017
+  source_url: https://sebi.gov.in/sebi_data/attachdocs/oct-2017/1509103633344.pdf
+  evidence: Five groups of scheme categories with defined mandates.
+  check_next: Confirm the link is the Oct 6, 2017 circular, and whether SEBI's Feb 2026 circular revises the categories.
+  status: draft
+  checked_on: '2026-12-27'
+- id: R-EMERGENCY-STABILITY
+  type: assumption
+  text: Six months of spending plus EMIs is a starting point; people with one income in the family, variable pay
+    or their own business often keep 9 to 12 months.
+  source: Hello60 assumption (common planning guideline)
+  status: draft
+- id: R-TERM-METHODS
+  type: method
+  text: 'Term cover can be sized two ways: as a multiple of yearly income, or by what the family would need (spending,
+    loans and goals, minus savings). Hello60 uses the needs way.'
+  source: Hello60 method
+  status: draft
+- id: R-SUPER-TOPUP
+  type: method
+  text: A super top-up health policy pays above a set amount of claims in a year, so it can add cover on top of
+    a base policy at a lower cost. Terms vary by insurer.
+  source: Hello60 method (general description; insurer terms vary)
+  status: draft
+- id: R-DEBT-ORDER
+  type: assumption
+  text: A common guideline is to keep all EMIs under about 40% of take-home pay, and to clear costly debt like credit
+    card dues and personal loans before investing more.
+  source: Hello60 assumption (common lender and planning guideline)
+  status: draft
+- id: R-GOAL-HORIZON
+  type: method
+  text: Money needed within about 3 years is usually kept in steadier options; money for goals 7 or more years away
+    can take more market ups and downs.
+  source: Hello60 method
+  status: draft
+- id: R-REBALANCE
+  type: method
+  text: Checking the mix once a year, and moving it back when it drifts well away from the plan, keeps risk where
+    you chose it.
+  source: Hello60 method
+  status: draft
+- id: R-SEQUENCE-RISK
+  type: method
+  text: A market fall in the first years after you stop working hurts more than one later, which is why many keep
+    two to three years of spending in steadier options at that point.
+  source: Hello60 method
+  status: draft
+- id: R-BEHAVIOUR
+  type: method
+  text: Common money mistakes are stopping SIPs when markets fall, chasing last year's best returns, holding too
+    many similar funds, and mixing insurance with investment.
+  source: Hello60 method
+  status: draft
+- id: R-WILL
+  type: assumption
+  text: A nominee makes a claim easier, but who finally inherits can depend on the will and succession law, so a
+    will is worth having alongside nominations.
+  source: Hello60 assumption
+  check_next: Have a lawyer confirm the wording for shares, mutual funds, EPF and bank accounts.
+  status: draft

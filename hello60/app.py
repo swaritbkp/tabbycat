@@ -22,6 +22,7 @@ from .engine import run_planning_engine
 from .limits import MAX_QUESTIONS, AbuseLimits, bad_json_is_400
 from .llm import current_session
 from .money import parse_money, to_monthly
+from .obs import Idempotency, RequestLog, unhandled
 from .schemas import (
     AnswersOut,
     ApproveIn,
@@ -42,9 +43,16 @@ from .schemas import (
 from .store import REPO, Contact
 from .tracing import step
 
-app = FastAPI(title="Hello60", version="0.3.0")
+_problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
+if _problems:                                   # fail fast: never serve people from a broken config
+    raise RuntimeError("config check failed: " + "; ".join(_problems))
+
+app = FastAPI(title="Hello60", version="0.4.0")
+app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
+app.add_middleware(RequestLog)                  # outermost: every request gets an id and one log line
 app.add_exception_handler(RequestValidationError, bad_json_is_400)
+app.add_exception_handler(Exception, unhandled)
 CAVEAT = "Ranges use assumed returns and 6% inflation. They are illustrations, not promises."
 PERSONAS = settings.ROOT / "demo" / "personas.json"
 
@@ -64,7 +72,35 @@ def host_auth(authorization: str = Header(default="")):
 
 @app.get("/health")
 def health():
+    """Liveness: the process is up."""
     return {"ok": True}
+
+
+@app.get("/ready")
+def ready():
+    """Readiness: config valid and storage reachable. Optional parts report degraded, not down."""
+    from . import tracing
+    from .config_check import problems
+    from .llm import BREAKER
+    checks = {"config": "ok" if not problems() else "failed"}
+    try:
+        REPO.ping()
+        checks["storage"] = "ok"
+    except Exception:  # noqa: BLE001 - any storage failure means not ready
+        checks["storage"] = "failed"
+    degraded = []
+    if not settings.GATEWAY_KEY:
+        degraded.append("model: no gateway key, using deterministic wording")
+    elif not BREAKER.allow():
+        degraded.append("model: paused after repeated failures, using deterministic wording")
+    if not tracing.enabled():
+        degraded.append("tracing: off")
+    if not settings.SMTP_URL:
+        degraded.append("email: printed to console")
+    ok = all(v == "ok" for v in checks.values())
+    body = {"ready": ok, "checks": checks, "degraded": degraded, "store": type(REPO).__name__,
+            "knowledge_version": coach.library()["version"]}
+    return body if ok else Response(json.dumps(body), status_code=503, media_type="application/json")
 
 
 @app.get("/disclosures")

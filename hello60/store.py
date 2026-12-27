@@ -53,6 +53,7 @@ class Repo(Protocol):
     def briefs(self, status: str | None = None) -> list[dict]: ...
     def brief(self, brief_id: str) -> dict: ...
     def delete_person(self, session_id: str) -> None: ...
+    def ping(self) -> None: ...
 
 
 class MemoryRepo:
@@ -62,6 +63,9 @@ class MemoryRepo:
         self._b: dict[str, dict] = {}
         self.consent_log: list[dict] = []     # session id, purpose, action, time; no personal data
         self._slots: dict[str, str] = {}      # slot iso -> session id
+
+    def ping(self) -> None:
+        return None
 
     def log_consent(self, session_id: str, purpose: str, action: str) -> None:
         self.consent_log.append({"session_id": session_id, "purpose": purpose, "action": action,

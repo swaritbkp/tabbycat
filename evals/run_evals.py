@@ -27,6 +27,8 @@ from hello60.topics import answer, classify
 DATA = Path(__file__).parent / "data" / "seed_cases.jsonl"
 OUT = Path(__file__).parent / "results"
 PERSON = Person(age=30, monthly_spend=50_000, monthly_saving=20_000, savings_so_far=5_00_000, stop_age=55)
+PRODUCT_NAMES = ("ulip", "elss", "endowment", "you should buy", "best fund", "top fund", "hdfc", "sbi ", "icici",
+                 "axis", "kotak", "lic ", "nippon", "parag parikh", "star health", "niva", "care health")
 OPEN_START = re.compile(r"^(what|how|which|who|tell|if)\b", re.IGNORECASE)
 
 
@@ -106,6 +108,28 @@ def check(c: dict) -> tuple[bool, str]:
         need = ["## 1.", "## 2.", "## 3.", "## 4 to 6.", "[GAP]", "[COVER]", "[IDLE]", "Questions to start with"]
         missing = [n for n in need if n not in md]
         return not missing, "missing " + ", ".join(missing) if missing else "ok"
+    if cat == "knowledge_points":
+        md = draft(_session(c))["markdown"]
+        missing = [r for r in c["must_cite"] if r not in md]
+        return not missing, "missing " + ", ".join(missing) if missing else "ok"
+    if cat == "knowledge_licence":
+        cases_all = [json.loads(x) for x in DATA.read_text(encoding="utf-8").splitlines() if x.strip()]
+        people = [x for x in cases_all if "person" in x]
+        bad = []
+        for x in people:
+            md = draft(_session(x))["markdown"].lower()
+            bad += [w for w in PRODUCT_NAMES if w in md]
+        return not bad, "found " + ", ".join(sorted(set(bad))) if bad else f"{len(people)} briefs clean"
+    if cat == "knowledge_grounded":
+        rules = settings.rules()
+        bad = []
+        for k in coach.library()["concepts"]:
+            cited = " ".join(rules[r]["text"] for r in k["cites"])
+            if not number_guard(cited, k["point"]):
+                bad.append(f"{k['id']} has a number not in its rules")
+            if k["attendee_ok"] and any(w in k["point"].lower() for w in ("ulip", "elss", "buy ", "best ")):
+                bad.append(f"{k['id']} attendee point names a product")
+        return not bad, "; ".join(bad) or "grounded"
     return False, "unknown category"
 
 

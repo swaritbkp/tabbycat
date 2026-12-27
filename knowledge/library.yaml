@@ -1,0 +1,130 @@
+# Hello60 money knowledge library. Versioned; bump version on any change.
+#
+# Each concept is a point a good planner would raise, by planning area. It is written for the HOST's brief and
+# for choosing discovery questions. It never names a product, fund, policy or insurer, and every factual claim
+# is carried by the rule ids in `cites` (rules/rules.yaml), so the source, status and expiry travel with it.
+# `when` lists the calculator signals that make the point relevant; `always` means every brief.
+# `attendee_ok: true` marks concepts general enough to show the attendee; the rest are host-only.
+version: 1
+updated: 2026-12-27
+
+concepts:
+  # Cash flow and emergency fund
+  - id: K-CASH-SIZE
+    area: cash_flow
+    when: [emergency_short, always]
+    point: "Size the buffer to how steady the income is: six months as a start, more with one earner, variable pay or a business."
+    cites: [R-EMERGENCY-6M, R-EMERGENCY-STABILITY]
+    attendee_ok: true
+  - id: K-CASH-IDLE
+    area: cash_flow
+    when: [idle_cash]
+    point: "Cash well beyond the buffer is sitting idle; ask what it is for before suggesting any change."
+    cites: [R-IDLE-CASH]
+    attendee_ok: true
+  - id: K-DEBT-ORDER
+    area: cash_flow
+    when: [emi_heavy]
+    point: "EMIs look heavy against their numbers. Ask about costly debt first; clearing it usually beats any return."
+    cites: [R-DEBT-ORDER]
+    attendee_ok: true
+
+  # Protection
+  - id: K-TERM-METHOD
+    area: protection
+    when: [term_gap, has_dependants]
+    point: "Explain both ways of sizing term cover and why the needs way fits their family; agree the number before any policy talk."
+    cites: [R-TERM-METHODS, R-TERM-15Y]
+    attendee_ok: true
+  - id: K-HEALTH-JOB
+    area: protection
+    when: [health_employer_only]
+    point: "Their health cover depends on the job. Talk through their own base cover early, since waiting periods start only when a policy starts."
+    cites: [R-EMPLOYER-COVER, R-HEALTH-WAITING]
+    attendee_ok: true
+  - id: K-HEALTH-TOPUP
+    area: protection
+    when: [health_low]
+    point: "If cover is below the floor, a super top-up over a base policy is one way people raise it at lower cost; terms vary."
+    cites: [R-HEALTH-FLOOR, R-SUPER-TOPUP]
+    attendee_ok: false
+
+  # Goals and investing
+  - id: K-GOAL-HORIZON
+    area: goals
+    when: [always]
+    point: "Match each goal to its time: near goals in steadier options, far goals can ride market ups and downs."
+    cites: [R-GOAL-HORIZON, R-ASSUME-RANGES]
+    attendee_ok: true
+  - id: K-STEP-UP
+    area: goals
+    when: [step_up_helps]
+    point: "A yearly step-up tied to pay rises moves their numbers a lot; agree a share of each raise rather than a big jump now."
+    cites: [R-STEP-UP]
+    attendee_ok: true
+  - id: K-CATEGORIES
+    area: goals
+    when: [always]
+    point: "Explain fund categories (equity, debt, hybrid) at concept level before any scheme name, so they understand what each is for."
+    cites: [R-MF-CATEGORIES]
+    attendee_ok: false
+  - id: K-REBALANCE
+    area: goals
+    when: [always]
+    point: "Agree how and when the mix will be checked, so the plan survives a bad year."
+    cites: [R-REBALANCE]
+    attendee_ok: false
+  - id: K-BEHAVIOUR
+    area: goals
+    when: [always]
+    point: "Name the common mistakes, like stopping SIPs in a fall, before they happen; it is what keeps people invested."
+    cites: [R-BEHAVIOUR]
+    attendee_ok: true
+
+  # Retirement
+  - id: K-RET-PILLARS
+    area: retirement
+    when: [always]
+    point: "Count EPF, PPF and any NPS before new money; each has its own role, lock-in and tax treatment."
+    cites: [R-EPF-RATE, R-EPF-TAX-LIMIT, R-PPF-RATE, R-PPF-LIMITS, R-NPS-EXIT]
+    attendee_ok: false
+  - id: K-RET-INFLATION
+    area: retirement
+    when: [always]
+    point: "Show what today's spending costs at their stop age; it usually explains the size of the goal better than any corpus figure."
+    cites: [R-INFLATION-6]
+    attendee_ok: true
+  - id: K-RET-SEQUENCE
+    area: retirement
+    when: [near_stop]
+    point: "With few years to their stop age, a fall just after stopping hurts most; discuss keeping a few years of spending steady."
+    cites: [R-SEQUENCE-RISK]
+    attendee_ok: false
+
+  # Tax (new regime)
+  - id: K-TAX-REGIME
+    area: tax
+    when: [always]
+    point: "Ask which regime they file under. Under the new regime most deductions are gone, so tax should not drive product choice; employer NPS still counts."
+    cites: [R-TAX-NEW-REGIME]
+    attendee_ok: false
+  - id: K-TAX-GAINS
+    area: tax
+    when: [always]
+    point: "When money is moved, gains tax applies: equity and debt funds are taxed differently, so any change has a cost to show them."
+    cites: [R-TAX-EQUITY-GAINS, R-TAX-DEBT-FUNDS]
+    attendee_ok: false
+
+  # Nominations and will
+  - id: K-NOMINEES
+    area: estate
+    when: [has_dependants, always]
+    point: "Check nominees on PF, bank, demat and every fund folio; up to 10 nominees can now be named on a folio."
+    cites: [R-NOMINATION-10]
+    attendee_ok: true
+  - id: K-WILL
+    area: estate
+    when: [has_dependants]
+    point: "Suggest a simple will alongside nominations; a nominee does not always decide who inherits."
+    cites: [R-WILL]
+    attendee_ok: true

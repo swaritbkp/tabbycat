@@ -22,9 +22,20 @@ from .store import Session
 ANSWER_MAX = 400
 
 
+SIGNALS = frozenset({"always", "emergency_short", "has_dependants", "term_gap", "health_employer_only",
+                     "health_low", "idle_cash", "emi_heavy", "near_stop", "goal_gap", "step_up_helps"})
+EMI_HEAVY_SHARE = 0.40        # EMIs above this share of take-home (spend + saving + EMIs), R-DEBT-ORDER
+NEAR_STOP_YEARS = 10
+
+
 @lru_cache
 def knowledge() -> dict:
     return yaml.safe_load((settings.ROOT / "knowledge" / "planning.yaml").read_text(encoding="utf-8"))
+
+
+@lru_cache
+def library() -> dict:
+    return yaml.safe_load((settings.ROOT / "knowledge" / "library.yaml").read_text(encoding="utf-8"))
 
 
 def signals(s: Session) -> set[str]:
@@ -42,6 +53,15 @@ def signals(s: Session) -> set[str]:
             out.add("term_gap")
     if checked and p.health_employer > 0 and p.health_own == 0:
         out.add("health_employer_only")
+    if checked and any("below" in f for f in calc.cover_check(p)["health_flags"]):
+        out.add("health_low")
+    if checked and p.liquid_cash is not None and calc.idle_cash(p)["idle"] > 0:
+        out.add("idle_cash")
+    take_home = p.monthly_spend + p.monthly_saving + p.emis
+    if checked and p.emis > 0 and p.emis > EMI_HEAVY_SHARE * take_home:
+        out.add("emi_heavy")
+    if p.stop_age - p.age <= NEAR_STOP_YEARS:
+        out.add("near_stop")
     if calc.gap_to_goal(p)["gap"] > 0:
         out.add("goal_gap")
     base, stepped = calc.freedom_age(p, "mid"), calc.freedom_age(p, "mid", calc.STEP_UP)
@@ -91,8 +111,24 @@ def record(s: Session, question_id: str, answer: str | None, skipped: bool) -> d
     return s.discovery[-1]
 
 
+def points_by_area(s: Session, general: int = 2, most: int = 3) -> dict[str, list[dict]]:
+    """Knowledge points for the host's brief, cited. Points triggered by this person's own signals come first
+    (up to `most` per area); general points fill in only while an area has fewer than `general`."""
+    have, out = signals(s), {}
+    specific = have - {"always"}
+    for c in library()["concepts"]:
+        if set(c["when"]) & specific and len(out.setdefault(c["area"], [])) < most:
+            out[c["area"]].append(c)
+    for c in library()["concepts"]:
+        area = out.setdefault(c["area"], [])
+        if "always" in c["when"] and c not in area and len(area) < general:
+            area.append(c)
+    return out
+
+
 def meeting_questions(s: Session) -> list[str]:
     """SPIN questions for the host's first meeting, chosen by the same signals, at most three."""
     mq, have = knowledge()["meeting_questions"], signals(s)
-    order = ["emergency_short", "term_gap", "health_employer_only", "goal_gap", "step_up_helps", "always"]
+    order = ["emi_heavy", "emergency_short", "term_gap", "health_employer_only", "goal_gap", "step_up_helps",
+             "always"]
     return [mq[k].format(stop_age=s.person.stop_age) for k in order if k in have][:3]

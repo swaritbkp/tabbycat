@@ -16,37 +16,48 @@ def _age(a: int | None) -> str:
 
 
 def _area_lines(s: Session) -> list[str]:
+    """One line per planning area with the person's numbers, then up to two cited points to cover."""
+    head = _area_heads(s)
+    points = coach.points_by_area(s)
+    out = []
+    for area in [a["id"] for a in coach.knowledge()["areas"]]:
+        out.append(head[area])
+        out += [f"  - To cover: {c['point']} [{', '.join(c['cites'])}]" for c in points.get(area, [])]
+    return out
+
+
+def _area_heads(s: Session) -> dict[str, str]:
     p, sig = s.person, coach.signals(s)
     g, sp = calc.gap_to_goal(p), calc.spend_at_stop(p)
     checked = bool(s.second_look)
-    lines = []
+    lines: dict[str, str] = {}
     if checked and p.liquid_cash is not None:
         i = calc.idle_cash(p)
         state = (f"short by about {words_inr(i['short'])}" if i["short"] > 0
                  else f"about {words_inr(i['idle'])} beyond it")
-        lines.append(f"- **Cash flow and emergency fund:** six months is about {words_inr(i['emergency_target'])}; "
+        lines["cash_flow"] = (f"- **Cash flow and emergency fund:** six months is about {words_inr(i['emergency_target'])}; "
                      f"they are {state}. [IDLE]")
     else:
-        lines.append("- **Cash flow and emergency fund:** not checked. Ask about cash in hand and EMIs.")
+        lines["cash_flow"] = ("- **Cash flow and emergency fund:** not checked. Ask about cash in hand and EMIs.")
     if checked:
         c = calc.cover_check(p)
         term = (f"term need about {words_inr(c['term_need'])}, gap about {words_inr(c['term_gap'])}"
                 if p.dependants else "no dependants given")
         health = "; ".join(c["health_flags"]) or "health cover meets the rule of thumb"
-        lines.append(f"- **Protection:** {term}; {health}. [COVER]")
+        lines["protection"] = (f"- **Protection:** {term}; {health}. [COVER]")
     else:
-        lines.append("- **Protection:** not checked. Ask about dependants, term cover and health cover.")
-    lines.append(f"- **Goals and investing:** saving {words_inr(p.monthly_saving)} a month; gap at {p.stop_age} "
+        lines["protection"] = ("- **Protection:** not checked. Ask about dependants, term cover and health cover.")
+    lines["goals"] = (f"- **Goals and investing:** saving {words_inr(p.monthly_saving)} a month; gap at {p.stop_age} "
                  f"about {words_inr(g['gap_today'])} in today's rupees"
                  + (f", or about {words_inr(g['extra_monthly'])} more a month." if g["gap"] > 0 else ", none.")
                  + " [GAP]")
-    lines.append(f"- **Retirement:** spending of {words_inr(sp['today'])} a month may cost about "
+    lines["retirement"] = (f"- **Retirement:** spending of {words_inr(sp['today'])} a month may cost about "
                  f"{words_inr(sp['future'])} a month at {p.stop_age}."
                  + (" A yearly step-up moves their freedom age noticeably." if "step_up_helps" in sig else "")
                  + " [SPEND_AT_STOP]")
-    lines.append("- **Tax:** not covered by Hello60. Under the new regime, ask what they claim today before "
-                 "discussing any change.")
-    lines.append("- **Nominations and will:** "
+    lines["tax"] = ("- **Tax:** Hello60 answers no tax questions. Ask: "
+                    + coach.knowledge()["meeting_questions"]["tax"])
+    lines["estate"] = ("- **Nominations and will:** "
                  + ("they have dependants; check nominees on PF, bank and investments." if "has_dependants" in sig
                     else "ask whether nominees are up to date."))
     return lines
@@ -100,4 +111,7 @@ def draft(s: Session) -> dict:
     lines.append("- Reflect back their own words before any number, and name the cost of any change.")
     if not prof.get("may_show_plan_after_approval"):
         lines += ["", "_Needs brief for a distributor or RM: facts and questions only, no advice or plan._"]
+    lib = coach.library()
+    lines += ["", (f"_Knowledge library v{lib['version']} ({lib['updated']}). Draft rules are marked in "
+                   "rules/rules.yaml until verified._")]
     return {"brief_id": new_id("brf"), "session_id": s.session_id, "status": "draft", "markdown": "\n".join(lines)}

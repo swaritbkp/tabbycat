@@ -52,6 +52,12 @@ areas:     # planning areas, in the order a planner usually works through them
 # more than coach_max_turns. Signals come from calculator outputs only.
 coach_max_turns: 3
 questions:
+  - id: Q-EMI-LOAD
+    area: cash_flow
+    kind: problem
+    signal: emi_heavy                 # EMIs above 40% of take-home
+    text: "Which of your loans or card dues feels heaviest each month, and why?"
+    why: "EMIs take a large share of their pay. Costly debt usually comes before new investing."
   - id: Q-CASH-SHORT
     area: cash_flow
     kind: implication
@@ -94,6 +100,12 @@ questions:
     signal: always
     text: "Tell me a little about what you hold today, like PF, FDs, SIPs or policies. What made you choose them?"
     why: "People change only when they see real value. Start from what they already chose and why."
+  - id: Q-INCOME-STEADY
+    area: cash_flow
+    kind: situation
+    signal: near_stop
+    text: "How steady do you expect your income to be over the next few years?"
+    why: "They are within ten years of their stop age. Income steadiness sets how much buffer and how much risk fit."
   - id: Q-WORRY
     area: goals
     kind: problem
@@ -118,9 +130,12 @@ conversation:
 
 # SPIN questions the brief suggests for the host's first meeting, keyed by the same signals.
 meeting_questions:
+  emi_heavy: "What would you do with the money each month once the costliest loan is gone?"
   emergency_short: "What would change for you if you had six months of expenses set aside?"
   term_gap: "How would your family's plans change if your income stopped tomorrow?"
   health_employer_only: "How would you handle a large hospital bill between jobs?"
   goal_gap: "What would it mean to you to close the gap to {stop_age}?"
   step_up_helps: "What would make it easy to raise your SIP when your salary goes up?"
   always: "What has stopped you from changing anything so far?"
+  # tax is a meeting question only, never answered by Hello60
+  tax: "Which tax regime do you file under today, and does your employer put money into NPS for you?"

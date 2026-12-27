@@ -1,6 +1,22 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.lock ruff
+      - name: lint
+        run: ruff check .
+      - name: config and knowledge files
+        run: python -m hello60.config_check
+      - name: docs match the code
+        run: python scripts/check_docs.py
+
   test:
     runs-on: ubuntu-latest
     services:
@@ -14,11 +30,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -r requirements.txt
-      - run: pip install ruff && ruff check .
-      - name: tests, in-memory store
+      - run: pip install -r requirements.lock
+      - name: tests, in-memory store (includes load and failure tests)
         run: python -m pytest -q
       - name: tests, Postgres store
         run: python -m pytest -q
         env: {DATABASE_URL: "postgresql://postgres:ci@localhost:5432/hello60_test"}
-      - run: python -m evals.run_evals     # fails the build if the eval runner errors; check pass rates in the log
+      - name: evals (fails on any miss)
+        run: python -m evals.run_evals
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pip-audit bandit
+      - name: known vulnerabilities in pinned dependencies
+        run: pip-audit -r requirements.lock --progress-spinner off
+      - name: code scan (medium and high)
+        run: bandit -q -r hello60 evals -ll
+      - name: no secrets committed
+        run: |
+          ! grep -rnE "(sk-[A-Za-z0-9]{20,}|FI_(API|SECRET|GATEWAY)_KEY=[A-Za-z0-9])" --include=*.py --include=*.yaml --include=*.yml --include=*.md --include=*.toml . || (echo "possible secret committed"; exit 1)

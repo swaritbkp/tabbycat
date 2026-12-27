@@ -50,7 +50,11 @@ class PostgresRepo:
             c.execute(SCHEMA.read_text())
 
     def _conn(self) -> psycopg.Connection:
-        return psycopg.connect(self.url, row_factory=dict_row, autocommit=False)
+        return psycopg.connect(self.url, row_factory=dict_row, autocommit=False, connect_timeout=3)
+
+    def ping(self) -> None:
+        with psycopg.connect(self.url, connect_timeout=2) as c:
+            c.execute("select 1")
 
     # consent
     def log_consent(self, session_id: str, purpose: str, action: str, conn: psycopg.Connection | None = None) -> None:
