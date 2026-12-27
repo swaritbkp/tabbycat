@@ -1,0 +1,14 @@
+# When the host can meet. Times are IST. Slots are offered from `min_lead_hours` ahead for `horizon_hours`.
+timezone: "+05:30"
+slot_minutes: 20
+min_lead_hours: 2
+horizon_hours: 48
+max_offered: 6
+weekly:            # day: [[start, end], ...] in 24-hour HH:MM
+  mon: [["10:00", "13:00"], ["14:00", "19:00"]]
+  tue: [["10:00", "13:00"], ["14:00", "19:00"]]
+  wed: [["10:00", "13:00"], ["14:00", "19:00"]]
+  thu: [["10:00", "13:00"], ["14:00", "19:00"]]
+  fri: [["10:00", "13:00"], ["14:00", "19:00"]]
+  sat: [["10:00", "14:00"]]
+  sun: []

@@ -10,15 +10,17 @@ from urllib.parse import urlparse
 from . import settings
 
 
-def send_email(to: str, subject: str, body: str) -> str:
+def send_email(to: str, subject: str, body: str, ics: str | None = None) -> str:
     """Send via SMTP if HELLO60_SMTP_URL is set (smtp://user:pass@host:port), else print. Returns 'sent' or 'printed'."""
     if not settings.SMTP_URL:
-        print(f"--- email to {to}: {subject}\n{body}\n---")
+        print(f"--- email to {to}: {subject}\n{body}\n{'[meeting.ics attached]' if ics else ''}\n---")
         return "printed"
     u = urlparse(settings.SMTP_URL)
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = u.username, to, subject
     msg.set_content(body)
+    if ics:
+        msg.add_attachment(ics.encode(), maintype="text", subtype="calendar", filename="meeting.ics")
     with smtplib.SMTP(u.hostname, u.port or 587) as s:
         s.starttls()
         s.login(u.username, u.password)

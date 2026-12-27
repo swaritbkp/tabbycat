@@ -47,6 +47,8 @@ class Repo(Protocol):
     def contact(self, session_id: str) -> Contact | None: ...
     def save_brief(self, brief: dict) -> None: ...
     def log_consent(self, session_id: str, purpose: str, action: str) -> None: ...
+    def taken_slots(self) -> set[str]: ...
+    def take_slot(self, slot_iso: str, session_id: str) -> bool: ...
     def briefs(self, status: str | None = None) -> list[dict]: ...
     def brief(self, brief_id: str) -> dict: ...
     def delete_person(self, session_id: str) -> None: ...
@@ -58,6 +60,7 @@ class MemoryRepo:
         self._c: dict[str, Contact] = {}
         self._b: dict[str, dict] = {}
         self.consent_log: list[dict] = []     # session id, purpose, action, time; no personal data
+        self._slots: dict[str, str] = {}      # slot iso -> session id
 
     def log_consent(self, session_id: str, purpose: str, action: str) -> None:
         self.consent_log.append({"session_id": session_id, "purpose": purpose, "action": action,
@@ -87,6 +90,18 @@ class MemoryRepo:
     def save_brief(self, brief: dict) -> None:
         self._b[brief["brief_id"]] = brief
 
+    def taken_slots(self) -> set[str]:
+        return set(self._slots)
+
+    def take_slot(self, slot_iso: str, session_id: str) -> bool:
+        """False if someone else already holds the slot. A session re-booking frees its old slot."""
+        if self._slots.get(slot_iso, session_id) != session_id:
+            return False
+        for k in [k for k, v in self._slots.items() if v == session_id]:
+            self._slots.pop(k)
+        self._slots[slot_iso] = session_id
+        return True
+
     def briefs(self, status: str | None = None) -> list[dict]:
         return [b for b in self._b.values() if status is None or b["status"] == status]
 
@@ -97,6 +112,8 @@ class MemoryRepo:
         """DPDP delete: drop contact and personal answers; keep nothing that identifies the person."""
         self._c.pop(session_id, None)
         self._s.pop(session_id, None)
+        for k in [k for k, v in self._slots.items() if v == session_id]:
+            self._slots.pop(k)
         self.log_consent(session_id, "all", "deleted")
         for bid in [k for k, b in self._b.items() if b["session_id"] == session_id]:
             self._b.pop(bid)

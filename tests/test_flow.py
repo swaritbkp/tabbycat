@@ -40,8 +40,9 @@ def test_full_flow():
     assert "review" in lists and lists[-1] == "ask"
     assert not any(w in i["text"].lower() for i in look["items"] for w in ["switch", "sell ", "buy "])
 
+    slot = client.get("/slots").json()["slots"][0]
     b = client.post(f"/sessions/{sid}/booking", json={
-        "slot_iso": "2027-01-03T11:00:00+05:30", "mode": "call", "name": "Arjun", "email": "arjun@example.com",
+        "slot_iso": slot, "mode": "call", "name": "Arjun", "email": "arjun@example.com",
         "consent": True})
     assert b.status_code == 200
     briefs = client.get("/host/briefs", headers=AUTH).json()

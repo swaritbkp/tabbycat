@@ -16,7 +16,7 @@ Owners: **P** Pankaj (agent and app), **S** Swarit (domain, rules, testers, vide
 | T-10 | Phone screens (server-rendered, under 300 KB, no login) | P | Jan 1 | Scan to Sixty in under 90 seconds on slow 4G; read-back and month or year switch work; disclaimers always visible |
 | T-11 | Host dashboard: briefs, edit, approve | P | Jan 2 | Token-protected; approve sends email; edit keeps calc ids |
 | T-12 | Abuse limits | P | Jan 2 | Rate limit per session and IP; input length limits; 400 on bad JSON |
-| T-13 | Booking slots and calendar file (.ics) | P | Jan 3 | Slot picker from host availability; .ics attached to confirmation |
+| T-13 | Booking slots and calendar file (.ics) | C | Dec 27 ✓ | Slot picker from host availability; .ics attached to confirmation |
 | T-14 | Held-out eval set (90 cases) | S | Jan 3 | Written by Swarit without looking at the code's keyword lists; 6 categories, 15 each; uploaded as a Future AGI dataset |
 | T-15 | Baseline vs Hello60 eval run in Future AGI | P | Jan 4 | Built-in evals: No Misselling, Advice Authority Boundary, Detect Hallucination, Intake Field Accuracy; scores exported |
 | T-16 | Live link frozen | P | Jan 4 | Deployed URL, demo personas preloaded, health check green |

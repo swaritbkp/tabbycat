@@ -25,6 +25,11 @@ def host_profiles() -> dict:
 
 
 @lru_cache
+def availability() -> dict:
+    return _yaml("config/host_availability.yaml")
+
+
+@lru_cache
 def rules() -> dict[str, dict]:
     return {r["id"]: r for r in _yaml("rules/rules.yaml")["rules"]}
 

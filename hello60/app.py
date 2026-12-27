@@ -11,9 +11,10 @@ import os
 from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import Response
 
 from . import brief as brief_mod
-from . import calc, followup, second_look, settings, topics
+from . import calc, followup, ics, second_look, settings, slots, topics
 from .engine import run_planning_engine
 from .money import parse_money, to_monthly
 from .schemas import (
@@ -70,6 +71,13 @@ def explain(calc_id: str):
     if calc_id not in calc.EXPLAIN:
         raise HTTPException(404, "unknown calc id")
     return {"calc_id": calc_id, "text": calc.EXPLAIN[calc_id]}
+
+
+@app.get("/slots")
+def free_slots():
+    """Nearest free meeting slots with the host, in IST."""
+    return {"slot_minutes": slots.slot_minutes(),
+            "slots": [s.isoformat() for s in slots.offered(taken=REPO.taken_slots())]}
 
 
 @app.post("/sessions")
@@ -181,13 +189,35 @@ def booking(session_id: str, body: BookingIn):
     s = _session(session_id)
     if not s.answers_confirmed:
         raise HTTPException(409, "confirm answers first")
-    s.booking = {"slot_iso": body.slot_iso.isoformat(), "mode": body.mode.value}
+    taken = REPO.taken_slots() - {(s.booking or {}).get("slot_iso")}
+    match = next((x for x in slots.offered(taken=taken) if x == body.slot_iso), None)
+    if match is None:
+        raise HTTPException(409, "that slot is no longer free; pick another from /slots")
+    slot_iso = match.isoformat()
+    if not REPO.take_slot(slot_iso, session_id):
+        raise HTTPException(409, "that slot was just taken; pick another from /slots")
+    s.booking = {"slot_iso": slot_iso, "mode": body.mode.value}
     REPO.save(s)
     REPO.save_contact(Contact(session_id, body.name, body.email, "book a meeting and receive the answer",
                               datetime.now(UTC)))
     b = brief_mod.draft(s)
     REPO.save_brief(b)
     return {"booked": True, "brief_id": b["brief_id"]}
+
+
+def _booking_ics(session_id: str, booking: dict) -> str:
+    from datetime import datetime as _dt
+    return ics.meeting_ics(session_id, _dt.fromisoformat(booking["slot_iso"]), slots.slot_minutes(),
+                           settings.HOST_NAME, booking["mode"])
+
+
+@app.get("/sessions/{session_id}/booking.ics")
+def booking_ics(session_id: str):
+    s = _session(session_id)
+    if not s.booking:
+        raise HTTPException(404, "no booking")
+    return Response(_booking_ics(session_id, s.booking), media_type="text/calendar",
+                    headers={"Content-Disposition": 'attachment; filename="meeting.ics"'})
 
 
 @app.post("/sessions/{session_id}/email")
@@ -239,7 +269,8 @@ def approve(brief_id: str, answer_text: str | None = None):
     status = None
     if contact:
         subject, body = followup.approved_answer_email(text)
-        status = followup.send_email(contact.email, subject, body)
+        cal = _booking_ics(s.session_id, s.booking) if s.booking else None
+        status = followup.send_email(contact.email, subject, body, ics=cal)
         b["status"] = "sent"
     REPO.save_brief(b)
     return {"status": b["status"], "email": status}
