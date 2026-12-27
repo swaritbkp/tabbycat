@@ -1,25 +1,54 @@
 # Agent design
 
-Hello60 is a narrow agent: code decides, the model words. This page maps each agent practice to the code.
+Hello60 is a narrow agent with one brain, on the server: code decides and computes, the model reads and words
+inside fences, and a policy gate checks every reply. The phone is a thin screen.
+
+## The turn loop
+
+```
+  phone (thin)                         POST /sessions/{id}/turn  {text | action, value, contact?, turn, turn_id}
+      |                                                   |
+      |           repeat turn_id? -> first reply          v
+      |           tap from an earlier turn? -> "that's from earlier" + current buttons
+      |                                                   |
+      |   perceive   agent/nlu.py      rules first: amounts, ages, skip, income, corrections, questions, yes/no,
+      |                                what they want; the model (read_reply, route_message) only as a fallback,
+      |                                JSON schema + pydantic, and a number it reads must exist in what was typed
+      |   decide     agent/state.py    explicit stages and allowed moves; a move not in the table raises
+      |              agent/loop.py     one handler per stage
+      |   act        agent/tools.py    named, traced tools over service.py (read_back, your_sixty,
+      |                                answer_question, coach_next, coach_record, money_check, free_slots,
+      |                                book_meeting, email_numbers); only tools produce numbers
+      |   check      agent/policy.py   grounding, licence words, promises, privacy, on every reply
+      |   respond    agent/render.py   copy (agent/copy.py, no digits) filled with typed values that carry
+      |                                their source; chips and input box are a pure function of saved state
+      v                                                   |
+  replies, cards, chips, input  <-------------------------+   save (optimistic lock, one retry)
+                                                              transcript entry (redacted), span, metrics
+```
+
+Contact details take a separate path: the contact card posts them with the turn, they go straight to the
+contacts table (with consent) in one transaction with the slot and the brief, and they never enter the
+transcript, the logs or a model. Typing an email into the chat is answered with "please use the short form".
 
 | Practice | How Hello60 does it | Where |
 |---|---|---|
-| Clear tool contracts | Typed endpoints and traced tools; pydantic schemas in and out; calculators return calc ids | `schemas.py`, `engine.py`, `calc.py` |
-| Numbers never from the model | Calculators only; wording is rejected if it adds or changes a number | `calc.py`, `guard.number_guard` |
-| Bounded loop | Coach asks at most 3 questions; 10 questions and 20 model calls per person | `knowledge/planning.yaml`, `limits.py`, `llm.SESSION_BUDGET` |
-| State | One session document; only the current coach question can be answered; skips recorded | `store.py`, `pgstore.py`, `coach.py` |
-| Idempotency | `Idempotency-Key` replays the first answer; approve never sends twice; booking slot unique | `obs.py`, `app.approve`, `db/schema.sql` |
-| Timeouts and retries | 3 s connect, 8 s read; one retry with backoff on timeouts, 429 and 5xx | `llm._chat` |
-| Fallbacks | Fallback model list, then deterministic code: keyword classifier, unchanged template | `llm.py`, `topics.classify` |
-| Circuit breaker | After 3 failed calls, skip the model for 60 s | `llm.Breaker` |
-| Input guardrails | PII redacted; injection phrases route to the host; the person's text is fenced in tags | `guard.py`, `llm.classify_llm` |
-| Output guardrails | Topic must be a known id; wording may add no number, licence word or product word | `llm.output_ok` |
-| Licence boundary | Per-host wording rules; distributor and RM hosts give facts and questions only | `config/host_profiles.yaml` |
+| One brain | Every client sends text or taps to one loop; the browser reads nothing itself | `agent/loop.py`, `static/app.js` |
+| Explicit state | Stages and allowed moves in a table; fuzzed conversations prove no reply needs a move outside it | `agent/state.py`, `tests/test_agent.py` |
+| Tool contracts | Named, described, traced tools; one service layer shared with the REST API | `agent/tools.py`, `service.py` |
+| Numbers never from the model | Agent copy has no digits (a test fails if it does); every number is a typed value naming its source; model rewording must keep the checked text's numbers and units | `agent/copy.py`, `agent/render.py`, `guard.py` |
+| Model where it is safe | Reads messy replies and routes free messages with JSON schemas; the person confirms every number on the read-back card | `llm.read_reply`, `llm.route_message`, `prompts/` |
+| One policy gate | Grounding, licence words, promises (negation-aware), privacy, for every reply; failures revert to the checked text and are logged and counted | `agent/policy.py` |
+| Injection | Text that reads like instructions is never read as an answer or a question at any stage | `guard.looks_like_injection`, `agent/loop.handle` |
+| Stale and double taps | Chips are tied to the current stage; repeated turn ids get the first reply | `agent/loop.allowed`, `Session.seen` |
+| Safe saves | Optimistic lock on every session save; booking commits slot, contact, consent and brief together | `store.py`, `pgstore.py` |
+| Bounded loop | Coach asks at most 3 questions; 10 questions and 20 model calls per person; 60 turns a minute | `knowledge/planning.yaml`, `limits.py`, `llm.SESSION_BUDGET` |
+| Timeouts, retries, fallbacks | 3 s connect, 8 s read; one retry; fallback models; then deterministic code; circuit breaker | `llm.py` |
 | Human in the loop | The host reads, edits and approves every answer; edits are re-checked | `dashboard.py`, `app.approve` |
-| Tracing | A span per flow step and per model call, with prompt id, version, outcome and latency; no personal data | `tracing.py`, `llm._chat` |
-| Versioning | Prompts have id and version headers; the knowledge library has a version shown on every brief and on `/ready` | `prompts/*.md`, `knowledge/library.yaml` |
-| Config safety | Every YAML file is type-checked with cross-references; the app will not start on a bad file | `config_check.py` |
-| Evals in CI | 80 eval cases; CI fails on any miss | `evals/`, `.github/workflows/ci.yml` |
+| Observability | One `agent_turn` span per turn with `session.id`, stage, intent, how it was read, tools and policy events; a span per tool and model call; `/metrics`; a redacted transcript per conversation | `tracing.py`, `metrics.py`, `GET /sessions/{id}/transcript` |
+| Self-description | `GET /agent`: loop, stages, tools, policy checks, prompt versions, model jobs and limits | `agent/loop.card` |
+| Versioning | Prompts, knowledge, assumptions and agent version recorded and shown in the transcript | `prompts/*.md`, `knowledge/library.yaml`, `config/assumptions.yaml` |
+| Evals in CI | 80 single-turn cases and 44 whole conversations (golden, Pankaj's ten, red team, robustness, every persona) with a grounding score; CI fails on any miss | `evals/`, `.github/workflows/ci.yml` |
 | Numbers checked twice | A second implementation, sharing no code, re-computes every persona to the rupee | `tests/test_independent.py` |
 
 ## Planning knowledge

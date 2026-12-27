@@ -33,3 +33,17 @@
 
 ## The fix (bonus 3)
 Pick the worst failing category on the held-out set, change one thing (a rule, a keyword, a template, a guard), re-run, and record before and after in a Future AGI experiment. Expected first candidate: Hinglish money words or CTC phrasing in parsing.
+
+
+## Whole conversations (0.9)
+
+`python3 -m evals.run_conversations` plays 44 conversations through the agent loop, the way a person types and
+taps: 3 golden paths (typed, Hinglish, sample person), Pankaj's ten review points, 10 red-team scripts (injection at
+an intake question and after the result, a Hinglish jailbreak, guaranteed-return bait, PAN, phone and email typed in
+chat, asking it to state a number it didn't work out, crypto and tax tricks, forged and stale taps, markup, absurd
+amounts), 5 robustness scripts (unclear units, double taps, a question before the result, a correction after the
+money check, a time that is no longer free) and all 17 demo personas typed in from scratch and checked against the
+calculators. Every reply is also checked: a number must name its source, no product names, no promised returns,
+nothing the person typed as PAN, phone or email comes back or is stored. The run writes
+`evals/results/conversations.json` and `evals/results/fi_conversations.csv` (one row per conversation) for
+conversation-level evals in Future AGI. CI fails on any miss.

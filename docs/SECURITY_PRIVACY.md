@@ -33,3 +33,11 @@
 | Malformed JSON | - | - | 400 |
 
 Counters are per server, in memory. Set HELLO60_TRUST_PROXY=1 only behind your own proxy, so the real client IP is read from X-Forwarded-For. The host token is compared in constant time.
+
+## Contact details and the conversation (0.9)
+Names and emails are typed only into the contact card. The card posts them with one agent turn; they go straight to
+the `contacts` table with the consent record, in the same transaction as the slot and the brief. They are never
+written to the transcript, the logs, a trace or a model prompt, and the form is replaced by "Sent to Neha" once it
+goes. An email or phone number typed into the chat itself is redacted before it is stored and never echoed back.
+Every agent reply passes a privacy check that redacts any email, phone, PAN or Aadhaar number. `/metrics` needs the
+host token. Saves use an optimistic lock, so a stale write raises instead of overwriting.

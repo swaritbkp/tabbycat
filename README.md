@@ -18,16 +18,27 @@ After a money talk, people come up with their own questions and already hold mon
 
 It works for a mutual fund distributor or bank RM (main version) and a SEBI-registered adviser (scoped version); only the licence settings change.
 
+## One brain, on the server
+Every message and tap goes to one agent loop, `POST /sessions/{id}/turn`: **perceive** (one reader for amounts,
+ages, skips, income, corrections and questions; the model only as a fenced fallback), **decide** (explicit stages
+and allowed moves), **act** (named, traced tools over the calculators), **check** (one policy gate: grounding,
+licence words, promises, privacy) and **respond** (copy with no digits, filled with values that name their
+source). The phone just draws the reply. Each turn is one trace span with the session id, one redacted transcript
+entry (`GET /sessions/{id}/transcript`) and a set of live counters (`GET /metrics`). `GET /agent` describes the
+agent itself. Contact details never enter the conversation. Design: [docs/AGENT_DESIGN.md](docs/AGENT_DESIGN.md);
+the review that led here: [docs/REVIEW.md](docs/REVIEW.md).
+
 ## Why it doesn't make things up
 - Every number comes from tested calculators with a calc id; the model never produces one. The methods are proper planning methods, not rules of thumb: emergency fund by income type and household, term cover by family needs, health cover by city, family and age, wide return bands, sequence risk, health-cost inflation and EMI-to-income levels (see [docs/FORMULAS.md](docs/FORMULAS.md)). A second, independent implementation re-computes every persona in the tests.
 - Every fact comes from the rules library (`rules/rules.yaml`), with its source, what the source says, when it was checked and when it expires. Rules stay `draft` until a person verifies them.
-- The model does two narrow jobs: sort a question into a topic, and reword a checked answer. Its wording is thrown away if it adds a number, a product or a word the host's licence forbids.
+- The model does four narrow jobs, each with a JSON schema or a check: read a messy reply ("thirty one", "one and a half after rent"), route a free message, sort a question into a topic, and reword a checked answer. A number it reads must be in what the person typed and is read back before use; wording is thrown away if it adds a number, a product, a promise or a word the host's licence forbids.
 - A distributor or RM host gets facts and questions only, never advice or a plan.
 
 ## Architecture
 ```mermaid
 flowchart LR
-  P[Attendee phone] --> API[FastAPI app]
+  P[Attendee phone: thin client] --> AG[Agent loop: perceive, decide, act, check, respond]
+  AG --> API[Service layer]
   API --> M[Money parser and read-back]
   API --> C[Calculators: calc ids]
   API --> T[Topics: rules + calculators]
@@ -79,19 +90,19 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 ## Tests and evals
 ```bash
 make test        # 256 tests, incl. a second implementation of every method, a load test and failure tests
-make evals       # 80 eval cases; exits 1 on any miss
+make evals       # 80 single-turn cases and 44 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
 make ui          # optional: walk every phone screen in a browser and save screenshots
 ```
-CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), the evals, pip-audit on pinned versions, bandit and a secret scan.
+CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), both eval sets, pip-audit on pinned versions, bandit and a secret scan.
 
 ## By the numbers
 28 endpoints, 42 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Future AGI
-- **Tracing (traceAI):** a span per flow step and per model call (prompt id and version, outcome, latency); calculators are traced tools.
-- **Evals and datasets:** the seed set now; the 90-case held-out set (T-14) with built-in evals such as No Misselling and Advice Authority Boundary.
+- **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).
+- **Evals and datasets:** the seed set and 44 whole conversations, exported as `fi_*.csv` for upload; the 90-case held-out set (T-14) with built-in evals such as No Misselling and Advice Authority Boundary.
 - **Prompts:** versioned prompt files; the version is on every model span.
 - **Gateway and guardrails:** personal-data masking, prompt-injection check, budget, failover.
 - **Experiment:** the one fix, before and after (T-18).

@@ -13,7 +13,12 @@ flowchart TB
     RL[RequestLog: request id, JSON log] --> AL[AbuseLimits: size, rates] --> ID[Idempotency keys]
   end
   ID --> APP[FastAPI routes]
-  APP --> MP[money.py: parse and read back]
+  WEB[web.py + static/: thin phone client] --> TURN[agent/loop.py: POST /turn]
+  TURN --> NLU[agent/nlu.py: one reader] & STATE[agent/state.py: stages and moves]
+  TURN --> TOOLS[agent/tools.py: traced tools] --> SVC[service.py: one implementation per step]
+  TURN --> POL[agent/policy.py: grounding, licence, promises, privacy]
+  APP --> SVC
+  SVC --> MP[money.py: parse and read back]
   APP --> EN[engine.py + calc.py: every number, calc ids]
   APP --> TP[topics.py: chip, injection check, classify, compose]
   TP --> LLM[llm.py: timeouts, retry, fallback models, breaker, budget, output guard]
@@ -27,11 +32,13 @@ flowchart TB
   DB --> FU[followup.py: email + .ics]
   APP --> ST[(store.py memory / pgstore.py Postgres)]
   APP -.-> TR[tracing.py: traceAI spans]
-  WEB[web.py + static/: phone screens] --> APP
 ```
 
 | Module | Job |
 |---|---|
+| `agent/` | The agent: `loop.py` (turn loop, handlers, transcript), `nlu.py` (one reader for everything typed), `state.py` (stages and moves), `tools.py` (traced tools), `policy.py` (the gate every reply passes), `render.py` and `copy.py` (copy without digits, filled with sourced values) |
+| `service.py` | One implementation of each step, shared by the agent's tools and the REST endpoints |
+| `metrics.py` | Prometheus counters and the turn-time histogram behind `GET /metrics` |
 | `money.py` | Reads "1.5L", "dedh lakh", "18 LPA"; asks when a number is ambiguous |
 | `calc.py`, `engine.py` | Sixty ranges, freedom age, gap, cash, cover, inflation; each returns a calc id |
 | `topics.py` | Eight topics: general part from rules, personal part from calculators, host part |
@@ -42,7 +49,7 @@ flowchart TB
 | `limits.py`, `obs.py` | Abuse limits; request ids, logs, idempotency, error envelopes |
 | `config_check.py` | Typed validation of every YAML file with cross-references; the app will not start on a bad file |
 | `store.py`, `pgstore.py` | One `Repo` interface; in-memory or Postgres |
-| `web.py`, `static/` | Phone side: one chat page with a JSON boot block, plain JS (`app.js`, the conversation engine), CSS and a self-hosted font; strict security headers; talks only to the JSON API, so every number still comes from the calculators |
+| `web.py`, `static/` | Phone side: one chat page with a JSON boot block, plain JS (`app.js`, a thin client that draws what `/turn` returns and reads nothing itself), CSS and a self-hosted font; strict security headers |
 
 ## Attendee sequence
 1. `POST /sessions` → random session id; consent recorded.

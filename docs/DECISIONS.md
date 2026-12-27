@@ -24,3 +24,13 @@
 21. **Monthly spend includes EMIs** (Dec 27, Pankaj): the chat asks for everything the home spends, so EMIs are never added on top; they come out of the retirement base and the family-support figure, since loans are covered separately.
 22. **Hand-off over a hopeless number** (Dec 27, Pankaj): when saving more can't realistically close the gap, the person hears a kind hand-off and the figure goes only to the host's brief.
 23. **One frozen rule set** (Dec 27, Pankaj): config/assumptions.yaml version 3 is the only source; the spec and formulas pages are tested against it.
+
+24. **One brain on the server (0.9).** The conversation moved from app.js to `POST /sessions/{id}/turn`. Reason: a
+    server that never saw the conversation couldn't trace it, replay it, evaluate it or serve another channel, and two
+    parsers already disagreed. The phone draws what comes back. The step endpoints stay for integrations.
+25. **No digits in the agent's own words.** Every number is a typed value that names its source, and the policy gate
+    proves the reply holds no other number. Reason: "where did this number come from?" must always have an answer.
+26. **Contact details never enter the conversation.** They come from a form card, go straight to the contacts table
+    and vanish from the screen once sent. Reason: the transcript and any model context stay free of personal data.
+27. **Optimistic locking.** Every save names the version it read. Reason: a double tap or second tab must never
+    overwrite answers silently; the loser retries once from a fresh read.

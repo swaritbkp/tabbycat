@@ -1,5 +1,21 @@
 # Changelog
 
+
+## 0.9.0 (Dec 28, 2026): one brain on the server
+- Principal review (docs/REVIEW.md): 6.5 of 10, with three critical findings. All fixed in this release.
+- The agent loop: `POST /sessions/{id}/turn` (perceive, decide, act, check, respond), explicit stages and moves,
+  traced tools over one service layer, one policy gate (grounding, licence words, promises, privacy), redacted
+  transcript (`GET /sessions/{id}/transcript`), agent card (`GET /agent`), live counters (`GET /metrics`).
+- One reader for everything people type (agent/nlu.py); parse.js deleted. Words like "thirty one" read as ages.
+- The model reads messy replies and routes free messages with JSON schemas; a number it reads must be in what the
+  person typed, and the person still confirms it. Topic sorting moved to a schema too.
+- Injection check widened ("ignore all previous instructions" slipped through) and applied at every stage.
+- Stale taps get the current buttons; repeated turn ids get the first reply.
+- Optimistic lock on sessions; booking saves slot, contact, consent and brief in one transaction.
+- Contact details only through a form card, never in the transcript; EMIs above spend caught at the question.
+- `session.id` on every span; one `agent_turn` span per turn.
+- 44 conversation evals with a grounding score (414 of 414 replies with numbers name their source); in CI.
+
 ## 0.8.0 (Dec 27, 2026)
 Pankaj's review (one test each, tests/test_pankaj.py, tests/test_docs_match.py, parser cases):
 - Nothing unasked is assumed: skipped money-check answers stay unknown and are said as unknown; ranges replace guesses; the phone no longer sends a default income type or dependants count; the money check asks for city.
