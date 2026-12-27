@@ -30,6 +30,7 @@
 | New sessions per IP | 400 an hour | HELLO60_RATE_CREATE_PER_HOUR | 429 |
 | Questions per session | 10 (the host takes the rest in person) | HELLO60_MAX_QUESTIONS | 429 |
 | Host sign-in tries per IP | 10 per 10 minutes | HELLO60_RATE_LOGIN_PER_10MIN | 429 |
+| CAS statement uploads per session | 3 an hour; 5 MB, 40 pages, 20 seconds | HELLO60_RATE_STATEMENT_PER_HOUR | 429, 413, plain message |
 | Malformed JSON | - | - | 400 |
 
 Counters are per server, in memory. Set HELLO60_TRUST_PROXY=1 only behind your own proxy, so the real client IP is read from X-Forwarded-For. The host token is compared in constant time.
@@ -72,6 +73,7 @@ check) and is listed at the end.
 | Denial of service | API | 16 KB body cap; 600 requests a minute per address, 60 per session, 400 new sessions an hour per address; 10 questions and 20 model calls per person; circuit breaker; regular expressions bounded and tested on hostile input | `test_limits.py`, `test_regular_expressions_stay_fast_on_hostile_input` |
 | Rate-limit evasion | Proxy headers | Uvicorn trusts no proxy headers; the app takes the right-most `X-Forwarded-For` entry (the proxy's), only with `HELLO60_TRUST_PROXY=1` | `test_client_address_is_the_proxys_not_the_clients` |
 | Elevation via email | Follow-up email | Verified TLS (certificate and host name) before login; SMTPS supported; line breaks refused in address and subject | `test_email_uses_verified_tls_and_refuses_header_injection` |
+| Statement upload (0.10) | `POST /sessions/{id}/statement` | Only while its card is open and after a consent tick; `%PDF-` check, 5 MB, 40 pages, 20 seconds in a worker thread; read in memory with casparser (pypdfium2), never written to disk; password never logged, stored, echoed, cached by the idempotency layer or put in the transcript; only scheme names, categories, plan types, values and the date kept; scheme names cleaned of long digit runs and labels, escaped on screen, never sent to a model; a forged `cas_read` tap does nothing | `test_deep.py` (real reader on generated and locked PDFs, limits, transcript) |
 | Supply chain | Build | Every dependency pinned with hashes (`--require-hashes`); base image pinned by digest; GitHub Actions pinned by commit; Dependabot weekly; pip-audit, bandit and a secret scan in CI; image runs as a non-root user | CI `security` and `image` jobs |
 
 Operational items for launch: set a long random `HELLO60_HOST_TOKEN` (24+ characters) in Railway; set

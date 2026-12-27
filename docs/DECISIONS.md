@@ -38,3 +38,10 @@
     based on that"). The agent quotes index levels and rates with source and time, and declines forecasts and timing.
     Live numbers never enter the projections, which use only the approved assumptions. Reason: a fact with a source
     is education; a view on where markets go is advice the host licence doesn't cover.
+29. **Deeper look is optional and factual** (Dec 28, Swarit: "an option for a deeper profiling and analysis... This
+    has to be optional"). Risk profile = the lower of capacity and willingness; the equity range per profile goes to
+    the host only. Portfolio facts never name what to buy or switch. Reason: richer context for the host without
+    turning Hello60 into an adviser.
+30. **Gamified, not pushy** (Dec 28, Swarit: "gamified thru the journey. With confetti, rewards etc and showing
+    completion ratio"). Progress counts only what people do for themselves; booking sits outside 100%; no streaks or
+    countdowns; no confetti on a hard result. Reason: motivation without pressure towards a sale.

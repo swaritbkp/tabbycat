@@ -12,7 +12,10 @@ After a money talk, people come up with their own questions and already hold mon
 3. They ask their own question. Eight common topics are answered from their own numbers; everything else goes to the host.
 4. An optional money check looks at cash, cover and goal.
 5. A discovery coach asks up to three open questions, one at a time, picked from their own numbers, the way a planner would.
-6. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
+6. An optional deeper look: a risk profile (capacity from their answers, willingness from six questions; the lower one wins) and what they own, tapped in or read from their CAS statement, shown back as plain facts.
+7. A progress ring, badges and a little confetti mark the way; booking a call earns a badge but isn't part of 100%.
+8. They can ask where the Nifty is or what the repo rate is and get the figure with its source and time; forecasts go to the host.
+9. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
 
 **Phone side: a conversation with the agent.** Open http://localhost:8000/ (or `/e/<event-id>` from the talk's QR code). Hello60 asks in chat; people type the way they speak ("about 45k a month", "dedh lakh") or tap quick replies. It reads answers back, keeps a question asked mid-way and answers it after the result, shows Sixty as a card with the life strip, talks the result through, runs the discovery coach's follow-up questions, answers their own questions, and runs the money check and booking, all in one chat. No sign-up, under 300 KB, plain JS with no build step. Design and research: [docs/SCREENS.md](docs/SCREENS.md).
 
@@ -87,13 +90,13 @@ Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema i
 | `HELLO60_HTTPS`, `HELLO60_TRUST_PROXY` | Secure cookie; trust X-Forwarded-For | off |
 | `HELLO60_NO_DOTENV` | Set to 1 to skip reading `.env` | off |
 | `HELLO60_MAX_BODY_BYTES`, `HELLO60_MAX_QUESTIONS` | Request size and questions per person | 16384, 10 |
-| `HELLO60_RATE_SESSION_PER_MIN`, `HELLO60_RATE_IP_PER_MIN`, `HELLO60_RATE_CREATE_PER_HOUR`, `HELLO60_RATE_LOGIN_PER_10MIN` | Abuse limits | 60, 600, 400, 10 |
+| `HELLO60_RATE_SESSION_PER_MIN`, `HELLO60_RATE_IP_PER_MIN`, `HELLO60_RATE_CREATE_PER_HOUR`, `HELLO60_RATE_LOGIN_PER_10MIN`, `HELLO60_RATE_STATEMENT_PER_HOUR` | Abuse limits | 60, 600, 400, 10, 3 |
 
 Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SETUP.md). The `.env` file is git-ignored; never commit it.
 
 ## Tests and evals
 ```bash
-make test        # 307 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 332 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 44 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -102,7 +105,7 @@ make ui          # optional: walk every phone screen in a browser and save scree
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), both eval sets, pip-audit on pinned versions, bandit and a secret scan.
 
 ## By the numbers
-30 endpoints, 42 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+31 endpoints, 46 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Future AGI
 - **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).
@@ -112,7 +115,7 @@ CI runs lint, the config and docs checks, every test twice (in memory and on Pos
 - **Experiment:** the one fix, before and after (T-18).
 
 ## Docs
-[Agent design](docs/AGENT_DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Host runbook](docs/RUNBOOK.md) · [Evals](docs/EVALS.md) · [Security and privacy](docs/SECURITY_PRIVACY.md) · [Future AGI setup](docs/FUTURE_AGI_SETUP.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Changelog](CHANGELOG.md) · [Spec](docs/SPEC.md) · [Formulas](docs/FORMULAS.md) · [Personas](docs/PERSONAS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
+[Agent design](docs/AGENT_DESIGN.md) · [Deeper look and progress](docs/DEEP_CHECK.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Host runbook](docs/RUNBOOK.md) · [Evals](docs/EVALS.md) · [Security and privacy](docs/SECURITY_PRIVACY.md) · [Future AGI setup](docs/FUTURE_AGI_SETUP.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Changelog](CHANGELOG.md) · [Spec](docs/SPEC.md) · [Formulas](docs/FORMULAS.md) · [Personas](docs/PERSONAS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
 
 ## Not advice
 Numbers are illustrations, not promises. Hello60 does not recommend products. The people in `demo/` are made up.

@@ -3,6 +3,19 @@
 
 
 
+## 0.10.0 (Dec 28, 2026): deeper look, progress and badges
+- Optional deeper look (offered once after the money check, or from the menu): a risk profile from capacity (scored
+  from answers already given) and willingness (six questions adapted from Grable and Lytton), the lower one wins;
+  what they own, tapped in or read from a CAS statement (casparser, in memory); portfolio facts with no picks. The
+  host's brief gets the profile's usual equity range; the person hears only the comparison. Rules R-RISK-* and
+  R-CAS-PRIVACY.
+- Statement upload: 5 MB, 40 pages, 20 seconds, three a session an hour; file, password, PAN, contacts, folios and
+  transactions are dropped at once; never logged, cached or put in the transcript.
+- Progress ring, seven badges drawn as postage stamps, confetti for good moments only (never for a hand-off, never
+  with reduced motion). Booking earns a badge but isn't part of 100%.
+- Fuzzing found a latent bug: a correction typed on the "change something" screen could reach a move the state table
+  didn't allow. Fixed.
+
 ## 0.9.3 (Dec 28, 2026): market facts in the chat, return bands refreshed
 - Return bands refreshed from market data on Swarit's yes (assumptions version 4): shares 8 / 11 / 13% (was 7 / 10 /
   13%), fixed income 6 / 7 / 8% (was 5.5 / 6.5 / 7.5%); the term-cover discount follows the fixed-income middle (7%).
