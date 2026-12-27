@@ -8,7 +8,7 @@ Owners: **P** Pankaj (agent and app), **S** Swarit (domain, rules, testers, vide
 | T-02 | Calculators with calc ids | C | Dec 27 ✓ | `tests/test_worked_examples.py` locks every number in docs/FORMULAS.md; Pankaj hand-checks the file |
 | T-03 | API, topics, money check, brief, follow-up, demo personas, explain-this-number, consent log | C | Dec 27 ✓ | `tests/test_flow.py` end to end passes; ruff clean |
 | T-04 | Host profiles and wording checks | C | Dec 27 ✓ | `tests/test_profiles.py` passes for all three profiles |
-| T-05 | Postgres repository behind `Repo` | P | Dec 29 | Same tests pass with `DATABASE_URL` set; delete cascades; contacts the only personal table |
+| T-05 | Postgres repository behind `Repo` | C | Dec 27 ✓ | Same tests pass with `DATABASE_URL` set; delete cascades; contacts the only personal table |
 | T-06 | Future AGI tracing live | P + S | Dec 29 | Keys in `.env`; one full run visible in the HELLO60 project with calc ids on tool spans; no name, phone or email in any span |
 | T-07 | Gateway live (model key, guardrails, budget) | S + P | Dec 29 | PII and injection guardrails on; per-event budget set; failover model set; app still answers with the key removed |
 | T-08 | Rules library verified | S | Dec 30 | Every rule `status: verified` with source and date, or removed |

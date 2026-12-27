@@ -121,10 +121,10 @@ class MemoryRepo:
 
 def _make_repo() -> Repo:
     import os
-    import warnings
-    if os.getenv("DATABASE_URL"):
-        # PostgresRepo is task T-05 (schema in db/schema.sql). Until it exists, say so loudly.
-        warnings.warn("DATABASE_URL is set but PostgresRepo is not built yet (T-05); using in-memory storage")
+    url = os.getenv("DATABASE_URL")
+    if url:
+        from .pgstore import PostgresRepo  # needs the db extra: pip install -e ".[db]"
+        return PostgresRepo(url)
     return MemoryRepo()
 
 

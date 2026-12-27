@@ -36,7 +36,7 @@
 Also: `GET /explain/{calc_id}` for the "explain this number" tap; `POST /sessions/demo/{persona_id}` for preloaded personas; `GET /disclosures` for the profile's lines.
 
 ## Data model
-See `db/schema.sql`. Personal data is isolated in `contacts`; deleting a session cascades. Traces carry only the session id, ages and amounts.
+See `db/schema.sql` and `hello60/pgstore.py`. A session is one JSON document; personal data is isolated in `contacts`; deleting a session cascades; a unique slot column stops double booking across servers. Traces carry only the session id, ages and amounts.
 
 ## Host profiles
 `config/host_profiles.yaml`: `mutual_fund_distributor` (default), `bank_rm`, `sebi_ria` (scoped version). Switch with `HELLO60_PROFILE`. Distributor and RM: "Money check", "Needs brief", no plan, "not investment advice". Adviser: "Second look", "Brief", plan may follow after approval.

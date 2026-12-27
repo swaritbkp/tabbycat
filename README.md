@@ -34,7 +34,7 @@ make evals                  # seed eval set
 make run                    # http://localhost:8000/docs
 # try: POST /sessions/demo/karan, then /sessions/{id}/question
 ```
-Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`, `psql "$DATABASE_URL" -f db/schema.sql`.
+Postgres (optional): `docker compose up -d db`, `pip install -e ".[db]"`, set `DATABASE_URL`. The schema in `db/schema.sql` is applied on start. CI runs every test twice, in memory and on Postgres.
 
 ## Layout
 See `AGENTS.md` (rules and map), `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TASKS.md`, `docs/EVALS.md`, `docs/PERSONAS.md`, `docs/SECURITY_PRIVACY.md`, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION_CHECKLIST.md`, `docs/FUTURE_AGI_SETUP.md`, `docs/DECISIONS.md`.
