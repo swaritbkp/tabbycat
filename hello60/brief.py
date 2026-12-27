@@ -103,6 +103,12 @@ def draft(s: Session) -> dict:
     for q in s.questions:
         lines.append(f'- Asked: "{q["text"]}" (answered on topic: {q["topic"]})' if q.get("topic")
                      else f'- Asked: "{q["text"]}" (for you to answer)')
+    cues = coach.knowledge().get("cues") or {}
+    for cid in s.cues:
+        if cid in cues:
+            lines.append(f'- Raised themselves: {cues[cid]["label"]} ("{s.quotes.get(cid, "")}").')
+    if s.lang == "hinglish":
+        lines.append("- Wrote in Hinglish: the coach answered in Hinglish; consider the same in the meeting.")
     for d in s.discovery:
         said = "skipped" if d["skipped"] else f'"{d["answer"]}"'
         lines.append(f'- {d["question"]} {said}')
@@ -113,6 +119,8 @@ def draft(s: Session) -> dict:
         (f"- Wealth at 60, today's rupees: {words_inr(a['low'])} to {words_inr(a['high'])} as now; "
          f"{words_inr(b['low'])} to {words_inr(b['high'])} with a 10% yearly step-up. [SIXTY_A, SIXTY_B]"),
         f"- Freedom age: {_age(f['earliest'])} to {_age(f['latest'])}. [FREEDOM]",
+        *([f"- After tax if all withdrawn at 60 (draft, cautious): {words_inr(t['low'])} to {words_inr(t['high'])}. "
+           f"[SIXTY_TAX]"] if settings.AFTER_TAX and (t := calc.sixty_after_tax(p)) else []),
         "",
         "### By planning area",
         *_area_lines(s),

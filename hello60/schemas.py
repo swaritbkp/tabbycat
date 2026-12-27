@@ -67,6 +67,7 @@ class SixtyOut(BaseModel):
     stop_age: int | None = None
     gap_today: float | None = None              # gap at the person's own stop age, today's rupees (calc id GAP)
     extra_monthly: float | None = None          # extra saving a month that closes it
+    sixty_after_tax: Range | None = None        # DRAFT: only when HELLO60_AFTER_TAX=1 (rules not yet verified)
     caveat: str
 
 
@@ -158,6 +159,7 @@ class NextQuestionOut(BaseModel):
     kind: str | None = None
     text: str | None = None
     skippable: bool = True
+    because: str | None = None            # the theme they raised that this question follows up
 
 
 class ApproveIn(BaseModel):

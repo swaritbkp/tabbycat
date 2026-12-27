@@ -143,3 +143,30 @@ def test_cache_follows_changed_answers():
     first = corpus_needed(p, 60, "mid")
     p.monthly_spend = 50_000                        # same object, new answers: a new key, never a stale value
     assert corpus_needed(p, 60, "mid") > first
+
+
+def test_after_tax_is_lower_than_sixty_and_never_negative():
+    from hello60 import calc
+    p = calc.Person(age=30, monthly_spend=50000, monthly_saving=25000, savings_so_far=500000, stop_age=55,
+                    equity_share=0.6)
+    a, t = calc.sixty(p), calc.sixty_after_tax(p)
+    for b in ("low", "mid", "high"):
+        assert 0 < t[b] < a[b]
+    nothing = calc.Person(age=59, monthly_spend=40000, monthly_saving=0, savings_so_far=100000, stop_age=60)
+    assert calc.sixty_after_tax(nothing)["mid"] <= calc.sixty(nothing)["mid"]
+
+
+def test_after_tax_view_is_off_unless_turned_on():
+    from fastapi.testclient import TestClient
+
+    from hello60 import settings
+    from hello60.app import app
+    c = TestClient(app)
+    sid = c.post("/sessions/demo/arjun").json()["session_id"]
+    assert c.post(f"/sessions/{sid}/confirm").json()["sixty_after_tax"] is None
+    settings.AFTER_TAX = True
+    try:
+        r = c.post(f"/sessions/{sid}/confirm").json()["sixty_after_tax"]
+        assert r["calc_id"] == "SIXTY_TAX" and r["low"] <= r["mid"] <= r["high"]
+    finally:
+        settings.AFTER_TAX = False

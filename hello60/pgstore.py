@@ -157,3 +157,34 @@ class PostgresRepo:
         with self._conn() as c:
             c.execute("delete from sessions where session_id = %s", (session_id,))   # cascades
             self.log_consent(session_id, "all", "deleted", c)
+
+    # host funnel, retention and reminders
+    def funnel(self) -> list[dict]:
+        with self._conn() as c:
+            rows = c.execute(
+                "select s.event_id, count(*) as started, "
+                "count(*) filter (where (s.state->>'answers_confirmed')::boolean) as finished, "
+                "count(*) filter (where jsonb_array_length(coalesce(s.state->'questions', '[]'::jsonb)) > 0) as asked, "
+                "count(b.session_id) as booked, "
+                "count(*) filter (where c.session_id is not null and b.session_id is null) as emailed "
+                "from sessions s left join bookings b using (session_id) left join contacts c using (session_id) "
+                "group by s.event_id order by started desc").fetchall()
+        return [dict(r) for r in rows]
+
+    def purge_unbooked(self, older_than: datetime) -> int:
+        with self._conn() as c:
+            cur = c.execute(
+                "delete from sessions s where s.created_at < %s "
+                "and not exists (select 1 from contacts c where c.session_id = s.session_id) "
+                "and not exists (select 1 from bookings b where b.session_id = s.session_id)", (older_than,))
+            return cur.rowcount
+
+    def bookings(self) -> list[tuple[str, str]]:
+        with self._conn() as c:
+            return [(r["session_id"], r["slot"]) for r in c.execute("select session_id, slot from bookings")]
+
+    def claim_reminder(self, session_id: str, kind: str) -> bool:
+        with self._conn() as c:
+            r = c.execute("insert into reminders (session_id, kind) values (%s, %s) on conflict do nothing "
+                          "returning session_id", (session_id, kind)).fetchone()
+        return r is not None

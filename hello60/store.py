@@ -29,6 +29,9 @@ class Session:
     booking: dict | None = None                               # slot, mode (no contact details here)
     consent_at: datetime | None = None
     discovery: list[dict] = field(default_factory=list)       # coach questions and answers, in their words
+    lang: str = "en"                                          # "hinglish" once they type Hindi in Latin script
+    cues: list[str] = field(default_factory=list)             # themes they raised in their own words, in order
+    quotes: dict[str, str] = field(default_factory=dict)      # cue -> the short phrase they used for it
 
 
 @dataclass
@@ -54,6 +57,10 @@ class Repo(Protocol):
     def brief(self, brief_id: str) -> dict: ...
     def delete_person(self, session_id: str) -> None: ...
     def ping(self) -> None: ...
+    def funnel(self) -> list[dict]: ...
+    def purge_unbooked(self, older_than: datetime) -> int: ...
+    def bookings(self) -> list[tuple[str, str]]: ...
+    def claim_reminder(self, session_id: str, kind: str) -> bool: ...
 
 
 class MemoryRepo:
@@ -63,6 +70,7 @@ class MemoryRepo:
         self._b: dict[str, dict] = {}
         self.consent_log: list[dict] = []     # session id, purpose, action, time; no personal data
         self._slots: dict[str, str] = {}      # slot iso -> session id
+        self._reminders: set[tuple[str, str]] = set()
 
     def ping(self) -> None:
         return None
@@ -122,6 +130,40 @@ class MemoryRepo:
         self.log_consent(session_id, "all", "deleted")
         for bid in [k for k, b in self._b.items() if b["session_id"] == session_id]:
             self._b.pop(bid)
+
+
+    # host funnel, retention and reminders
+    def funnel(self) -> list[dict]:
+        out: dict[str, dict] = {}
+        for s in self._s.values():
+            row = out.setdefault(s.event_id, {"event_id": s.event_id, "started": 0, "finished": 0, "asked": 0,
+                                              "booked": 0, "emailed": 0})
+            row["started"] += 1
+            row["finished"] += s.answers_confirmed
+            row["asked"] += bool(s.questions)
+            row["booked"] += s.session_id in self._slots.values()
+            row["emailed"] += s.session_id in self._c and s.session_id not in self._slots.values()
+        return sorted(out.values(), key=lambda r: -r["started"])
+
+    def purge_unbooked(self, older_than: datetime) -> int:
+        """Drop sessions with no booking and no contact, older than the cut-off."""
+        old = [k for k, s in self._s.items() if s.created_at < older_than and k not in self._c
+               and k not in self._slots.values()]
+        for k in old:
+            self._s.pop(k)
+            for bid in [b for b, v in self._b.items() if v["session_id"] == k]:
+                self._b.pop(bid)
+        return len(old)
+
+    def bookings(self) -> list[tuple[str, str]]:
+        return [(sid, slot) for slot, sid in self._slots.items()]
+
+    def claim_reminder(self, session_id: str, kind: str) -> bool:
+        """True once per session and kind, so a reminder is never sent twice."""
+        if (session_id, kind) in self._reminders:
+            return False
+        self._reminders.add((session_id, kind))
+        return True
 
 
 def _make_repo() -> Repo:

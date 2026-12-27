@@ -4,12 +4,18 @@ The questions come from knowledge/planning.yaml (six-step process, planning area
 to ask is chosen by signals computed from the calculators, so a person whose cash is short is asked about
 cash first, and a person with a gap to their stop age is asked which trade-off feels easier.
 
+It also follows the person: themes they raise in their own words (a child, a home, parents, a wedding, a
+business, job worries, market falls, stopping early) are picked up as cues from their questions and coach
+answers, played back in their words, and the matching question is asked next. If they type Hindi in Latin
+script, the coach answers in Hinglish.
+
 What the coach does not do: state facts, give numbers it did not get from the calculators, name products, or
 call a model. Answers are stored in the person's own words (PII redacted) and go only to the host's brief.
 The loop is bounded by coach_max_turns, and the person can skip any question.
 """
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 
 import yaml
@@ -37,6 +43,54 @@ def knowledge() -> dict:
 @lru_cache
 def library() -> dict:
     return yaml.safe_load((settings.ROOT / "knowledge" / "library.yaml").read_text(encoding="utf-8"))
+
+
+# Common Hindi words typed in Latin script. Two or more in one message means the person writes Hinglish.
+HINGLISH = frozenset(["hai", "hain", "kya", "kaise", "kitna", "kitne", "kitni", "mera", "meri", "mere", "mujhe", "hum", "humein", "aap", "aapka", "apna", "apni", "nahi", "nahin", "bhi", "aur", "ya", "toh", "to", "ki", "ka", "ke", "ko", "se", "mein", "par", "chahiye", "chahta", "chahti", "karna", "karte", "kar", "raha", "rahi", "paisa", "paise", "bachana", "bachat", "ghar", "beti", "beta", "bachche", "shaadi", "naukri", "kab", "abhi", "bahut", "thoda", "zyada", "kuch", "sab", "wala", "wali", "lagta", "lagega", "hoga", "hogi", "tha", "thi"])
+QUOTE_WORDS = 8
+
+
+def is_hinglish(text: str) -> bool:
+    words = re.findall(r"[a-z]+", text.lower())
+    return sum(w in HINGLISH for w in words) >= 2 and not re.search(r"[\u0900-\u097f]", text)
+
+
+def find_cues(text: str) -> list[tuple[str, str]]:
+    """Themes in their words: (cue id, the short phrase around the word they used)."""
+    low = text.lower()
+    found = []
+    for cid, c in (knowledge().get("cues") or {}).items():
+        for w in c["words"]:
+            m = re.search(rf"\b{re.escape(w)}\b", low)
+            if m:
+                found.append((cid, _phrase(text, m.start(), m.end())))
+                break
+    return found
+
+
+def _phrase(text: str, start: int, end: int) -> str:
+    """A few of their own words around the match, for playing back."""
+    before = text[:start].split()[-3:]
+    after = text[end:].split()[:QUOTE_WORDS - 4]
+    words = before + [text[start:end]] + after
+    return " ".join(words).strip(" .,!?;:").strip()
+
+
+def notice(s: Session, text: str) -> None:
+    """Called with anything the person types in their own words: language and themes are remembered."""
+    if not text:
+        return
+    if is_hinglish(text):
+        s.lang = "hinglish"
+    for cid, quote in find_cues(text):
+        if cid not in s.cues:
+            s.cues.append(cid)
+            s.quotes[cid] = quote
+
+
+def _text(q: dict, s: Session) -> str:
+    t = q.get("text_hinglish") if s.lang == "hinglish" and q.get("text_hinglish") else q["text"]
+    return t.format(stop_age=s.person.stop_age)
 
 
 def signals(s: Session) -> set[str]:
@@ -85,14 +139,28 @@ def signals(s: Session) -> set[str]:
     return out
 
 
-def reflect(s: Session) -> str:
-    """Say back what they told us, with their own confirmed numbers, before asking."""
+def reflect(s: Session, cue: str | None = None) -> str:
+    """Say back what they told us, with their own confirmed numbers or their own words, before asking."""
     p = s.person
+    hi = s.lang == "hinglish"
+    if cue and s.quotes.get(cue):
+        said = s.quotes[cue]
+        return f'Aapne kaha "{said}". Yeh note kar liya.' if hi else f'You said "{said}". I\'ve noted that.'
     if not s.discovery:
+        if hi:
+            return (f"Aap {p.age} ke hain, ghar ka kharcha lagbhag {words_inr(p.monthly_spend)} mahina, bachat "
+                    f"lagbhag {words_inr(p.monthly_saving)} mahina, aur {p.stop_age} par kaam chhodne ka option chahiye.")
         return (f"You're {p.age}, your home runs on about {words_inr(p.monthly_spend)} a month, you save about "
                 f"{words_inr(p.monthly_saving)} a month, and you'd like the choice to stop working at {p.stop_age}.")
     last = s.discovery[-1]
-    return "No problem, we can leave that one." if last["skipped"] else "Thank you, that helps."
+    if last["skipped"]:
+        return "Koi baat nahi, woh chhod dete hain." if hi else "No problem, we can leave that one."
+    return "Shukriya, isse madad milti hai." if hi else "Thank you, that helps."
+
+
+def _cue_questions(s: Session, asked: set[str]) -> list[tuple[str, dict]]:
+    cues = knowledge().get("cues") or {}
+    return [(cid, cues[cid]["question"]) for cid in s.cues if cid in cues and cues[cid]["question"]["id"] not in asked]
 
 
 def next_question(s: Session) -> dict:
@@ -101,25 +169,48 @@ def next_question(s: Session) -> dict:
     asked = {d["question_id"] for d in s.discovery}
     if len(s.discovery) >= max_turns:
         return {"done": True, "turn": len(s.discovery), "max_turns": max_turns,
-                "reflect": f"Thank you. I've noted your answers for {settings.active_profile()['host_noun']}."}
+                "reflect": (f"Shukriya. Aapke jawab {settings.active_profile()['host_noun']} ke liye note kar liye."
+                            if s.lang == "hinglish" else
+                            f"Thank you. I've noted your answers for {settings.active_profile()['host_noun']}.")}
+    base = {"turn": len(s.discovery) + 1, "max_turns": max_turns, "skippable": True, "done": False}
+    follow = _cue_questions(s, asked)
+    if follow:                                    # what they raised themselves comes first
+        cid, q = follow[0]
+        area = k["cues"][cid]["area"]
+        return {**base, "question_id": q["id"], "area": area, "kind": q["kind"], "reflect": reflect(s, cid),
+                "text": _text(q, s), "because": k["cues"][cid]["label"]}
     have = signals(s)
     for q in k["questions"]:
         if q["id"] not in asked and q["signal"] in have:
-            return {"done": False, "question_id": q["id"], "area": q["area"], "kind": q["kind"],
-                    "reflect": reflect(s), "text": q["text"].format(stop_age=s.person.stop_age),
-                    "turn": len(s.discovery) + 1, "max_turns": max_turns, "skippable": True}
-    return {"done": True, "turn": len(s.discovery), "max_turns": max_turns, "reflect": "Thank you."}
+            return {**base, "question_id": q["id"], "area": q["area"], "kind": q["kind"],
+                    "reflect": reflect(s), "text": _text(q, s)}
+    return {"done": True, "turn": len(s.discovery), "max_turns": max_turns,
+            "reflect": "Shukriya." if s.lang == "hinglish" else "Thank you."}
+
+
+def _find_question(question_id: str) -> tuple[dict, str] | None:
+    k = knowledge()
+    for q in k["questions"]:
+        if q["id"] == question_id:
+            return q, q["area"]
+    for c in (k.get("cues") or {}).values():
+        if c["question"]["id"] == question_id:
+            return c["question"], c["area"]
+    return None
 
 
 def record(s: Session, question_id: str, answer: str | None, skipped: bool) -> dict:
-    q = next((x for x in knowledge()["questions"] if x["id"] == question_id), None)
-    if q is None:
+    found = _find_question(question_id)
+    if found is None:
         raise KeyError(question_id)
+    q, area = found
     if any(d["question_id"] == question_id for d in s.discovery):
         raise ValueError("already answered")
     text = "" if skipped or not answer else redact_pii(answer.strip()[:ANSWER_MAX])
     flagged = bool(text) and looks_like_injection(text)
-    s.discovery.append({"question_id": q["id"], "area": q["area"], "kind": q["kind"],
+    if text and not flagged:
+        notice(s, text)
+    s.discovery.append({"question_id": q["id"], "area": area, "kind": q["kind"],
                         "question": q["text"].format(stop_age=s.person.stop_age),
                         "answer": "(removed: read like instructions to the tool)" if flagged else text,
                         "skipped": skipped or not text, "why": q["why"]})

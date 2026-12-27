@@ -362,3 +362,19 @@ rules:
   text: 'When savings already cover life to 90 at low returns, the work shifts from growing money to protecting
     it: steady income, health costs and passing it on.'
   source: Hello60 method
+- id: R-TAX-EQUITY-LTCG
+  text: Long-term gains on equity shares and equity funds held over a year are taxed at 12.5% above Rs 1.25 lakh of
+    gains in a financial year.
+  source: Income-tax Act, 1961, section 112A, as amended by the Finance (No. 2) Act, 2024
+  source_url: https://www.incometaxindia.gov.in/w/section-112a-65
+  type: regulation
+  status: draft
+  check_next: Confirm the rate and exemption under the Income-tax Act, 2025 (in force from April 2026) and later
+    budgets before turning on the after-tax view.
+- id: R-TAX-DEBT-SLAB
+  text: Gains on FDs, and on debt funds bought from April 2023, are taxed at the person's income-tax slab rate.
+    Hello60's after-tax view assumes 20%.
+  source: Hello60 assumption, to be checked against section 50AA (Finance Act, 2023) and the Income-tax Act, 2025
+  type: assumption
+  status: draft
+  check_next: Confirm the rule and whether 20% is a fair middle slab for the target audience under the new regime.

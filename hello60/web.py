@@ -24,7 +24,8 @@ EVENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff",
-           "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+           "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+           "Permissions-Policy": "microphone=(self), camera=(), geolocation=(), payment=()"}
 
 
 def _boot(event_id: str) -> dict:

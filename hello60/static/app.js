@@ -20,11 +20,21 @@
   const fresh = () => ({
     sid: null, step: "intro", log: [], a: { age: "", spend: "", spendPeriod: "month", save: "", savePeriod: "month", saved: "", stop: "", equity: null },
     readback: null, sixty: null, pendingQ: [], asked: 0, coach: null, coachDone: false,
-    mc: {}, mcAt: 0, checked: false, book: {}, booked: null, sample: null, editing: false,
+    mc: {}, mcAt: 0, checked: false, book: {}, booked: null, sample: null, editing: false, savedAt: 0,
   });
+  // Kept on this phone for 7 days, so closing the tab or the browser loses nothing. Nothing personal is in it
+  // beyond what they typed here, and "Delete my answers" or "Start over" clears it at once.
+  const KEEP_MS = 7 * 24 * 3600 * 1000;
+  const store = (() => { try { localStorage.setItem("hello60:t", "1"); localStorage.removeItem("hello60:t"); return localStorage; } catch { return sessionStorage; } })();
   let S = load();
-  function load() { try { return Object.assign(fresh(), JSON.parse(sessionStorage.getItem(KEY)) || {}); } catch { return fresh(); } }
-  function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ } }
+  function load() {
+    try {
+      const d = JSON.parse(store.getItem(KEY)) || sessionStorage.getItem(KEY) && JSON.parse(sessionStorage.getItem(KEY)) || {};
+      if (d.savedAt && Date.now() - d.savedAt > KEEP_MS) { store.removeItem(KEY); return fresh(); }
+      return Object.assign(fresh(), d);
+    } catch { return fresh(); }
+  }
+  function save() { try { S.savedAt = Date.now(); store.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ } }
 
   // ---------- helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -48,6 +58,7 @@
   const ICON = {
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
     menu: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   };
 
   // ---------- reading what people type (static/parse.js, unit-tested with node) ----------
@@ -96,10 +107,31 @@
       <form class="composer" id="composer" autocomplete="off">
         <label class="sr" for="say">Your message</label>
         <textarea id="say" rows="1" maxlength="500" placeholder="Type here" enterkeyhint="send"></textarea>
+        <button class="mic" type="button" id="mic" aria-label="Speak instead of typing" aria-pressed="false" hidden>${ICON.mic}</button>
         <button class="send" type="submit" aria-label="Send">${ICON.send}</button>
       </form>
     </div>`;
   const log = $("#log"), replies = $("#replies"), say = $("#say"), composer = $("#composer"), dock = $("#dock");
+
+  // ---------- speak instead of type (where the browser can; the words land in the box to check before sending) ----------
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = $("#mic");
+  if (Speech) {
+    mic.hidden = false;
+    let rec = null;
+    const stop = () => { rec?.stop(); rec = null; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); };
+    mic.addEventListener("click", () => {
+      if (rec) return stop();
+      rec = new Speech();
+      rec.lang = "en-IN"; rec.interimResults = true; rec.maxAlternatives = 1;
+      const before = say.value ? say.value.trimEnd() + " " : "";
+      rec.onresult = (e) => { say.value = before + [...e.results].map((r) => r[0].transcript).join(" "); say.dispatchEvent(new Event("input")); };
+      rec.onerror = (e) => { stop(); if (e.error === "not-allowed") bot("I can't use the microphone here. Typing works just as well.", { kind: "quiet" }); };
+      rec.onend = () => { stop(); say.focus({ preventScroll: true }); };
+      mic.classList.add("on"); mic.setAttribute("aria-pressed", "true");
+      try { rec.start(); } catch { stop(); }
+    });
+  }
 
   const fitDock = () => document.documentElement.style.setProperty("--dock", dock.offsetHeight + "px");
   if (window.visualViewport) {          // keep the composer above the on-screen keyboard (iOS does not resize the page)
@@ -156,6 +188,10 @@
   let busy = false;
   async function guard(fn) { busy = true; composer.classList.add("busy"); try { await fn(); } finally { busy = false; composer.classList.remove("busy"); } }
   async function oops(err, retry) {
+    if (err.status === 404 && /session not found/i.test(err.message)) {     // removed on our side (deleted, or kept past 30 days)
+      await bot("That conversation is no longer on our side, so let's start a fresh one.", { kind: "warn" });
+      return chips([{ label: "Start again", primary: true, say: false, go: () => restart() }]);
+    }
     await bot(err.message, { kind: "warn" });
     if (retry) chips([{ label: "Try again", say: false, go: () => guard(retry) }]);
   }
@@ -348,8 +384,29 @@
     if (!S.checked) list.push({ label: `${BOOT.check_name} (2 min)`, go: () => guard(startCheck) });
     list.push(S.booked ? { label: "My booking", go: () => guard(async () => { card("booked", S.booked); menu(true); }) }
       : { label: `Book a free call with ${first}`, primary: true, go: () => guard(startBooking) });
+    if (S.sixty) list.push({ label: "Share with family", say: false, go: () => guard(shareFamily) });
     chips(list);
   }
+  // ---------- share with family: money decisions are usually made together ----------
+  function shareText() {
+    const a = S.sixty.sixty_a, goal = S.sixty.stop_age;
+    const link = location.origin + "/e/" + encodeURIComponent(BOOT.event_id);
+    return `I tried Hello60 at ${first}'s money talk. If I keep saving as I do now, at 60 I may have about ${words(roundish(a.low))} to ${words(roundish(a.high))} in today's money. I'd like the choice to stop work at ${goal}. Can we look at it together? Try yours: ${link}`;
+  }
+  async function shareFamily() {
+    const text = shareText();
+    // the share sheet must open inside the tap itself, so it starts before any message is drawn
+    const shared = navigator.share ? navigator.share({ text }).then(() => true, () => false) : Promise.resolve(false);
+    await bot("Here's a message you can send. It has your range and goal, nothing else. You choose who sees it.");
+    push({ who: "bot", text, kind: "quiet" });
+    if (await shared) return menu(true);
+    chips([
+      { label: "Send on WhatsApp", primary: true, say: false, go: () => { window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener"); menu(true); } },
+      { label: "Copy the message", say: false, go: async () => { try { await navigator.clipboard.writeText(text); await bot("Copied.", { kind: "quiet" }); } catch { await bot("Press and hold the message above to copy it.", { kind: "quiet" }); } menu(true); } },
+      { label: "Back", say: false, go: () => menu(true) },
+    ]);
+  }
+
   async function topics() {
     await bot("People often ask these:");
     chips([...BOOT.topics.map((t) => ({ label: t.title, go: () => guard(() => askQuestion(t.title, t.id)) })), { label: "Back", say: false, go: () => menu(true) }], { wide: true });

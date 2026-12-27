@@ -35,3 +35,11 @@ create table if not exists consent_log (
   purpose    text not null,
   action     text not null check (action in ('given','withdrawn','deleted')),
   at         timestamptz not null default now());
+
+create table if not exists reminders (    -- one row per sent reminder: the primary key stops double sends
+  session_id text not null references sessions(session_id) on delete cascade,
+  kind       text not null,
+  sent_at    timestamptz not null default now(),
+  primary key (session_id, kind));
+
+create index if not exists sessions_created on sessions(created_at);

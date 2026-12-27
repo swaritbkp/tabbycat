@@ -64,7 +64,25 @@ class Question(BaseModel):
     kind: Literal["situation", "problem", "implication", "need_payoff"]
     signal: str
     text: str
+    text_hinglish: str | None = None
     why: str
+
+
+class CueQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(pattern=r"^Q-CUE-[A-Z0-9-]+$")
+    kind: Literal["situation", "problem", "implication", "need_payoff"]
+    text: str
+    text_hinglish: str
+    why: str
+
+
+class Cue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str
+    area: str
+    words: list[str] = Field(min_length=1)
+    question: CueQuestion
 
 
 class Concept(BaseModel):
@@ -126,6 +144,9 @@ def problems() -> list[str]:
                 out.append(f"planning/{q['id']}: unknown area {q['area']}")
             if q["signal"] not in SIGNALS:
                 out.append(f"planning/{q['id']}: unknown signal {q['signal']}")
+    for cid, c in (pl.get("cues") or {}).items():
+        if check(Cue, c, f"planning/cues/{cid}") and c["area"] not in areas:
+            out.append(f"planning/cues/{cid}: unknown area {c['area']}")
     out += [f"planning/meeting_questions: unknown signal {k}" for k in pl["meeting_questions"]
             if k not in SIGNALS | {"tax"}]
 

@@ -57,4 +57,5 @@ MODEL_FALLBACKS = tuple(m for m in os.getenv("HELLO60_MODEL_FALLBACKS", "").spli
 DATABASE_URL = os.getenv("DATABASE_URL", "")          # empty = in-memory store
 HOST_NAME = os.getenv("HELLO60_HOST_NAME", "Neha Sharma")         # demo host
 HOST_REG_NO = os.getenv("HELLO60_HOST_REG_NO", "000000")      # placeholder for the demo
+AFTER_TAX = os.getenv("HELLO60_AFTER_TAX") == "1"     # draft after-tax view; off until the tax rules are verified
 SMTP_URL = os.getenv("HELLO60_SMTP_URL", "")          # empty = print emails to the console

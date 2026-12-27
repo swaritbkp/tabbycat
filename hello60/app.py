@@ -18,8 +18,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from . import brief as brief_mod
-from . import calc, coach, followup, ics, second_look, settings, slots, topics
+from . import calc, coach, followup, ics, second_look, settings, slots, topics, upkeep
 from .engine import run_planning_engine
+from .guard import looks_like_injection, redact_pii
 from .limits import MAX_QUESTIONS, AbuseLimits, bad_json_is_400
 from .llm import current_session
 from .money import parse_money, to_monthly
@@ -48,7 +49,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.7.0")
+app = FastAPI(title="Hello60", version="0.8.0", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
@@ -202,6 +203,7 @@ def confirm(session_id: str):
                     freedom_step_up_earliest=r["freedom_step_up"]["high"],
                     freedom_step_up_latest=r["freedom_step_up"]["low"], freedom_step_up_mid=r["freedom_step_up"]["mid"],
                     age=s.person.age, stop_age=s.person.stop_age, gap_today=r["gap"]["gap_today"], extra_monthly=r["gap"]["extra_monthly"],
+                    sixty_after_tax=rng(calc.sixty_after_tax(s.person)) if settings.AFTER_TAX else None,
                     caveat=CAVEAT + " " + calc.assumptions_summary(s.person))
 
 
@@ -220,6 +222,8 @@ def question(session_id: str, body: QuestionIn):
     finally:
         current_session.reset(token)
     with step("save_question"):
+        if not looks_like_injection(body.text):
+            coach.notice(s, redact_pii(body.text))           # their themes and language steer the coach
         s.questions.append({"text": body.text, "topic": ans.topic, "yours": ans.yours.text if ans.yours else None})
         REPO.save(s)
     return ans

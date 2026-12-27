@@ -216,6 +216,31 @@ def sixty(p: Person, step_up: float = 0.0) -> dict:
     return {"id": "SIXTY_B" if step_up else "SIXTY_A", "low": vals["low"], "high": vals["high"], "mid": vals["mid"]}
 
 
+TAX = _A.get("tax", {})
+
+
+def paid_in(p: Person, years: int, step_up: float = 0.0) -> float:
+    """Everything they put in by then: savings so far plus every monthly saving (with any yearly step-up)."""
+    return p.savings_so_far + sum(12 * p.monthly_saving * (1 + step_up) ** y for y in range(max(years, 0)))
+
+
+def sixty_after_tax(p: Person, step_up: float = 0.0) -> dict:
+    """DRAFT (R-TAX-EQUITY-LTCG, R-TAX-DEBT-SLAB): Sixty less the tax if all of it were withdrawn at 60.
+    Cautious: one year's equity exemption only, debt gains at an assumed slab, EPF and PPF not treated as tax-free."""
+    target = max(SIXTY, p.age)
+    years = target - p.age
+    put_in = paid_in(p, years, step_up)
+    out = {}
+    for b in BANDS:
+        value = wealth_at(p, target, b, step_up)
+        gain = max(value - put_in, 0.0)
+        eq_gain, debt_gain = gain * eq(p), gain * (1 - eq(p))
+        tax = (max(eq_gain - TAX["equity_ltcg_exempt"], 0.0) * TAX["equity_ltcg_rate"]
+               + debt_gain * TAX["debt_slab_rate"])
+        out[b] = todays_rupees(value - tax, years)
+    return {"id": "SIXTY_TAX", "low": out["low"], "mid": out["mid"], "high": out["high"]}
+
+
 @_memo
 def freedom_age(p: Person, band: str, step_up: float = 0.0) -> int | None:
     for age in range(p.age + 1, FREEDOM_MAX_AGE + 1):
@@ -372,6 +397,7 @@ def debt_check(p: Person) -> dict:
 
 # Plain-words explanation behind the "explain this number" tap (calc id -> text). No personal data.
 EXPLAIN = {
+    "SIXTY_TAX": "Sixty less a cautious estimate of tax if everything were withdrawn at 60: equity gains above one year's exemption at 12.5%, other gains at an assumed 20% slab. Draft until the tax rules are checked.",
     "SIXTY_A": "What your savings so far and your monthly saving may grow to by 60, at low, middle and high returns, shown in today's rupees (divided by 6% inflation a year).",
     "SIXTY_B": "The same, if your monthly saving rises 10% every year, for example with pay rises.",
     "FREEDOM": "The earliest age at which, if you stop working then, your money may last to 90. Living costs rise 6% a year and health costs 10% a year, and the first five years after stopping are assumed to be poor for returns. Earliest uses high returns, latest uses low returns.",

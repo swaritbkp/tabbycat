@@ -19,6 +19,10 @@ def _brief(c):
     return sid, next(b for b in briefs if b["session_id"] == sid)
 
 
+def _signin(c):
+    assert c.post("/host/login", data={"token": "test-token"}, follow_redirects=False).status_code == 303
+
+
 def test_sign_in_required_and_wrong_token():
     c = _client()
     assert "Host token" in c.get("/host").text
@@ -31,7 +35,7 @@ def test_read_edit_send():
     _, b = _brief(c)
     r = c.post("/host/login", data={"token": "test-token"}, follow_redirects=False)
     assert r.status_code == 303 and "httponly" in r.headers["set-cookie"].lower()
-    c.cookies.set("hello60_host", "test-token")
+    assert "test-token" not in r.headers["set-cookie"]          # the cookie never carries the token
     page = c.get("/host").text
     assert "how much term insurance do I need" in page and "[GAP]" in page
     assert "Approve and send" in page and "AMFI-registered" in page
@@ -46,7 +50,7 @@ def test_read_edit_send():
 def test_warns_on_new_numbers_and_forbidden_words():
     c = _client()
     _, b = _brief(c)
-    c.cookies.set("hello60_host", "test-token")
+    _signin(c)
     r = c.post(f"/host/briefs/{b['brief_id']}/send",
                data={"answer_text": "My advice: you will get 15% returns."}, follow_redirects=False)
     assert r.status_code == 200 and "did not calculate" in r.text and "advice" in r.text
@@ -58,3 +62,45 @@ def test_warns_on_new_numbers_and_forbidden_words():
 def test_non_ascii_token_is_401_not_500():
     c = _client()
     assert c.post("/host/login", data={"token": "पासवर्ड"}).status_code == 401
+
+
+def test_raw_token_or_expired_cookie_is_not_a_session():
+    from hello60 import dashboard
+    c = _client()
+    c.cookies.set("hello60_host", "test-token")
+    assert "Host token" in c.get("/host").text
+    old = dashboard._cookie_value(now=0)                       # expired long ago
+    assert not dashboard._ok(old) and dashboard._ok(dashboard._cookie_value())
+    good = dashboard._cookie_value()
+    os.environ["HELLO60_HOST_TOKEN"] = "rotated"
+    try:
+        assert not dashboard._ok(good)                         # changing the token signs everyone out
+    finally:
+        os.environ["HELLO60_HOST_TOKEN"] = "test-token"
+
+
+def test_funnel_and_call_first_order():
+    c = _client()
+    cold = c.post("/sessions/demo/arjun").json()["session_id"]
+    c.post(f"/sessions/{cold}/email", json={"email": "cold@example.com", "consent": True})
+    warm = c.post("/sessions/demo/arjun").json()["session_id"]
+    c.post(f"/sessions/{warm}/question", json={"text": "how do I plan for my daughter's college"})
+    slot = c.get("/slots").json()["slots"][0]
+    assert c.post(f"/sessions/{warm}/booking", json={"slot_iso": slot, "mode": "call", "name": "W",
+                                                       "email": "warm@example.com", "consent": True}).status_code == 200
+    _signin(c)
+    page = c.get("/host").text
+    assert "Your events" in page and "Booked rate" in page and "Call these first" in page
+    assert "booked a meeting" in page and "raised a child" in page
+    from hello60 import dashboard
+    assert dashboard.call_first(warm)[0] > dashboard.call_first(cold)[0]
+
+
+def test_poster_has_qr_and_event_link():
+    c = _client()
+    assert c.get("/host/poster/jan10", follow_redirects=False).status_code == 303   # signed out
+    _signin(c)
+    r = c.get("/host/poster/jan10-ludhiana")
+    assert r.status_code == 200 and "<svg" in r.text and "/e/jan10-ludhiana" in r.text
+    assert c.get("/host/poster/bad%20id").status_code == 404
+    assert c.get("/host/poster?event_id=new-talk", follow_redirects=False).headers["location"] == "/host/poster/new-talk"

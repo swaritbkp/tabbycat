@@ -62,7 +62,7 @@ async def main():
         await pg.click("[data-act=stepup]")
         await tap("Sure"); await pg.wait_for_selector(".lbl")
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
-        await type_("I want to retire early and travel"); await pg.wait_for_timeout(1500)
+        await type_("I want to retire early and travel"); await bot_says('You said "', timeout=10000)   # follows their words
         await tap("Skip this one"); await pg.wait_for_timeout(1500)
         if await pg.locator(".qr", has_text="Skip this one").count():
             await tap("Skip this one")
@@ -87,6 +87,12 @@ async def main():
         await pg.wait_for_selector(".card.booked", timeout=10000); await bot_says("confirmation is on its way")
         await shot("c4-booked")
         await pg.reload(); await pg.wait_for_selector(".card.booked")                               # a refresh keeps the chat
+        await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
+        await tap("Share with family"); await bot_says("Here's a message you can send")
+        await pg.wait_for_selector(".qr >> text=Send on WhatsApp"); await tap("Back")
+        pg2 = await ctx.new_page(); await pg.close()                                                # closing the tab keeps it too
+        pg2.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
+        await pg2.goto(BASE + "/e/talk-dec30"); await pg2.wait_for_selector(".card.booked")
         if AXE:                                     # a separate context: axe is injected, which the page's CSP would block
             actx = await b.new_context(viewport={"width": 390, "height": 844}, bypass_csp=True, reduced_motion="reduce")
             apg = await actx.new_page()

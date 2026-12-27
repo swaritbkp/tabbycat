@@ -57,108 +57,126 @@ questions:
     kind: problem
     signal: negative_surplus          # spend + EMIs + saving above take-home
     text: "When the money runs short in a month, where does the extra usually come from?"
+    text_hinglish: "Jab mahine mein paise kam pad jaate hain, toh extra paisa usually kahan se aata hai?"
     why: "Their numbers add up to more than their take-home pay. The budget comes before any investment."
   - id: Q-EMI-LOAD
     area: cash_flow
     kind: problem
     signal: emi_heavy                 # EMIs above 40% of take-home
     text: "Which of your loans or card dues feels heaviest each month, and why?"
+    text_hinglish: "Kaunsa loan ya card ka bill har mahine sabse bhaari lagta hai, aur kyun?"
     why: "EMIs take a large share of their pay. Costly debt usually comes before new investing."
   - id: Q-START
     area: goals
     kind: need_payoff
     signal: zero_savings
     text: "What would make it easier to set aside a fixed amount each payday?"
+    text_hinglish: "Har salary par ek fixed amount alag rakhna kis cheez se aasaan ho jayega?"
     why: "They are starting from little or no savings. A habit matters more than the amount."
   - id: Q-CASH-SHORT
     area: cash_flow
     kind: implication
     signal: emergency_short          # liquid cash given and below six months of spend plus EMIs
     text: "If your income stopped for a few months, how would your family manage the bills?"
+    text_hinglish: "Agar kuch mahine income ruk jaaye, toh ghar ke bills kaise chalenge?"
     why: "Their cash is below six months of spending. Their answer shows how real that risk feels to them."
   - id: Q-INCOME-LUMPY
     area: cash_flow
     kind: situation
     signal: variable_income
     text: "How do you manage the months when your income is lower than usual?"
+    text_hinglish: "Jin mahino mein income kam hoti hai, unhe aap kaise manage karte hain?"
     why: "Their income varies. A larger buffer and a base saving they can keep in lean months fit better."
   - id: Q-SINGLE-PARENT
     area: protection
     kind: implication
     signal: single_parent
     text: "Who would look after your children's needs if you couldn't work for a while?"
+    text_hinglish: "Agar aap kuch samay kaam na kar paayen, toh bachchon ki zarooratein kaun sambhalega?"
     why: "They raise children alone. Cover and a named guardian matter most."
   - id: Q-COVER-DEPENDANTS
     area: protection
     kind: implication
     signal: term_gap                  # dependants and a term cover gap
     text: "If something happened to you, who would depend on your income, and for how long?"
+    text_hinglish: "Agar aapko kuch ho jaaye, toh aapki income par kaun depend karta hai, aur kitne saal tak?"
     why: "Term cover looks short for their dependants. Let them say who it is for before any number."
   - id: Q-HEALTH-JOB
     area: protection
     kind: problem
     signal: health_employer_only      # health cover mostly from the employer
     text: "What would you do about health cover if you changed jobs or took a break from work?"
+    text_hinglish: "Agar aap job badlein ya break lein, toh health cover ka kya karenge?"
     why: "Most of their health cover comes from the employer and is tied to the job."
   - id: Q-ALREADY-FREE
     area: retirement
     kind: need_payoff
     signal: already_free
     text: "What would you like your money to do for you and your family, now that the basics look covered?"
+    text_hinglish: "Basics cover lagte hain. Ab aap chahenge ki aapka paisa aapke aur family ke liye kya kare?"
     why: "Their savings may already last to 90. The conversation is about protecting and using money, not growing it."
   - id: Q-AFTER-SALARY
     area: retirement
     kind: situation
     signal: age_55_plus
     text: "How do you picture your monthly income once your salary stops?"
+    text_hinglish: "Salary rukne ke baad aap apni monthly income kaise dekhte hain?"
     why: "They are 55 or older. Turning savings into steady income is the main job now."
   - id: Q-GOAL-MEANING
     area: goals
     kind: situation
     signal: always
     text: "What would stopping work at {stop_age} let you do that you can't do now?"
+    text_hinglish: "{stop_age} par kaam chhodne se aap kya kar paayenge jo abhi nahi kar paate?"
     why: "A goal in their own words is what keeps them saving. Use it in the meeting."
   - id: Q-GAP-FEEL
     area: retirement
     kind: need_payoff
     signal: goal_gap                  # gap at the chosen stop age
     text: "Which would feel easier for you: saving a bit more each month, or working a few more years?"
+    text_hinglish: "Aapke liye kya aasaan lagega: har mahine thoda zyada bachana, ya kuch saal aur kaam karna?"
     why: "They have a gap to their stop age. Their answer tells the host which option to explore first."
   - id: Q-STEP-UP
     area: goals
     kind: need_payoff
     signal: step_up_helps             # step-up moves the freedom age earlier
     text: "How does your pay usually grow each year, and how much of a raise could go to saving?"
+    text_hinglish: "Aapki salary har saal usually kitni badhti hai, aur raise ka kitna hissa saving mein ja sakta hai?"
     why: "A yearly step-up makes a large difference for them. This checks whether it is realistic."
   - id: Q-EXISTING
     area: goals
     kind: situation
     signal: always
     text: "Tell me a little about what you hold today, like PF, FDs, SIPs or policies. What made you choose them?"
+    text_hinglish: "Abhi aapke paas kya hai, jaise PF, FD, SIP ya policy? Inhe chunne ki wajah kya thi?"
     why: "People change only when they see real value. Start from what they already chose and why."
   - id: Q-INCOME-STEADY
     area: cash_flow
     kind: situation
     signal: near_stop
     text: "How steady do you expect your income to be over the next few years?"
+    text_hinglish: "Agle kuch saal aapki income kitni steady rahegi, aapko kya lagta hai?"
     why: "They are within ten years of their stop age. Income steadiness sets how much buffer and how much risk fit."
   - id: Q-NRI
     area: goals
     kind: situation
     signal: nri_returned
     text: "Which accounts or investments from your time abroad are still to be sorted out?"
+    text_hinglish: "Videsh waale samay ke kaunse accounts ya investments abhi sort karne baaki hain?"
     why: "They moved back to India. Residency and old accounts need a specialist before any change."
   - id: Q-WORRY
     area: goals
     kind: problem
     signal: always
     text: "What worries you most about money right now?"
+    text_hinglish: "Abhi paison ko lekar aapko sabse zyada kis baat ki chinta hai?"
     why: "The worry is usually the real reason they came to talk."
   - id: Q-NOMINEE
     area: estate
     kind: situation
     signal: has_dependants
     text: "Who is the nominee on your PF, bank account and investments today?"
+    text_hinglish: "Aaj aapke PF, bank account aur investments mein nominee kaun hai?"
     why: "A quick, practical check for anyone with dependants. Nothing to sell."
 
 # Conversation rules Hello60 follows and the host can see in the brief.
@@ -171,6 +189,51 @@ conversation:
   - "They can skip any question. Skipping is fine and goes in the brief as skipped."
 
 # SPIN questions the brief suggests for the host's first meeting, keyed by the same signals.
+# Cues: themes a person raises in their own words (coach answers and their questions). A cue makes the
+# coach ask the matching question next, so it follows what they said rather than a fixed order. Words are
+# matched whole, in English and in Hinglish typed in Latin script. Questions here never state facts.
+cues:
+  child:
+    label: "a child's education or future"
+    area: goals
+    words: [child, children, kid, kids, son, daughter, school, college, education, fees, beta, beti, bachcha, bachche, bachchon, bacche, padhai]
+    question: {id: Q-CUE-CHILD, kind: need_payoff, text: "You mentioned your child. What would you like to be ready for them, and by roughly when?", text_hinglish: "Aapne bachche ki baat ki. Unke liye kya taiyaar chahiye, aur lagbhag kab tak?", why: "They raised a child's future themselves. Goal amount and year come before any product."}
+  home:
+    label: "buying or paying for a home"
+    area: goals
+    words: [house, home, flat, apartment, plot, property, ghar, makaan, mortgage]
+    question: {id: Q-CUE-HOME, kind: situation, text: "You mentioned a home. Is that buying one, or paying off the one you have?", text_hinglish: "Aapne ghar ki baat ki. Naya lena hai, ya jo hai uska loan chukana hai?", why: "They raised a home. Buying and prepaying pull savings in different directions."}
+  parents:
+    label: "looking after parents"
+    area: protection
+    words: [parents, parent, mother, father, mom, dad, mummy, papa, maa, mata, pita, inlaws]
+    question: {id: Q-CUE-PARENTS, kind: implication, text: "You mentioned your parents. Do they depend on you for money or for health costs?", text_hinglish: "Aapne parents ki baat ki. Kya woh paison ya health kharche ke liye aap par depend karte hain?", why: "They raised parents. Parents' health cover and support change cover and cash needs."}
+  early:
+    label: "stopping work early"
+    area: retirement
+    words: [early, quit, sabbatical, chhodna, jaldi, "retire early", "early retirement"]
+    question: {id: Q-CUE-EARLY, kind: need_payoff, text: "You mentioned stopping early. Would you stop fully, or switch to work you enjoy that pays less?", text_hinglish: "Aapne jaldi kaam chhodne ki baat ki. Poori tarah rukna hai, ya kam paise waala pasand ka kaam karna hai?", why: "They raised stopping early. Part-time income changes how much they need saved."}
+  business:
+    label: "starting or growing a business"
+    area: cash_flow
+    words: [business, startup, shop, dukaan, dhanda, venture, freelance, consulting]
+    question: {id: Q-CUE-BUSINESS, kind: situation, text: "You mentioned a business. How much of your savings would you be comfortable putting into it?", text_hinglish: "Aapne business ki baat ki. Apni savings ka kitna hissa usmein lagana theek lagega?", why: "They raised a business. Business money and family safety money are best kept apart."}
+  job:
+    label: "job security"
+    area: cash_flow
+    words: [layoff, layoffs, fired, jobless, naukri, job, appraisal, increment]
+    question: {id: Q-CUE-JOB, kind: implication, text: "You mentioned your job. How many months could you manage comfortably between jobs?", text_hinglish: "Aapne job ki baat ki. Do jobs ke beech aap kitne mahine aaram se chala sakte hain?", why: "They raised job worries. The emergency buffer is the first answer to that worry."}
+  marriage:
+    label: "a wedding in the family"
+    area: goals
+    words: [wedding, marriage, shaadi, shadi, vivah]
+    question: {id: Q-CUE-WEDDING, kind: need_payoff, text: "You mentioned a wedding. Roughly when is it, and how much of it would you like to pay from savings?", text_hinglish: "Aapne shaadi ki baat ki. Lagbhag kab hai, aur kitna kharcha savings se karna chahenge?", why: "They raised a wedding. A dated goal needs safer money as the date gets close."}
+  market:
+    label: "worry about markets"
+    area: goals
+    words: [crash, fall, falling, loss, losses, volatile, volatility, risky, risk, girna, nuksaan, ghaata]
+    question: {id: Q-CUE-MARKET, kind: problem, text: "You mentioned market falls. What did you do the last time the market dropped sharply?", text_hinglish: "Aapne market girne ki baat ki. Pichhli baar jab market tezi se gira, tab aapne kya kiya?", why: "They raised fear of losses. What they did last time says more than any risk form."}
+
 meeting_questions:
   negative_surplus: "Which costs could you comfortably cut, if we looked at a month together?"
   already_free: "What would give you peace of mind about this money for the next thirty years?"

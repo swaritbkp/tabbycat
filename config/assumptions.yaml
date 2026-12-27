@@ -51,3 +51,12 @@ metro_cities: [mumbai, delhi, new delhi, bengaluru, bangalore, chennai, kolkata,
                gurugram, gurgaon, noida, navi mumbai, thane]
 tier2_cities: [indore, lucknow, ludhiana, chandigarh, jaipur, kochi, coimbatore, nagpur, surat, vadodara, bhopal,
                visakhapatnam, mohali, panchkula, bhubaneswar, mysuru, nashik, dehradun]
+
+# After-tax view (DRAFT, off by default; turn on with HELLO60_AFTER_TAX=1 once rules R-TAX-EQUITY-LTCG and
+# R-TAX-DEBT-SLAB are verified). A simple, cautious estimate of tax due if everything were withdrawn at 60:
+# equity gains above one year's exemption at the long-term rate, other gains at an assumed slab rate.
+# EPF and PPF are tax-free on withdrawal and would make the real tax lower; the estimate ignores that.
+tax:
+  equity_ltcg_rate: 0.125
+  equity_ltcg_exempt: 125000
+  debt_slab_rate: 0.20
