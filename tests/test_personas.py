@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from hello60 import calc, coach
-from hello60.money import words_inr
 from hello60.store import Session
 
 PEOPLE = json.loads((Path(__file__).parent.parent / "demo/personas.json").read_text())["attendees"]
@@ -22,10 +21,9 @@ def build(x):
 
 @pytest.mark.parametrize("x", PEOPLE, ids=[x["id"] for x in PEOPLE])
 def test_outputs_match_code(x):
-    p = build(x)
-    a, g = calc.sixty(p), calc.gap_to_goal(p)
-    assert x["outputs"]["sixty_a"] == f"{words_inr(a['low'])} to {words_inr(a['high'])}"
-    assert x["outputs"]["extra_monthly"] == words_inr(g["extra_monthly"])
+    from hello60.persona_outputs import outputs
+    for k, v in outputs(x).items():
+        assert x["outputs"].get(k) == v, (x["id"], k)
 
 
 def signals(pid):

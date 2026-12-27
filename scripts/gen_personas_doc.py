@@ -6,8 +6,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from hello60.money import words_inr
+from hello60.persona_outputs import outputs
 
 d = json.loads((ROOT / "demo/personas.json").read_text())
+for x in d["attendees"]:                       # outputs always come from the calculators, never typed by hand
+    keep = {k: v for k, v in x.get("outputs", {}).items() if k not in outputs(x) and k != "already_free"}
+    x["outputs"] = {**outputs(x), **keep}
+(ROOT / "demo/personas.json").write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 doc = ROOT / "docs/PERSONAS.md"
 hosts = doc.read_text().split("## Hosts", 1)[1]
 core = [x for x in d["attendees"] if not x["segment"].startswith("edge")]

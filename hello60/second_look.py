@@ -20,11 +20,17 @@ def build(p: calc.Person) -> list[LookItem]:
     def rv(text, cites):
         review.append(LookItem(list="review", text=text, cites=cites))
 
+    def dk(text, cites=("R-ADVISER-ONLY",)):       # what we don't know yet: said plainly, never guessed
+        ask.append(LookItem(list="ask", text=text, cites=list(cites)))
+
     d = calc.debt_check(p)
-    if d["negative_surplus"]:
-        rv(f"Your spending, EMIs and saving add up to about {words_inr(-d['surplus'])} a month more than your "
+    if d["no_income"]:
+        dk(f"You said your take-home pay is zero right now, so I haven't sized EMIs or saving against pay. "
+           f"{host.capitalize()} can go through how to manage this stretch with you.", ["DEBT", "R-ADVISER-ONLY"])
+    elif d["negative_surplus"]:
+        rv(f"Your spending and saving add up to about {words_inr(-d['surplus'])} a month more than your "
            "take-home pay. It's worth sorting that out first.", ["DEBT", "R-NEGATIVE-SURPLUS"])
-    if p.emis:
+    if d["ratio"] is not None and p.emis:
         share = round(100 * d["ratio"])
         if d["level"] in ("heavy", "stress"):
             rv(f"EMIs take about {share}% of your take-home pay, which is {'a strain' if d['level'] == 'stress' else 'heavy'}."
@@ -33,34 +39,52 @@ def build(p: calc.Person) -> list[LookItem]:
             rv(f"EMIs take about {share}% of your take-home pay, which is worth watching.", ["DEBT", "R-FOIR-LEVELS"])
         else:
             k(f"EMIs take about {share}% of your take-home pay, which is comfortable.", ["DEBT", "R-FOIR-LEVELS"])
+    elif p.emis and p.monthly_income is None:
+        dk("I don't know your take-home pay yet, so I haven't sized your EMIs against it.")
 
     i = calc.idle_cash(p)
-    if p.liquid_cash is not None:
-        if i["short"] > 0:
-            rv(f"For your situation, an emergency fund of {i['months']} months is about "
-               f"{words_inr(i['emergency_target'])}; you are about {words_inr(i['short'])} short.",
-               ["IDLE", "R-EMERGENCY-MONTHS"])
-        elif i["idle"] > 0:
-            rv(f"About {words_inr(i['idle'])} may be sitting idle beyond your {i['months']}-month emergency fund of "
-               f"{words_inr(i['emergency_target'])}. Worth discussing with {host}.", ["IDLE", "R-IDLE-CASH"])
-        else:
-            k(f"Your emergency fund covers about {i['months']} months, which suits your situation.",
-              ["IDLE", "R-EMERGENCY-MONTHS"])
+    if p.liquid_cash is None:
+        dk(f"I don't know how much cash you keep yet, so I haven't checked your emergency fund. For your situation "
+           f"it would be about {i['months']} months of spending.", ["IDLE", "R-EMERGENCY-MONTHS"])
+    elif i["short"] > 0:
+        rv(f"For your situation, an emergency fund of {i['months']} months is about {calc.target_text(i)}; you are "
+           f"about {words_inr(i['short'])} short.", ["IDLE", "R-EMERGENCY-MONTHS"])
+    elif i["idle"] > 0:
+        rv(f"About {words_inr(i['idle'])} may be sitting idle beyond an emergency fund of {calc.target_text(i)} "
+           f"({i['months']} months). Worth discussing with {host}.", ["IDLE", "R-IDLE-CASH"])
+    else:
+        k(f"Your emergency fund covers the {i['months']} months that suit your situation.",
+          ["IDLE", "R-EMERGENCY-MONTHS"])
 
     c = calc.cover_check(p)
     t = c["term"]
-    if c["term_gap"] > 0:
-        rv(f"Term cover may be about {words_inr(c['term_gap'])} short of what your family would need "
-           f"(about {words_inr(c['term_need'])} by the needs method).", ["COVER", "R-TERM-NEEDS"])
-    elif t["need"] > 0:
-        k("Your term cover meets the needs estimate.", ["COVER", "R-TERM-NEEDS"])
-    else:
+    if not t["known"]:
+        dk(f"I don't know yet whether anyone depends on your income, so I haven't estimated term cover. "
+           f"{host.capitalize()} will ask.", ["COVER", "R-TERM-NEEDS"])
+    elif t["need"] == 0:
         k("With no one depending on your income and no loans left uncovered, term cover isn't urgent.",
           ["COVER", "R-TERM-NEEDS"])
-    for flag in c["health_flags"]:
-        rv(f"Health cover: {flag}.", ["COVER", "R-HEALTH-SIZE"])
-    if not c["health_flags"]:
-        k("Your health cover meets the suggestion for your city and family.", ["COVER", "R-HEALTH-SIZE"])
+    elif t["gap"] is None:
+        dk(f"By the needs method your family would need about {words_inr(t['need'])} of term cover. I don't know "
+           "your current cover, so I can't say if there's a gap.", ["COVER", "R-TERM-NEEDS"])
+    elif t["gap"] > 0:
+        rv(f"Term cover may be about {words_inr(t['gap'])} short of what your family would need "
+           f"(about {words_inr(t['need'])} by the needs method).", ["COVER", "R-TERM-NEEDS"])
+    else:
+        k("Your term cover meets the needs estimate.", ["COVER", "R-TERM-NEEDS"])
+    h = c["health"]
+    if not h["known"]:
+        missing = " and ".join(x for x, gone in (("your city", not h.get("city_known")),
+                                                ("who is in your family", h["family"] is None)) if gone)
+        dk(f"I don't know {missing} yet, so I haven't suggested a health cover amount.", ["COVER", "R-HEALTH-SIZE"])
+    elif not h["covers_known"]:
+        dk(f"For your city and family, about {words_inr(h['suggested'])} of health cover is suggested. I don't know "
+           "your current cover, so I can't say if there's a gap.", ["COVER", "R-HEALTH-SIZE"])
+    else:
+        for flag in c["health_flags"]:
+            rv(f"Health cover: {flag}.", ["COVER", "R-HEALTH-SIZE"])
+        if not c["health_flags"]:
+            k("Your health cover meets the suggestion for your city and family.", ["COVER", "R-HEALTH-SIZE"])
 
     if calc.already_free(p):
         k("Your savings may already cover life to 90, even at low returns. The focus now is protecting them.",

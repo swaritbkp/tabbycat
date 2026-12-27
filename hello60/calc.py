@@ -50,29 +50,34 @@ CityTier = Literal["metro", "tier2", "tier3"]
 class Person:
     # the five answers
     age: int
-    monthly_spend: float          # household, rent included, EMIs not included
+    monthly_spend: float          # household, everything: rent, EMIs, bills, food, fees (as the chat asks it)
     monthly_saving: float         # SIPs and PF included
     savings_so_far: float
     stop_age: int = 60
     equity_share: float | None = None    # None: 100 minus age, kept between 30% and 70%
-    # money check (all optional; unknowns fall back to the cautious choice)
+    # money check. None means "not asked or skipped" and stays unknown: nothing is assumed (Pankaj, Dec 27).
     liquid_cash: float | None = None      # savings account + FDs
-    emis: float = 0.0
-    loans_outstanding: float = 0.0
-    term_cover: float = 0.0
-    health_own: float = 0.0               # own policy, base plus any top-up
-    health_employer: float = 0.0
-    dependants: int = 0
-    monthly_income: float | None = None   # take-home pay
-    household: Household | None = None    # None: sole earner if dependants, else single
-    income_type: IncomeType = "salaried"
-    city_tier: CityTier = "metro"         # metro is the cautious default for health cover
+    emis: float | None = None             # part of monthly_spend, never added on top of it
+    loans_outstanding: float | None = None
+    term_cover: float | None = None
+    health_own: float | None = None       # own policy, base plus any top-up
+    health_employer: float | None = None
+    dependants: int | None = None
+    monthly_income: float | None = None   # take-home pay; 0 means no take-home pay right now
+    household: Household | None = None
+    income_type: IncomeType | None = None
+    city_tier: CityTier | None = None
     youngest_dependant_age: int | None = None
     spouse_income: float = 0.0            # spouse's monthly take-home, which continues
     retirement_savings: float | None = None   # part of savings_so_far in EPF, PPF, NPS (not for emergencies)
     child_costs: float = 0.0              # part of monthly spend that is child-specific (school, college)
     emi_end_age: int | None = None        # None: EMIs end before the stop age
     nri_returned: bool = False
+
+
+def v(x: float | None) -> float:
+    """An unknown amount counts as nothing in a sum. Only used where adding nothing assumes nothing."""
+    return 0.0 if x is None else x
 
 
 _PERSON_FIELDS = tuple(f.name for f in fields(Person))   # cache key: the answers as they are now
@@ -98,13 +103,24 @@ def _memo(fn):
     return wrapper
 
 
-def city_tier(city: str | None) -> CityTier:
+def city_tier(city: str | None) -> CityTier | None:
     c = (city or "").strip().lower()
-    return "metro" if c in METRO else "tier2" if c in TIER2 else "tier3" if c else "metro"
+    return None if not c else "metro" if c in METRO else "tier2" if c in TIER2 else "tier3"
 
 
-def household(p: Person) -> Household:
-    return p.household or ("sole_earner" if p.dependants > 0 else "single")
+def household(p: Person) -> Household | None:
+    """The household they told us. Never guessed from dependants."""
+    return p.household
+
+
+def households_possible(p: Person) -> tuple[str, ...]:
+    if p.household:
+        return (p.household,)
+    if p.dependants == 0:
+        return ("single", "dual_income")
+    if p.dependants:
+        return ("dual_income", "sole_earner", "single_parent")
+    return ("single", "dual_income", "sole_earner", "single_parent")
 
 
 # ---------- growth ----------
@@ -172,8 +188,8 @@ def child_costs_end_by(p: Person, age: int) -> bool:
 
 def retirement_base_today(p: Person, stop_age: int) -> tuple[float, float]:
     """Monthly spending in today's rupees from the stop age: (living, medical). Child costs drop if they end."""
-    base = p.monthly_spend - (p.child_costs if child_costs_end_by(p, stop_age) else 0.0)
-    base = max(0.0, base)
+    base = p.monthly_spend - v(p.emis) - (p.child_costs if child_costs_end_by(p, stop_age) else 0.0)
+    base = max(0.0, base)                       # EMIs are inside spend; those still running are added back below
     return base * (1 - MEDICAL_SHARE), base * MEDICAL_SHARE
 
 
@@ -293,18 +309,34 @@ def already_free(p: Person) -> bool:
 
 # ---------- cash (R-EMERGENCY-MONTHS) ----------
 
-def emergency_months(p: Person) -> int:
-    return EMERGENCY[p.income_type][household(p)]
+def emergency_months(p: Person) -> tuple[int, int]:
+    """Months by income type and household. What we don't know widens the range; nothing is assumed."""
+    incomes = (p.income_type,) if p.income_type else tuple(EMERGENCY)
+    vals = [EMERGENCY[i][h] for i in incomes for h in households_possible(p)]
+    return min(vals), max(vals)
+
+
+def months_text(lo: int, hi: int) -> str:
+    return f"{lo}" if lo == hi else f"{lo} to {hi}"
 
 
 def idle_cash(p: Person) -> dict:
-    """Emergency fund sized by income type and household, on spend plus EMIs; cash beyond it may be idle
-    (calc id IDLE)."""
-    months = emergency_months(p)
-    target = months * (p.monthly_spend + p.emis)
-    liquid = p.liquid_cash or 0.0
-    return {"id": "IDLE", "months": months, "emergency_target": target, "idle": max(0.0, liquid - target),
-            "short": max(0.0, target - liquid)}
+    """Emergency fund sized by income type and household, on monthly spend (EMIs included); cash beyond the top
+    of the range may be idle, cash below the bottom is short (calc id IDLE). Unknown cash: no idle or short."""
+    lo, hi = emergency_months(p)
+    t_lo, t_hi = lo * p.monthly_spend, hi * p.monthly_spend
+    out = {"id": "IDLE", "months": months_text(lo, hi), "months_lo": lo, "months_hi": hi, "exact": lo == hi,
+           "emergency_target": t_hi, "target_lo": t_lo, "target_hi": t_hi, "idle": 0.0, "short": 0.0,
+           "cash_known": p.liquid_cash is not None}
+    if p.liquid_cash is not None:
+        out["idle"], out["short"] = max(0.0, p.liquid_cash - t_hi), max(0.0, t_lo - p.liquid_cash)
+    return out
+
+
+def target_text(i: dict) -> str:
+    from .money import words_inr
+    return (words_inr(i["target_hi"]) if i["exact"] else
+            f"{words_inr(i['target_lo'])} to {words_inr(i['target_hi'])}")
 
 
 # ---------- protection (R-TERM-NEEDS, R-HEALTH-SIZE) ----------
@@ -327,10 +359,12 @@ def available_for_family(p: Person) -> float:
 def term_need(p: Person) -> dict:
     """Needs method: the family's share of spending, less the spouse's continuing income, until the youngest
     dependant is independent, as a present value; plus loans; minus assets the family could use."""
-    hh = household(p)
-    loans = p.loans_outstanding
+    loans = v(p.loans_outstanding)
     avail = available_for_family(p)
-    if p.dependants == 0 and hh in ("single", "dual_income"):
+    if p.dependants is None:                    # not asked or skipped: no estimate at all
+        return {"known": False, "years": 0, "family_annual": 0.0, "pv_family": 0.0, "loans": loans,
+                "available": avail, "need": None, "gap": None, "hlv": None}
+    if p.dependants == 0 and p.household != "single_parent":
         years, family_annual, pv = 0, 0.0, 0.0
     else:
         if p.youngest_dependant_age is None:
@@ -338,30 +372,43 @@ def term_need(p: Person) -> dict:
         else:
             years = TERM["independence_age"] - p.youngest_dependant_age
         years = min(TERM["max_years"], max(TERM["min_years"], years))
-        family_monthly = max(0.0, p.monthly_spend * (1 - TERM["self_share"]) - p.spouse_income)
+        living = p.monthly_spend - v(p.emis)          # loans are covered by the loans line, so EMIs come out here
+        family_monthly = max(0.0, living * (1 - TERM["self_share"]) - p.spouse_income)
         family_annual = 12 * family_monthly
         pv = _pv_growing(family_annual, years, INFLATION, TERM["discount"])
     need = max(0.0, pv + loans - avail)
     hlv = None
-    if p.monthly_income:
+    if p.monthly_income:                        # 0 or unknown: no life-value check
         work_years = max(0, p.stop_age - p.age)
-        surplus = 12 * max(0.0, p.monthly_income - p.monthly_spend * TERM["self_share"])
+        surplus = 12 * max(0.0, p.monthly_income - (p.monthly_spend - v(p.emis)) * TERM["self_share"])
         hlv = _pv_growing(surplus, work_years, INFLATION, TERM["discount"])
-    return {"years": years, "family_annual": family_annual, "pv_family": pv, "loans": loans, "available": avail,
-            "need": need, "gap": max(0.0, need - p.term_cover), "hlv": hlv}
+    return {"known": True, "years": years, "family_annual": family_annual, "pv_family": pv, "loans": loans,
+            "available": avail, "need": need, "gap": None if p.term_cover is None else max(0.0, need - p.term_cover),
+            "hlv": hlv, "loans_known": p.loans_outstanding is not None}
 
 
 def health_need(p: Person) -> dict:
-    family = p.dependants > 0 or household(p) in ("dual_income", "sole_earner", "single_parent")
+    """Suggested health cover by city tier, family and age. Unknown city or family: no suggestion, we ask."""
+    if p.dependants is None and p.household is None:
+        family = None
+    else:
+        family = bool(p.dependants) or p.household in ("dual_income", "sole_earner", "single_parent")
+    if family is None or p.city_tier is None:
+        return {"known": False, "family": family, "city_known": p.city_tier is not None, "suggested": None,
+                "own_base": None, "own": p.health_own, "employer": p.health_employer, "total": None,
+                "own_gap": 0.0, "total_gap": 0.0, "topup": 0.0}
     suggested = HEALTH["family" if family else "individual"][p.city_tier]
     if p.age >= 45:
         suggested += HEALTH["age_45_plus_extra"]
     third = round(suggested / 3 / 1e5) * 1e5           # a third of the suggestion, to the nearest lakh
     own_base = min(HEALTH["own_base_max"], max(HEALTH["own_base_min"], third))
-    total = p.health_own + p.health_employer
-    return {"suggested": suggested, "own_base": own_base, "own": p.health_own, "employer": p.health_employer,
-            "total": total, "own_gap": max(0.0, own_base - p.health_own),
-            "total_gap": max(0.0, suggested - total), "topup": max(0.0, suggested - max(p.health_own, own_base)),
+    covers_known = p.health_own is not None and p.health_employer is not None
+    total = v(p.health_own) + v(p.health_employer) if covers_known else None
+    return {"known": True, "suggested": suggested, "own_base": own_base, "own": p.health_own,
+            "employer": p.health_employer, "total": total, "covers_known": covers_known,
+            "own_gap": max(0.0, own_base - p.health_own) if p.health_own is not None else 0.0,
+            "total_gap": max(0.0, suggested - total) if covers_known else 0.0,
+            "topup": max(0.0, suggested - max(p.health_own, own_base)) if p.health_own is not None else 0.0,
             "family": family}
 
 
@@ -369,11 +416,13 @@ def cover_check(p: Person) -> dict:
     """Term cover by the needs method and health cover by city, family and age (calc id COVER)."""
     t, h = term_need(p), health_need(p)
     flags = []
-    if h["own_gap"] > 0:
+    if h["own_gap"] > 0 and v(p.health_employer) > 0:
         flags.append("own base cover is below " + _lakh(h["own_base"]) + "; employer cover ends with the job")
     if h["total_gap"] > 0:
         flags.append(f"total cover is below the {_lakh(h['suggested'])} suggested for "
                      f"{'a family' if h['family'] else 'one person'} in a {p.city_tier} city")
+    if h["own_gap"] > 0 and not v(p.health_employer):
+        flags.append("own base cover is below " + _lakh(h["own_base"]))
     return {"id": "COVER", "term_need": t["need"], "term_gap": t["gap"], "term": t, "health": h,
             "health_total": h["total"], "health_flags": flags}
 
@@ -385,14 +434,18 @@ def _lakh(x: float) -> str:
 # ---------- debt and surplus (R-FOIR-LEVELS) ----------
 
 def debt_check(p: Person) -> dict:
-    """EMIs against take-home pay. Without income, take-home is estimated as spend + saving + EMIs."""
-    take_home = p.monthly_income if p.monthly_income else p.monthly_spend + p.monthly_saving + p.emis
-    ratio = p.emis / take_home if take_home else 0.0
-    level = ("comfortable" if ratio <= FOIR["comfortable"] else "watch" if ratio <= FOIR["watch"]
-             else "heavy" if ratio <= FOIR["heavy"] else "stress")
-    surplus = (p.monthly_income - p.monthly_spend - p.emis - p.monthly_saving) if p.monthly_income else None
-    return {"id": "DEBT", "take_home": take_home, "income_given": p.monthly_income is not None, "ratio": ratio,
-            "level": level, "surplus": surplus, "negative_surplus": surplus is not None and surplus < 0}
+    """EMIs against take-home pay, only when both are known and pay is above zero. Nothing is estimated.
+    Spend already includes EMIs, so the surplus is take-home minus spend minus saving."""
+    income, emis = p.monthly_income, p.emis
+    ratio = level = None
+    if income and emis is not None:
+        ratio = emis / income
+        level = ("comfortable" if ratio <= FOIR["comfortable"] else "watch" if ratio <= FOIR["watch"]
+                 else "heavy" if ratio <= FOIR["heavy"] else "stress")
+    surplus = (income - p.monthly_spend - p.monthly_saving) if income else None
+    return {"id": "DEBT", "take_home": income, "income_given": income is not None, "no_income": income == 0,
+            "ratio": ratio, "level": level, "surplus": surplus,
+            "negative_surplus": surplus is not None and surplus < 0}
 
 
 # Plain-words explanation behind the "explain this number" tap (calc id -> text). No personal data.

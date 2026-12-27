@@ -23,8 +23,8 @@ def tier(city):
 def person(x):
     p = {"age": x["age"], "spend": x["monthly_spend"], "save": x["monthly_saving"], "have": x["savings_so_far"],
          "stop": x["stop_age"], "e": A["equity_chips"][x["equity_chip"]], "tier": tier(x["city"]),
-         "liquid": None, "emis": 0, "loans": 0, "term": 0, "h_own": 0, "h_emp": 0, "deps": 0, "income": None,
-         "hh": None, "itype": "salaried", "youngest": None, "spouse": 0, "retire": None, "child": 0,
+         "liquid": None, "emis": None, "loans": None, "term": None, "h_own": None, "h_emp": None, "deps": None,
+         "income": None, "hh": None, "itype": None, "youngest": None, "spouse": 0, "retire": None, "child": 0,
          "emi_end": None, "nri": False}
     m = {"liquid_cash": "liquid", "emis": "emis", "loans_outstanding": "loans", "term_cover": "term",
          "health_own": "h_own", "health_employer": "h_emp", "dependants": "deps", "monthly_income": "income",
@@ -52,7 +52,7 @@ def wealth(p, years, band, step=0.0):
 
 def spend_year(p, at_age, stop):
     child_gone = p["child"] > 0 and p["youngest"] is not None and p["youngest"] + (stop - p["age"]) >= A["child_costs_end_age"]
-    base = max(0, p["spend"] - (p["child"] if child_gone else 0))
+    base = max(0, p["spend"] - (p["emis"] or 0) - (p["child"] if child_gone else 0))   # spend includes EMIs
     med, liv = base * A["medical_share"], base * (1 - A["medical_share"])
     y = at_age - p["age"]
     out = 12 * (liv * (1 + A["inflation"]) ** y + med * (1 + A["medical_inflation"]) ** y)
@@ -78,25 +78,34 @@ def freedom(p, band):
     return None
 
 
-def household(p):
-    return p["hh"] or ("sole_earner" if p["deps"] > 0 else "single")
+def households(p):
+    """Unknowns are never guessed: an unknown household means every household that fits what we know."""
+    if p["hh"]:
+        return [p["hh"]]
+    if p["deps"] == 0:
+        return ["single", "dual_income"]
+    if p["deps"]:
+        return ["dual_income", "sole_earner", "single_parent"]
+    return ["single", "dual_income", "sole_earner", "single_parent"]
 
 
 def term_need(p):
     t = A["term"]
+    if p["deps"] is None:
+        return None
     avail = (p["liquid"] or 0) + (max(0, p["have"] - p["retire"]) if p["retire"] is not None else 0)
-    if p["deps"] == 0 and household(p) in ("single", "dual_income"):
+    if p["deps"] == 0 and p["hh"] != "single_parent":
         pv = 0.0
     else:
         years = t["unknown_years"] if p["youngest"] is None else t["independence_age"] - p["youngest"]
         years = min(t["max_years"], max(t["min_years"], years))
-        yearly = 12 * max(0, p["spend"] * (1 - t["self_share"]) - p["spouse"])
+        yearly = 12 * max(0, (p["spend"] - (p["emis"] or 0)) * (1 - t["self_share"]) - p["spouse"])
         pv, f = 0.0, 1.0
         for _ in range(years):
             pv += yearly / f
             yearly *= 1 + A["inflation"]
             f *= 1 + t["discount"]
-    return max(0.0, pv + p["loans"] - avail)
+    return max(0.0, pv + (p["loans"] or 0) - avail)
 
 
 @pytest.mark.parametrize("x", PEOPLE, ids=[x["id"] for x in PEOPLE])
@@ -115,6 +124,8 @@ def test_matches_calc(x):
         assert round(calc.corpus_needed(p, q["stop"], band)) == round(need(q, q["stop"], band))
     f = calc.freedom_range(p)
     assert (f["earliest"], f["latest"]) == (freedom(q, "high"), freedom(q, "low"))
-    assert round(calc.term_need(p)["need"]) == round(term_need(q))
-    months = A["emergency_months"][q["itype"]][household(q)]
-    assert calc.idle_cash(p)["emergency_target"] == months * (q["spend"] + q["emis"])
+    tn, mine = calc.term_need(p)["need"], term_need(q)
+    assert (tn is None and mine is None) or round(tn) == round(mine)
+    itypes = [q["itype"]] if q["itype"] else list(A["emergency_months"])
+    months = max(A["emergency_months"][i][h] for i in itypes for h in households(q))
+    assert calc.idle_cash(p)["emergency_target"] == months * q["spend"]

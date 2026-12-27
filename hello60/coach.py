@@ -100,26 +100,27 @@ def signals(s: Session) -> set[str]:
     if p is None:
         return out
     checked = bool(s.second_look)
+    # only facts they gave: an unknown (None) never triggers a signal
     if checked and p.liquid_cash is not None and calc.idle_cash(p)["short"] > 0:
         out.add("emergency_short")
-    if checked and p.dependants > 0:
+    if checked and p.dependants:
         out.add("has_dependants")
-        if calc.cover_check(p)["term_gap"] > 0:
+        if (calc.cover_check(p)["term_gap"] or 0) > 0:
             out.add("term_gap")
-    if checked and p.health_employer > 0 and p.health_own == 0:
+    if checked and p.health_employer and p.health_own == 0:
         out.add("health_employer_only")
     if checked and calc.health_need(p)["total_gap"] > 0:
         out.add("health_low")
     if checked and p.liquid_cash is not None and calc.idle_cash(p)["idle"] > 0:
         out.add("idle_cash")
     debt = calc.debt_check(p)
-    if checked and p.emis > 0 and debt["level"] in ("heavy", "stress"):
+    if checked and debt["level"] in ("heavy", "stress"):
         out.add("emi_heavy")
     if debt["negative_surplus"]:
         out.add("negative_surplus")
     if p.savings_so_far <= 0:
         out.add("zero_savings")
-    if p.income_type != "salaried":
+    if p.income_type in ("variable", "self_employed"):
         out.add("variable_income")
     if calc.household(p) == "single_parent":
         out.add("single_parent")

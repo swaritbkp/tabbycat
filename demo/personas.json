@@ -67,7 +67,10 @@
    "second_look": {
     "liquid_cash": 250000,
     "health_employer": 300000,
-    "dependants": 0
+    "dependants": 0,
+    "income_type": "salaried",
+    "health_own": 0,
+    "household": "single"
    },
    "expected_topic": "health_cover",
    "outputs": {
@@ -77,9 +80,9 @@
     "gap_today": "₹2.3 crore",
     "extra_monthly": "₹1.3 lakh",
     "emergency": "3 months, ₹1.6 lakh",
-    "term_gap": "₹0",
+    "term_gap": "not given yet",
     "health_suggested": "₹10 lakh",
-    "emi_share": "0% (comfortable)"
+    "emi_share": "not given yet"
    }
   },
   {
@@ -102,7 +105,10 @@
     "emis": 0,
     "term_cover": 0,
     "health_employer": 500000,
-    "dependants": 0
+    "dependants": 0,
+    "income_type": "salaried",
+    "health_own": 0,
+    "household": "dual_income"
    },
    "expected_topic": null,
    "outputs": {
@@ -111,10 +117,10 @@
     "freedom": "after 75 to after 75",
     "gap_today": "₹2.6 crore",
     "extra_monthly": "₹1.5 lakh",
-    "emergency": "3 months, ₹2.1 lakh",
+    "emergency": "4 months, ₹2.8 lakh",
     "term_gap": "₹0",
-    "health_suggested": "₹10 lakh",
-    "emi_share": "0% (comfortable)"
+    "health_suggested": "₹30 lakh",
+    "emi_share": "not given yet"
    }
   },
   {
@@ -124,7 +130,7 @@
    "city": "Pune",
    "work": "Sales manager; wife works; child of 4",
    "segment": "young salaried family",
-   "monthly_spend": 60000,
+   "monthly_spend": 102000,
    "monthly_saving": 40000,
    "savings_so_far": 1800000,
    "stop_age": 55,
@@ -138,7 +144,10 @@
     "loans_outstanding": 4500000,
     "term_cover": 5000000,
     "health_employer": 500000,
-    "dependants": 2
+    "dependants": 2,
+    "income_type": "salaried",
+    "health_own": 0,
+    "household": "dual_income"
    },
    "expected_topic": "term_cover",
    "outputs": {
@@ -147,10 +156,10 @@
     "freedom": "63 to after 75",
     "gap_today": "₹1.6 crore",
     "extra_monthly": "₹85,539",
-    "emergency": "6 months, ₹6.1 lakh",
+    "emergency": "4 months, ₹4.1 lakh",
     "term_gap": "₹97.2 lakh",
     "health_suggested": "₹30 lakh",
-    "emi_share": "30% (comfortable)"
+    "emi_share": "not given yet"
    }
   },
   {
@@ -251,10 +260,10 @@
     "freedom": "after 75 to after 75",
     "gap_today": "₹78.5 lakh",
     "extra_monthly": "₹35,388",
-    "emergency": "3 months, ₹54,000",
-    "term_gap": "₹0",
-    "health_suggested": "₹7.5 lakh",
-    "emi_share": "0% (comfortable)"
+    "emergency": "3 to 12 months, ₹54,000 to ₹2.2 lakh",
+    "term_gap": "not given yet",
+    "health_suggested": "not given yet",
+    "emi_share": "not given yet"
    }
   },
   {
@@ -264,7 +273,7 @@
    "city": "Delhi",
    "work": "Operations manager",
    "segment": "edge: spends more than earns",
-   "monthly_spend": 75000,
+   "monthly_spend": 93000,
    "monthly_saving": 15000,
    "savings_so_far": 200000,
    "stop_age": 58,
@@ -281,7 +290,9 @@
     "youngest_dependant_age": 3,
     "household": "sole_earner",
     "health_employer": 300000,
-    "monthly_income": 95000
+    "monthly_income": 95000,
+    "income_type": "salaried",
+    "health_own": 0
    },
    "outputs": {
     "sixty_a": "₹26.2 lakh to ₹44.7 lakh",
@@ -290,7 +301,7 @@
     "gap_today": "₹2.9 crore",
     "extra_monthly": "₹1.5 lakh",
     "emergency": "6 months, ₹5.6 lakh",
-    "term_gap": "₹1.6 crore",
+    "term_gap": "not given yet",
     "health_suggested": "₹30 lakh",
     "emi_share": "19% (comfortable)",
     "surplus": "-₹13,000 a month"
@@ -317,7 +328,8 @@
     "health_own": 500000,
     "dependants": 1,
     "household": "sole_earner",
-    "retirement_savings": 7000000
+    "retirement_savings": 7000000,
+    "income_type": "salaried"
    },
    "outputs": {
     "sixty_a": "₹1.2 crore to ₹1.3 crore",
@@ -326,9 +338,9 @@
     "gap_today": "₹74.8 lakh",
     "extra_monthly": "₹2.2 lakh",
     "emergency": "6 months, ₹3.6 lakh",
-    "term_gap": "₹60.2 lakh",
+    "term_gap": "not given yet",
     "health_suggested": "₹25 lakh",
-    "emi_share": "0% (comfortable)"
+    "emi_share": "not given yet"
    }
   },
   {
@@ -355,7 +367,9 @@
     "liquid_cash": 150000,
     "health_employer": 300000,
     "term_cover": 2500000,
-    "monthly_income": 60000
+    "monthly_income": 60000,
+    "income_type": "salaried",
+    "health_own": 0
    },
    "outputs": {
     "sixty_a": "₹17.3 lakh to ₹26 lakh",
@@ -366,7 +380,7 @@
     "emergency": "9 months, ₹4 lakh",
     "term_gap": "₹52.2 lakh",
     "health_suggested": "₹20 lakh",
-    "emi_share": "0% (comfortable)"
+    "emi_share": "not given yet"
    }
   },
   {
@@ -395,7 +409,8 @@
     "health_own": 1000000,
     "term_cover": 10000000,
     "retirement_savings": 3000000,
-    "child_costs": 25000
+    "child_costs": 25000,
+    "income_type": "salaried"
    },
    "outputs": {
     "sixty_a": "₹2.7 crore to ₹4.9 crore",
@@ -406,7 +421,7 @@
     "emergency": "4 months, ₹4.8 lakh",
     "term_gap": "₹0",
     "health_suggested": "₹30 lakh",
-    "emi_share": "0% (comfortable)"
+    "emi_share": "not given yet"
    }
   },
   {
@@ -439,9 +454,9 @@
     "gap_today": "₹1.4 crore",
     "extra_monthly": "₹52,307",
     "emergency": "9 months, ₹3.6 lakh",
-    "term_gap": "₹0",
+    "term_gap": "not given yet",
     "health_suggested": "₹10 lakh",
-    "emi_share": "0% (comfortable)"
+    "emi_share": "not given yet"
    }
   },
   {
@@ -451,7 +466,7 @@
    "city": "Noida",
    "work": "Sales head, FMCG",
    "segment": "edge: very high EMIs",
-   "monthly_spend": 50000,
+   "monthly_spend": 120000,
    "monthly_saving": 5000,
    "savings_so_far": 400000,
    "stop_age": 60,
@@ -470,7 +485,9 @@
     "liquid_cash": 100000,
     "term_cover": 5000000,
     "health_employer": 500000,
-    "emi_end_age": 55
+    "emi_end_age": 55,
+    "income_type": "salaried",
+    "health_own": 0
    },
    "outputs": {
     "sixty_a": "₹10.8 lakh to ₹15.7 lakh",
@@ -507,7 +524,8 @@
     "youngest_dependant_age": 14,
     "household": "dual_income",
     "spouse_income": 100000,
-    "retirement_savings": 10000000
+    "retirement_savings": 10000000,
+    "income_type": "salaried"
    },
    "outputs": {
     "sixty_a": "₹8 crore to ₹14 crore",
@@ -516,9 +534,9 @@
     "gap_today": "₹0",
     "extra_monthly": "₹0",
     "emergency": "4 months, ₹3.2 lakh",
-    "term_gap": "₹0",
+    "term_gap": "not given yet",
     "health_suggested": "₹30 lakh",
-    "emi_share": "0% (comfortable)",
+    "emi_share": "not given yet",
     "already_free": true
    }
   },
@@ -545,7 +563,8 @@
     "health_employer": 500000,
     "monthly_income": 110000,
     "spouse_income": 70000,
-    "dependants": 0
+    "dependants": 0,
+    "health_own": 0
    },
    "outputs": {
     "sixty_a": "₹52 lakh to ₹1.1 crore",
@@ -554,9 +573,9 @@
     "gap_today": "₹2.3 crore",
     "extra_monthly": "₹1.2 lakh",
     "emergency": "6 months, ₹3.9 lakh",
-    "term_gap": "₹0",
+    "term_gap": "not given yet",
     "health_suggested": "₹20 lakh",
-    "emi_share": "0% (comfortable)"
+    "emi_share": "not given yet"
    }
   }
  ],

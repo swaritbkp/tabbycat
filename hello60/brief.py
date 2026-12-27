@@ -32,31 +32,46 @@ def _area_heads(s: Session) -> dict[str, str]:
     checked = bool(s.second_look)
     lines: dict[str, str] = {}
     cash = []
+    unknown = "not given"
     if checked and p.liquid_cash is not None:
         i = calc.idle_cash(p)
         state = (f"short by about {words_inr(i['short'])}" if i["short"] > 0
-                 else f"about {words_inr(i['idle'])} beyond it")
-        cash.append(f"{i['months']} months for their situation ({calc.household(p).replace('_', ' ')}, "
-                    f"{p.income_type.replace('_', ' ')} income) is about {words_inr(i['emergency_target'])}; "
+                 else f"about {words_inr(i['idle'])} beyond it" if i["idle"] > 0 else "within it")
+        cash.append(f"{i['months']} months for their situation (household: "
+                    f"{(calc.household(p) or unknown).replace('_', ' ')}; income: "
+                    f"{(p.income_type or unknown).replace('_', ' ')}) is about {calc.target_text(i)}; "
                     f"they are {state}. [IDLE]")
     d = calc.debt_check(p)
-    if checked and p.emis:
-        cash.append(f"EMIs are about {round(100 * d['ratio'])}% of take-home"
-                    f"{'' if d['income_given'] else ' (estimated)'}: {d['level']}. [DEBT]")
+    if checked and d["no_income"]:
+        cash.append("they said take-home pay is zero right now. [DEBT]")
+    elif checked and d["ratio"] is not None and p.emis:
+        cash.append(f"EMIs are about {round(100 * d['ratio'])}% of take-home: {d['level']}. [DEBT]")
     if d["negative_surplus"]:
-        cash.append(f"spending, EMIs and saving exceed take-home by about {words_inr(-d['surplus'])} a month. [DEBT]")
+        cash.append(f"spending (EMIs included) and saving exceed take-home by about {words_inr(-d['surplus'])} a "
+                    "month. [DEBT]")
     lines["cash_flow"] = ("- **Cash flow and emergency fund:** " + " ".join(cash) if cash else
                           "- **Cash flow and emergency fund:** not checked. Ask about cash in hand, EMIs and how "
                           "steady the income is.")
     if checked:
         c = calc.cover_check(p)
         t = c["term"]
-        term = (f"term need about {words_inr(c['term_need'])} by the needs method ({t['years']} years of family "
-                f"support), gap about {words_inr(c['term_gap'])}" if t["years"] else
-                f"no dependants given; loans to cover {words_inr(t['loans'])}")
+        if not t["known"]:
+            term = "dependants not given, so no term estimate: ask"
+        elif t["years"]:
+            term = (f"term need about {words_inr(t['need'])} by the needs method ({t['years']} years of family "
+                    "support), " + ("current cover not given" if t["gap"] is None
+                                    else f"gap about {words_inr(t['gap'])}"))
+        else:
+            term = f"no dependants; loans to cover {words_inr(t['loans'])}"
         if t["hlv"]:
             term += f"; life value check {words_inr(t['hlv'])}"
-        health = "; ".join(c["health_flags"]) or "health cover meets the suggestion for their city and family"
+        h = c["health"]
+        if not h["known"]:
+            health = "city or family not given, so no health suggestion: ask"
+        elif not h["covers_known"]:
+            health = f"health suggestion {words_inr(h['suggested'])}; current cover not given"
+        else:
+            health = "; ".join(c["health_flags"]) or "health cover meets the suggestion for their city and family"
         lines["protection"] = (f"- **Protection:** {term}; {health}. [COVER]")
     else:
         lines["protection"] = ("- **Protection:** not checked. Ask about dependants, term cover and health cover.")

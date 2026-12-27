@@ -91,17 +91,18 @@ class TopicAnswerOut(BaseModel):
 
 
 class SecondLookIn(BaseModel):
-    liquid_cash: str = Field(default="0", max_length=40)
-    emis: str = Field(default="0", max_length=40)
-    loans_outstanding: str = Field(default="0", max_length=40)
-    term_cover: str = Field(default="0", max_length=40)
-    health_own: str = Field(default="0", max_length=40)
-    health_employer: str = Field(default="0", max_length=40)
-    dependants: int = Field(default=0, ge=0, le=10)
-    # optional detail that sharpens the check; unknowns fall back to the cautious choice
-    monthly_income: str | None = Field(default=None, max_length=40)        # take-home pay
+    # Every field is optional. Left out, empty, or "skip" / "no idea" / "don't know" means unknown, and an
+    # unknown is said as unknown: nothing is assumed. "0", "none" or "nothing" means zero.
+    liquid_cash: str | None = Field(default=None, max_length=40)
+    emis: str | None = Field(default=None, max_length=40)                  # part of monthly spend
+    loans_outstanding: str | None = Field(default=None, max_length=40)
+    term_cover: str | None = Field(default=None, max_length=40)
+    health_own: str | None = Field(default=None, max_length=40)
+    health_employer: str | None = Field(default=None, max_length=40)
+    dependants: int | None = Field(default=None, ge=0, le=10)
+    monthly_income: str | None = Field(default=None, max_length=40)        # take-home pay; 0 = none right now
     household: Literal["single", "dual_income", "sole_earner", "single_parent"] | None = None
-    income_type: Literal["salaried", "variable", "self_employed"] = "salaried"
+    income_type: Literal["salaried", "variable", "self_employed"] | None = None
     city: str | None = Field(default=None, max_length=40)
     youngest_dependant_age: int | None = Field(default=None, ge=0, le=40)
     spouse_income: str | None = Field(default=None, max_length=40)

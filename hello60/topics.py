@@ -97,25 +97,36 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
         extra = ""
         if p.liquid_cash is not None:
             extra = (f" You have about {words_inr(i['idle'])} beyond that." if i["idle"] > 0
-                     else f" You are about {words_inr(i['short'])} short of it.")
-        yours = AnswerPart(text=(f"For you that is about {i['months']} months, or "
-                                 f"{words_inr(i['emergency_target'])}.{extra}"), cites=["IDLE"])
+                     else f" You are about {words_inr(i['short'])} short of it." if i["short"] > 0
+                     else " Your cash covers it.")
+        why = "" if i["exact"] else " The range is because I don't know your household or income type yet."
+        yours = AnswerPart(text=(f"For you that is about {i['months']} months of spending, or "
+                                 f"{calc.target_text(i)}.{extra}{why}"), cites=["IDLE"])
     elif topic == "term_cover":
         c = calc.cover_check(p)
-        if c["term_need"] == 0:
+        check = settings.active_profile()["check_name"].lower()
+        if c["term_need"] is None:
+            txt = (f"I don't know yet whether anyone depends on your income, so I can't estimate it. The {check} "
+                   "asks that.")
+        elif c["term_need"] == 0:
             txt = "With no one depending on your income and no loans to cover, term cover isn't urgent for you."
         else:
             txt = f"By the needs method, your family would need about {words_inr(c['term_need'])}."
-        if p.term_cover:
-            txt += f" With {words_inr(p.term_cover)} today, the gap is about {words_inr(c['term_gap'])}."
-        if p.dependants == 0:
-            txt += (f" Add who depends on you in the {settings.active_profile()['check_name'].lower()} for a "
-                    "better estimate.")
+            if c["term_gap"] is not None:
+                txt += f" With {words_inr(p.term_cover)} today, the gap is about {words_inr(c['term_gap'])}."
         yours = AnswerPart(text=txt, cites=["COVER"])
     elif topic == "health_cover":
         c = calc.cover_check(p)
-        txt = ("Your cover: " + "; ".join(c["health_flags"]) + ".") if c["health_flags"] else \
-              f"Your total health cover of {words_inr(c['health_total'])} meets the suggestion for your city."
+        h = c["health"]
+        if not h["known"]:
+            txt = ("I don't know your city and family yet, so I haven't suggested an amount. The "
+                   f"{settings.active_profile()['check_name'].lower()} asks that.")
+        elif not h["covers_known"]:
+            txt = f"For your city and family, about {words_inr(h['suggested'])} is suggested."
+        elif c["health_flags"]:
+            txt = "Your cover: " + "; ".join(c["health_flags"]) + "."
+        else:
+            txt = f"Your total health cover of {words_inr(c['health_total'])} meets the suggestion for your city."
         yours = AnswerPart(text=txt, cites=["COVER"])
     elif topic == "inflation":
         s = calc.spend_at_stop(p)

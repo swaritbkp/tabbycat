@@ -74,14 +74,27 @@ def test_emis_past_stop_age_are_counted():
 def test_emergency_months_table(itype, hh, months):
     p = Person(age=30, monthly_spend=50_000, monthly_saving=0, savings_so_far=0, income_type=itype, household=hh,
                dependants=1 if hh in ("sole_earner", "single_parent") else 0)
-    assert emergency_months(p) == months
+    assert emergency_months(p) == (months, months)
     assert idle_cash(p)["emergency_target"] == months * 50_000
+
+
+def test_unknown_household_or_income_widens_the_range_never_guesses():
+    p = Person(age=30, monthly_spend=50_000, monthly_saving=0, savings_so_far=0, dependants=0)
+    assert emergency_months(p) == (3, 9)            # single or dual income, any income type
+    p.income_type = "salaried"
+    assert emergency_months(p) == (3, 4)
+    unknown = Person(age=30, monthly_spend=50_000, monthly_saving=0, savings_so_far=0)
+    i = idle_cash(unknown)
+    assert i["months"] == "3 to 12" and i["idle"] == 0 and i["short"] == 0 and not i["cash_known"]
 
 
 def test_term_need_rules():
     single = Person(age=28, monthly_spend=40_000, monthly_saving=0, savings_so_far=5_00_000, loans_outstanding=10_00_000,
-                    liquid_cash=2_00_000)
+                    liquid_cash=2_00_000, dependants=0)
     assert term_need(single)["need"] == 8_00_000                 # loans minus cash only
+    assert term_need(single)["gap"] is None                      # current cover not given: no gap claimed
+    single.dependants = None
+    assert term_need(single)["need"] is None and not term_need(single)["known"]   # never assumed
     fam = Person(age=35, monthly_spend=50_000, monthly_saving=0, savings_so_far=20_00_000, dependants=2,
                  youngest_dependant_age=20, liquid_cash=0)
     assert term_need(fam)["years"] == 10                         # at least 10 years
@@ -97,20 +110,23 @@ def test_term_need_rules():
 
 
 def test_health_by_city_family_age():
-    assert health_need(Person(30, 30_000, 0, 0, city_tier="tier3"))["suggested"] == 5_00_000
+    assert health_need(Person(30, 30_000, 0, 0, city_tier="tier3", dependants=0))["suggested"] == 5_00_000
+    assert not health_need(Person(30, 30_000, 0, 0, city_tier="tier3"))["known"]      # family not given
+    assert not health_need(Person(30, 30_000, 0, 0, dependants=0))["known"]           # city not given
     assert health_need(Person(30, 30_000, 0, 0, city_tier="metro", dependants=2))["suggested"] == 30_00_000
-    h = health_need(Person(50, 30_000, 0, 0, city_tier="tier2", dependants=1, health_employer=10_00_000))
+    h = health_need(Person(50, 30_000, 0, 0, city_tier="tier2", dependants=1, health_employer=10_00_000,
+                           health_own=0))
     assert h["suggested"] == 25_00_000 and h["own_base"] == 8_00_000 and h["own_gap"] == 8_00_000
 
 
 def test_foir_levels_and_negative_surplus():
-    p = Person(30, 40_000, 10_000, 0, emis=60_000, monthly_income=1_00_000)
+    p = Person(30, 1_00_000, 10_000, 0, emis=60_000, monthly_income=1_00_000)     # spend includes the EMIs
     d = debt_check(p)
     assert d["level"] == "stress" and d["negative_surplus"] and d["surplus"] == -10_000
     p.emis = 35_000
     assert debt_check(p)["level"] == "watch"
-    est = Person(30, 40_000, 10_000, 0, emis=10_000)            # no income: take-home estimated
-    assert debt_check(est)["take_home"] == 60_000 and not debt_check(est)["income_given"]
+    est = Person(30, 40_000, 10_000, 0, emis=10_000)            # no income: nothing estimated, no share claimed
+    assert debt_check(est)["ratio"] is None and debt_check(est)["take_home"] is None
 
 
 def test_already_free_and_edge_ages():
@@ -170,3 +186,22 @@ def test_after_tax_view_is_off_unless_turned_on():
         assert r["calc_id"] == "SIXTY_TAX" and r["low"] <= r["mid"] <= r["high"]
     finally:
         settings.AFTER_TAX = False
+
+
+
+def test_emis_are_inside_spend_never_added_twice():
+    """Pankaj 5: the chat asks for spend including EMIs, so EMIs are never added on top."""
+    from hello60.calc import retirement_base_today
+    p = Person(30, 60_000, 10_000, 0, emis=20_000, liquid_cash=0, income_type="salaried", household="single",
+               dependants=0, monthly_income=80_000)
+    assert idle_cash(p)["emergency_target"] == 3 * 60_000
+    assert debt_check(p)["surplus"] == 80_000 - 60_000 - 10_000
+    living, medical = retirement_base_today(p, 55)
+    assert round(living + medical) == 40_000                    # EMIs end before the stop age
+
+
+def test_zero_take_home_is_said_not_turned_into_a_share():
+    """Pankaj 6: take-home 0 never gives 'EMIs are 18% of your pay'."""
+    p = Person(30, 40_000, 0, 0, emis=10_000, monthly_income=0)
+    d = debt_check(p)
+    assert d["no_income"] and d["ratio"] is None and d["level"] is None and not d["negative_surplus"]

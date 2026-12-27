@@ -56,6 +56,8 @@ app.add_middleware(RequestLog)                  # second outermost: every reques
 app.add_middleware(GZipMiddleware, minimum_size=1024)   # outermost: compress pages, scripts and large JSON
 app.add_exception_handler(RequestValidationError, bad_json_is_400)
 app.add_exception_handler(Exception, unhandled)
+UNKNOWN = __import__("re").compile(r"^(skip|pass|no idea|not sure|don'?t know|dont know|dunno|pata nahi|"
+                                   r"nahi pata|maloom nahi|-|\?)[.!]?$", __import__("re").IGNORECASE)
 CAVEAT = "Ranges use assumed returns and 6% inflation. They are illustrations, not promises."
 PERSONAS = settings.ROOT / "demo" / "personas.json"
 
@@ -260,18 +262,13 @@ def second(session_id: str, body: SecondLookIn):
         raise HTTPException(409, "confirm answers first")
     p = s.person
     with step("money_check", dependants=body.dependants):
-        for f in ["liquid_cash", "emis", "loans_outstanding", "term_cover", "health_own", "health_employer"]:
-            raw = getattr(body, f) or "0"
-            try:
-                m = parse_money(raw)
-            except ValueError:
-                raise HTTPException(422, f"could not read {f}: please type a number, like 2 lakh")
-            if m.needs_confirm:
-                raise HTTPException(422, f"{f}: {m.note}")
-            setattr(p, f, m.rupees)
-        for f in ["monthly_income", "spouse_income", "retirement_savings", "child_costs"]:
+        for f in ["liquid_cash", "emis", "loans_outstanding", "term_cover", "health_own", "health_employer",
+                  "monthly_income", "spouse_income", "retirement_savings", "child_costs"]:
             raw = getattr(body, f)
-            if raw in (None, ""):
+            if raw is None or not raw.strip() or UNKNOWN.match(raw.strip()):
+                if f in ("spouse_income", "child_costs"):
+                    continue                          # these stay 0 unless given; 0 changes nothing
+                setattr(p, f, None)                   # unknown stays unknown
                 continue
             try:
                 m = parse_money(raw)
@@ -284,12 +281,15 @@ def second(session_id: str, body: SecondLookIn):
             raise HTTPException(422, "retirement_savings is part of savings so far, so it can't be larger")
         if p.child_costs > p.monthly_spend:
             raise HTTPException(422, "child_costs is part of monthly spend, so it can't be larger")
+        if p.emis and p.emis > p.monthly_spend:
+            raise HTTPException(422, "your monthly spend already includes EMIs, so EMIs can't be larger than it. "
+                                     "Please check either number")
         p.dependants = body.dependants
         p.household, p.income_type, p.nri_returned = body.household, body.income_type, body.nri_returned
         p.youngest_dependant_age, p.emi_end_age = body.youngest_dependant_age, body.emi_end_age
         if body.household == "single_parent" and p.dependants == 0:
             raise HTTPException(422, "a single parent has at least one dependant")
-        if body.city:
+        if body.city and not UNKNOWN.match(body.city.strip()):
             p.city_tier = calc.city_tier(body.city)
         items = second_look.build(p)
         s.second_look = [i.model_dump() for i in items]

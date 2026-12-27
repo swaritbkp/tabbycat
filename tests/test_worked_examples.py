@@ -28,9 +28,9 @@ from hello60.calc import (
 )
 
 RIYA = Person(26, 45_000, 30_000, 3_00_000, stop_age=45, equity_share=0.50)
-ARJUN = Person(34, 60_000, 40_000, 18_00_000, stop_age=55, equity_share=0.50, liquid_cash=8_00_000, emis=42_000,
-               loans_outstanding=45_00_000, term_cover=50_00_000, health_employer=5_00_000, dependants=2,
-               city_tier="metro")
+ARJUN = Person(34, 1_02_000, 40_000, 18_00_000, stop_age=55, equity_share=0.50, liquid_cash=8_00_000, emis=42_000,
+               loans_outstanding=45_00_000, term_cover=50_00_000, health_employer=5_00_000, health_own=0, dependants=2,
+               household="dual_income", income_type="salaried", city_tier="metro")
 PEOPLE = {x["id"]: x for x in json.loads((Path(__file__).parent.parent / "demo/personas.json").read_text())["attendees"]}
 
 
@@ -85,9 +85,9 @@ def test_ex8_riya_freedom_and_gap():
 
 def test_ex9_arjun_cash_and_debt():
     i = idle_cash(ARJUN)
-    assert (i["months"], i["emergency_target"], i["idle"]) == (6, 6_12_000, 1_88_000)
+    assert (i["months"], i["emergency_target"], i["idle"]) == ("4", 4_08_000, 3_92_000)   # dual income, salaried
     d = debt_check(ARJUN)
-    assert d["level"] == "comfortable" and round(d["ratio"], 3) == 0.296
+    assert d["ratio"] is None and d["level"] is None        # take-home not given: no share of pay claimed
 
 
 def test_ex10_arjun_term_and_health():
@@ -101,7 +101,7 @@ def test_ex10_arjun_term_and_health():
 
 def test_ex11_kavita_single_parent():
     k = persona("kavita")
-    assert idle_cash(k)["months"] == 9 and idle_cash(k)["short"] == 2_55_000
+    assert idle_cash(k)["months"] == "9" and idle_cash(k)["short"] == 2_55_000
     t = term_need(k)
     assert (t["years"], r(t["need"]), r(t["gap"]), r(t["hlv"])) == (19, 77_20_239, 52_20_239, 1_39_21_628)
     s = spend_at_stop(k)
@@ -131,4 +131,4 @@ def test_ex14_ananya_already_free_and_tanvi_no_dependants():
     an = persona("ananya")
     assert already_free(an) and r(corpus_needed(an, 44, "low")) == 5_03_35_512
     tv = persona("tanvi")
-    assert term_need(tv)["need"] == 0 and idle_cash(tv)["months"] == 6
+    assert term_need(tv)["need"] == 0 and idle_cash(tv)["months"] == "6"

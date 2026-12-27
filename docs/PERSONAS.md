@@ -10,7 +10,7 @@ tests/test_personas.py; tests/test_independent.py re-computes each person with a
 | Riya Nair | 26, Bengaluru, Software engineer | ₹45,000 / ₹30,000 / ₹3 lakh | EPF, two SIPs | "Can I retire at 45?" | when_stop | ₹59.3 lakh to ₹1.5 crore | 63 to after 75 |
 | Priya Reddy | 29, Hyderabad, Product analyst, single, rents | ₹55,000 / ₹25,000 / ₹4 lakh | EPF, FD, one SIP; employer health cover only | "Is my office health insurance enough?" | health_cover | ₹45.8 lakh to ₹84 lakh | after 75 to after 75 |
 | Karan and Simran Malhotra | 31, Gurugram, Newly married, both salaried | ₹70,000 / ₹30,000 / ₹6 lakh | Mostly FDs and savings account | "Should we keep our money in FD or start a SIP?" | host | ₹52.8 lakh to ₹82.7 lakh | after 75 to after 75 |
-| Arjun Kulkarni | 34, Pune, Sales manager; wife works; child of 4 | ₹60,000 / ₹40,000 / ₹18 lakh | EPF, SIPs, home loan, employer health cover | "How much term cover do I need?" | term_cover | ₹85.7 lakh to ₹1.8 crore | 63 to after 75 |
+| Arjun Kulkarni | 34, Pune, Sales manager; wife works; child of 4 | ₹1 lakh / ₹40,000 / ₹18 lakh | EPF, SIPs, home loan, employer health cover | "How much term cover do I need?" | term_cover | ₹85.7 lakh to ₹1.8 crore | 63 to after 75 |
 | Fatima Khan | 38, Lucknow, School teacher, single parent, daughter of 12 | ₹40,000 / ₹10,000 / ₹5 lakh | PPF, FD, an endowment policy | "Will I manage my daughter's college and my retirement?" | host | ₹18.9 lakh to ₹26.9 lakh | after 75 to after 75 |
 | Sanjay Gupta | 46, Ludhiana, PSU officer; children of 16 and 12 | ₹80,000 / ₹50,000 / ₹60 lakh | NPS, PPF, LIC endowment plans, FDs | "Will my savings so far be enough on their own?" | savings_alone | ₹1.2 crore to ₹1.6 crore | 68 to after 75 |
 | Meenakshi Iyer | 52, Chennai, Bank officer, near retirement | ₹70,000 / ₹35,000 / ₹85 lakh | FDs, PPF, EPF, a little in funds | "How much will inflation eat after I retire?" | inflation | ₹1.1 crore to ₹1.4 crore | 68 to after 75 |
@@ -20,15 +20,15 @@ Each one exists to test a situation the simple rules got wrong.
 
 | Person | Edge case | Age, city, work | Spend / saving / saved | Freedom age | Money check |
 |---|---|---|---|---|---|
-| Aman Meena | no savings | 23, Jaipur, Graduate trainee, first job | ₹18,000 / ₹2,000 / ₹0 | after 75 to after 75 | emergency: 3 months, ₹54,000; term gap: ₹0; health suggested: ₹7.5 lakh; emi share: 0% (comfortable) |
-| Vikas Sharma | spends more than earns | 32, Delhi, Operations manager | ₹75,000 / ₹15,000 / ₹2 lakh | after 75 to after 75 | emergency: 6 months, ₹5.6 lakh; term gap: ₹1.6 crore; health suggested: ₹30 lakh; emi share: 19% (comfortable); surplus: -₹13,000 a month |
-| Rajesh Menon | 55 and over | 57, Kochi, Senior engineer, PSU | ₹60,000 / ₹40,000 / ₹1.1 crore | 65 to 71 | emergency: 6 months, ₹3.6 lakh; term gap: ₹60.2 lakh; health suggested: ₹25 lakh; emi share: 0% (comfortable) |
-| Kavita Joshi | single parent | 36, Nagpur, School administrator | ₹45,000 / ₹8,000 / ₹6 lakh | after 75 to after 75 | emergency: 9 months, ₹4 lakh; term gap: ₹52.2 lakh; health suggested: ₹20 lakh; emi share: 0% (comfortable) |
-| Imran Siddiqui | moved back from abroad | 41, Bengaluru, Engineering director, back from Dubai | ₹1.2 lakh / ₹80,000 / ₹1.5 crore | 54 to 70 | emergency: 4 months, ₹4.8 lakh; term gap: ₹0; health suggested: ₹30 lakh; emi share: 0% (comfortable) |
-| Dev Patel | gig income | 29, Ahmedabad, Freelance designer | ₹40,000 / ₹10,000 / ₹3 lakh | after 75 to after 75 | emergency: 9 months, ₹3.6 lakh; term gap: ₹0; health suggested: ₹10 lakh; emi share: 0% (comfortable) |
-| Suresh Yadav | very high EMIs | 38, Noida, Sales head, FMCG | ₹50,000 / ₹5,000 / ₹4 lakh | after 75 to after 75 | emergency: 6 months, ₹7.2 lakh; term gap: ₹87.6 lakh; health suggested: ₹30 lakh; emi share: 54% (stress) |
-| Ananya Rao | already financially free | 44, Pune, Product leader | ₹80,000 / ₹1 lakh / ₹6.5 crore | 45 to 45 | emergency: 4 months, ₹3.2 lakh; term gap: ₹0; health suggested: ₹30 lakh; emi share: 0% (comfortable) |
-| Tanvi Arora | variable pay, no dependants | 33, Chandigarh, Sales manager, variable pay | ₹65,000 / ₹25,000 / ₹9 lakh | 72 to after 75 | emergency: 6 months, ₹3.9 lakh; term gap: ₹0; health suggested: ₹20 lakh; emi share: 0% (comfortable) |
+| Aman Meena | no savings | 23, Jaipur, Graduate trainee, first job | ₹18,000 / ₹2,000 / ₹0 | after 75 to after 75 | emergency: 3 to 12 months, ₹54,000 to ₹2.2 lakh; term gap: not given yet; health suggested: not given yet; emi share: not given yet |
+| Vikas Sharma | spends more than earns | 32, Delhi, Operations manager | ₹93,000 / ₹15,000 / ₹2 lakh | after 75 to after 75 | emergency: 6 months, ₹5.6 lakh; term gap: not given yet; health suggested: ₹30 lakh; emi share: 19% (comfortable); surplus: -₹13,000 a month |
+| Rajesh Menon | 55 and over | 57, Kochi, Senior engineer, PSU | ₹60,000 / ₹40,000 / ₹1.1 crore | 65 to 71 | emergency: 6 months, ₹3.6 lakh; term gap: not given yet; health suggested: ₹25 lakh; emi share: not given yet |
+| Kavita Joshi | single parent | 36, Nagpur, School administrator | ₹45,000 / ₹8,000 / ₹6 lakh | after 75 to after 75 | emergency: 9 months, ₹4 lakh; term gap: ₹52.2 lakh; health suggested: ₹20 lakh; emi share: not given yet |
+| Imran Siddiqui | moved back from abroad | 41, Bengaluru, Engineering director, back from Dubai | ₹1.2 lakh / ₹80,000 / ₹1.5 crore | 54 to 70 | emergency: 4 months, ₹4.8 lakh; term gap: ₹0; health suggested: ₹30 lakh; emi share: not given yet |
+| Dev Patel | gig income | 29, Ahmedabad, Freelance designer | ₹40,000 / ₹10,000 / ₹3 lakh | after 75 to after 75 | emergency: 9 months, ₹3.6 lakh; term gap: not given yet; health suggested: ₹10 lakh; emi share: not given yet |
+| Suresh Yadav | very high EMIs | 38, Noida, Sales head, FMCG | ₹1.2 lakh / ₹5,000 / ₹4 lakh | after 75 to after 75 | emergency: 6 months, ₹7.2 lakh; term gap: ₹87.6 lakh; health suggested: ₹30 lakh; emi share: 54% (stress) |
+| Ananya Rao | already financially free | 44, Pune, Product leader | ₹80,000 / ₹1 lakh / ₹6.5 crore | 45 to 45 | emergency: 4 months, ₹3.2 lakh; term gap: not given yet; health suggested: ₹30 lakh; emi share: not given yet |
+| Tanvi Arora | variable pay, no dependants | 33, Chandigarh, Sales manager, variable pay | ₹65,000 / ₹25,000 / ₹9 lakh | 72 to after 75 | emergency: 6 months, ₹3.9 lakh; term gap: not given yet; health suggested: ₹20 lakh; emi share: not given yet |
 
 **What each edge case tests:** Aman (no savings: start-small question first); Vikas (spending above take-home:
 the budget comes before investing); Rajesh (57: sequence risk and health costs, income after salary);
