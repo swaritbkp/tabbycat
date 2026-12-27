@@ -16,7 +16,7 @@
 - Phone screens (T-10): welcome, five questions and one optional tap, read-back, Sixty with the life strip and step-up switch, ask, prepare the call, money check, booking and confirmation. Plain JS and CSS, self-hosted Anek Latin font, 159 KB first load (about 110 KB with compression), strict Content Security Policy, works on bad Wi-Fi (answers kept on the phone, retries in place), phone back gesture, reduced motion, screen-reader text for the strip.
 - The result now carries the freedom range with a 10% yearly step-up, the person's age and stop age, and the gap and extra saving for the stop age.
 - Calculators' cache accepts keyword arguments and builds its key faster; the retirement-need loop does less work per year (same results to the rupee).
-- The load test now starts a real server process, so it times the app rather than the test client.
+- The load test now starts a real server process (two workers with Postgres, as in the Dockerfile), so it times the app rather than the test client.
 - docs/SCREENS.md: research on nine apps, design tokens, screens and the review; scripts/ui_walk.py walks every screen in a browser.
 
 ## 0.5.0 (Dec 27, 2026)

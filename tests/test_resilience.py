@@ -27,9 +27,12 @@ def server():
         sk.bind(("127.0.0.1", 0))
         port = sk.getsockname()[1]
     env = {**os.environ, "HELLO60_NO_DOTENV": "1", "HELLO60_RATE_IP_PER_MIN": "5000"}   # limits have their own tests
-    if os.getenv("TEST_DATABASE_URL"):
+    workers = "1"
+    if os.getenv("TEST_DATABASE_URL"):            # same as the Dockerfile: two workers when sessions live in Postgres
         env["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
-    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "hello60.app:app", "--port", str(port), "--log-level", "warning"],
+        workers = "2"
+    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "hello60.app:app", "--port", str(port), "--log-level", "warning",
+                             "--workers", workers],
                             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     for _ in range(100):
