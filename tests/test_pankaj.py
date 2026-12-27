@@ -79,7 +79,7 @@ def test_number_check_catches_a_changed_unit():
 # 3. a question typed during the coach is saved for the host, never met with "Thank you, that helps"
 def test_3_question_during_the_coach_is_saved_not_thanked():
     import os
-    os.environ.setdefault("HELLO60_HOST_TOKEN", "test-token")
+    os.environ.setdefault("HELLO60_HOST_TOKEN", "test-token-long-enough-for-hello60")
     sid = confirmed()
     q = client.get(f"/sessions/{sid}/next-question").json()
     r = client.post(f"/sessions/{sid}/discovery", json={"question_id": q["question_id"],
@@ -87,7 +87,7 @@ def test_3_question_during_the_coach_is_saved_not_thanked():
     assert "Thank you, that helps" not in r["reflect"] and "saved it for" in r["reflect"]
     assert r["question_id"] == q["question_id"] and r["turn"] == q["turn"]          # the same coach question again
     client.post(f"/sessions/{sid}/email", json={"email": "c@example.com", "consent": True})
-    md = next(b for b in client.get("/host/briefs", headers={"Authorization": "Bearer test-token"}).json()
+    md = next(b for b in client.get("/host/briefs", headers={"Authorization": "Bearer test-token-long-enough-for-hello60"}).json()
               if b["session_id"] == sid)["markdown"]
     assert '"Should I put my bonus in an FD?" (for you to answer)' in md
 

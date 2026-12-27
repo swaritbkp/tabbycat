@@ -64,10 +64,14 @@ LIMITER = Limiter()
 
 
 def client_ip(request: Request) -> str:
-    if os.getenv("HELLO60_TRUST_PROXY") == "1":          # only behind your own proxy, else anyone can fake it
-        fwd = request.headers.get("x-forwarded-for")
-        if fwd:
-            return fwd.split(",")[0].strip()
+    """Behind your own proxy (HELLO60_TRUST_PROXY=1), the address that proxy added: the right-most entry of
+    X-Forwarded-For, or the HELLO60_PROXY_HOPS-th from the right behind a chain. Entries further left were written
+    by the client and are never trusted, so nobody can dodge a rate limit by typing an address."""
+    if os.getenv("HELLO60_TRUST_PROXY") == "1":
+        hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+        n = max(1, int(os.getenv("HELLO60_PROXY_HOPS", "1")))
+        if len(hops) >= n:
+            return hops[-n]
     return request.client.host if request.client else "unknown"
 
 
@@ -106,5 +110,6 @@ async def bad_json_is_400(request: Request, exc: RequestValidationError):
     """Malformed JSON is the caller's mistake in form, so 400; well-formed but invalid answers stay 422."""
     if any(e.get("type") == "json_invalid" for e in exc.errors()):
         return JSONResponse({"detail": "request body is not valid JSON"}, status_code=400)
-    from fastapi.exception_handlers import request_validation_exception_handler
-    return await request_validation_exception_handler(request, exc)
+    # Say what was wrong and where, but never echo the value back (it may be personal data)
+    return JSONResponse({"detail": [{"loc": e.get("loc"), "msg": e.get("msg"), "type": e.get("type")}
+                                    for e in exc.errors()]}, status_code=422)

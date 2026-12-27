@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hmac
 import json
-import os
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -38,6 +37,7 @@ from .schemas import (
     SixtyOut,
     TopicAnswerOut,
 )
+from .security import SecurityHeaders, host_token, token_problem
 from .store import REPO, StaleSession
 from .tracing import step
 
@@ -45,10 +45,11 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.9.1", lifespan=upkeep.lifespan)
+app = FastAPI(title="Hello60", version="0.9.2", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
+app.add_middleware(SecurityHeaders)              # headers on every response; host forms only from this site
 app.add_middleware(GZipMiddleware, minimum_size=1024)   # outermost: compress pages, scripts and large JSON
 app.add_exception_handler(RequestValidationError, bad_json_is_400)
 app.add_exception_handler(StaleSession, stale)
@@ -64,7 +65,7 @@ def _session(session_id: str):
 
 
 def host_auth(authorization: str = Header(default="")):
-    token = os.getenv("HELLO60_HOST_TOKEN", "")
+    token = host_token()                    # empty if unset or shorter than 24 characters: locked
     if not token or not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
         raise HTTPException(401, "host token required")
 
@@ -96,6 +97,8 @@ def ready():
         degraded.append("tracing: off")
     if not settings.SMTP_URL:
         degraded.append("email: printed to console")
+    if token_problem():
+        degraded.append(token_problem())
     ok = all(v == "ok" for v in checks.values())
     body = {"ready": ok, "checks": checks, "degraded": degraded, "store": type(REPO).__name__,
             "knowledge_version": coach.library()["version"]}

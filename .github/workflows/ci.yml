@@ -6,10 +6,10 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with: {python-version: "3.12"}
-      - run: pip install -r requirements.lock ruff
+      - run: pip install --require-hashes -r requirements.lock && pip install ruff
       - name: lint
         run: ruff check .
       - name: config and knowledge files
@@ -29,10 +29,10 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with: {python-version: "3.12"}
-      - run: pip install -r requirements.lock
+      - run: pip install --require-hashes -r requirements.lock
       - name: tests, in-memory store (includes load and failure tests)
         run: python -m pytest -q
       - name: tests, Postgres store
@@ -46,8 +46,8 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with: {python-version: "3.12"}
       - run: pip install pip-audit bandit
       - name: known vulnerabilities in pinned dependencies
@@ -61,7 +61,7 @@ jobs:
   image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - name: build the image
         run: docker build -t hello60:ci .
       - name: the image starts and is ready

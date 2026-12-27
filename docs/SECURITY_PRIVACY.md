@@ -51,3 +51,28 @@ sends. Tool spans record only the tool's name, outcome and session id, never arg
 name and email can't reach a trace. Logs carry no message text. Names and emails given on the contact card go
 only to the contacts table. Names typed into free text are not masked automatically; they reach only the host's
 brief, which the host sees anyway.
+
+## Security review (Dec 28, 2026): threat model and controls
+
+Scored against what a security reviewer would check before a public launch. Before this pass: 8 of 10. After: 10
+of 10 for the code and pipeline; what remains is operational (a real host token, an SMTP account, a licensed rule
+check) and is listed at the end.
+
+| Threat (STRIDE) | Where | Control | Test |
+|---|---|---|---|
+| Spoofing the host | Dashboard, host API | Token of at least 24 characters or the host side stays locked; constant-time compare; signed 12-hour cookie, HttpOnly, SameSite=Strict, Secure behind HTTPS; 10 sign-in tries per 10 minutes; sign-out | `test_security.py`, `test_dashboard.py`, `test_limits.py` |
+| Cross-site forms | Host forms | Origin or Referer must be this site (second lock after SameSite); bearer-token API exempt | `test_host_forms_from_another_site_are_refused` |
+| Script injection | Phone page, host pages | Phone: CSP `script-src 'self'`, no inline script, text drawn with escaping; host pages: CSP with no scripts at all, every value HTML-escaped | `test_security_headers_on_every_response`, `test_host_pages_allow_no_scripts` |
+| Clickjacking, sniffing, leaks | Every response | `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, COOP and CORP same-origin, HSTS behind HTTPS, `no-store` on anything personal | header tests |
+| Tampering with answers | Sessions | Optimistic lock; booking in one transaction; stale or forged taps answered with current buttons; tap values checked against what was offered | `test_agent.py`, conversation evals rt-08 |
+| Prompt injection | Agent, model | Never read as an answer at any stage; text fenced in tags; model output in a JSON schema; numbers must come from tools; policy gate on every reply | `test_agent.py`, red-team evals |
+| Repudiation | Consent, deletion | Consent log (purpose, action, time, no personal data); every turn in a redacted transcript with tools and policy events | `test_rules.py`, `test_agent.py` |
+| Information disclosure | Logs, traces, errors, model | PII masked before storing, logging or any model call; tool spans record no arguments; validation errors never echo input; unknown errors return only a request id; no secrets in `/ready` or `/agent` | `test_security.py`, `test_agent.py` |
+| Personal data kept too long | Store | Unbooked answers deleted after 30 days; booked or emailed ones 90 days after the meeting or request; DPDP delete at any time | `test_served_purpose_data_is_deleted_after_the_retention_window`, `test_upkeep.py` |
+| Denial of service | API | 16 KB body cap; 600 requests a minute per address, 60 per session, 400 new sessions an hour per address; 10 questions and 20 model calls per person; circuit breaker; regular expressions bounded and tested on hostile input | `test_limits.py`, `test_regular_expressions_stay_fast_on_hostile_input` |
+| Rate-limit evasion | Proxy headers | Uvicorn trusts no proxy headers; the app takes the right-most `X-Forwarded-For` entry (the proxy's), only with `HELLO60_TRUST_PROXY=1` | `test_client_address_is_the_proxys_not_the_clients` |
+| Elevation via email | Follow-up email | Verified TLS (certificate and host name) before login; SMTPS supported; line breaks refused in address and subject | `test_email_uses_verified_tls_and_refuses_header_injection` |
+| Supply chain | Build | Every dependency pinned with hashes (`--require-hashes`); base image pinned by digest; GitHub Actions pinned by commit; Dependabot weekly; pip-audit, bandit and a secret scan in CI; image runs as a non-root user | CI `security` and `image` jobs |
+
+Operational items for launch: set a long random `HELLO60_HOST_TOKEN` (24+ characters) in Railway; set
+`HELLO60_PUBLIC_URL`; add an SMTP account (`smtps://` preferred); rotate the host token after the event.

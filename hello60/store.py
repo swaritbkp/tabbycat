@@ -103,6 +103,7 @@ class Repo(Protocol):
     def bookings(self) -> list[tuple[str, str]]: ...
     def claim_reminder(self, session_id: str, kind: str) -> bool: ...
     def book(self, s: Session, slot_iso: str | None, contact: Contact, brief: dict) -> bool: ...
+    def purge_served(self, older_than: datetime) -> int: ...
 
 
 class MemoryRepo:
@@ -222,6 +223,14 @@ class MemoryRepo:
             for bid in [b for b, v in self._b.items() if v["session_id"] == k]:
                 self._b.pop(bid)
         return len(old)
+
+    def purge_served(self, older_than: datetime) -> int:
+        """Purpose served: meetings held, or email requests made, before the cut-off. Delete them like a DPDP delete."""
+        old = [sid for slot, sid in self._slots.items() if datetime.fromisoformat(slot) < older_than]
+        old += [sid for sid, c in self._c.items() if sid not in self._slots.values() and c.consent_at < older_than]
+        for sid in set(old):
+            self.delete_person(sid)
+        return len(set(old))
 
     def bookings(self) -> list[tuple[str, str]]:
         return [(sid, slot) for slot, sid in self._slots.items()]

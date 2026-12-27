@@ -4,6 +4,7 @@ a written summary after. Nothing is sent without the adviser's approval. Email o
 from __future__ import annotations
 
 import smtplib
+import ssl
 from email.message import EmailMessage
 from urllib.parse import urlparse
 
@@ -15,16 +16,24 @@ def send_email(to: str, subject: str, body: str, ics: str | None = None) -> str:
     if not settings.SMTP_URL:
         print(f"--- email to {to}: {subject}\n{body}\n{'[meeting.ics attached]' if ics else ''}\n---")
         return "printed"
+    if any(c in (to + subject) for c in "\r\n"):
+        raise ValueError("line breaks are not allowed in an email address or subject")
     u = urlparse(settings.SMTP_URL)
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = u.username, to, subject
     msg.set_content(body)
     if ics:
         msg.add_attachment(ics.encode(), maintype="text", subtype="calendar", filename="meeting.ics")
-    with smtplib.SMTP(u.hostname, u.port or 587) as s:
-        s.starttls()
-        s.login(u.username, u.password)
-        s.send_message(msg)
+    tls = ssl.create_default_context()           # verifies the mail server's certificate and name
+    if u.scheme == "smtps":
+        with smtplib.SMTP_SSL(u.hostname, u.port or 465, context=tls, timeout=10) as s:
+            s.login(u.username, u.password)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(u.hostname, u.port or 587, timeout=10) as s:
+            s.starttls(context=tls)              # never log in or send in the clear
+            s.login(u.username, u.password)
+            s.send_message(msg)
     return "sent"
 
 

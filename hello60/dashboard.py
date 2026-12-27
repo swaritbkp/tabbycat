@@ -42,7 +42,8 @@ EVENT_OK = __import__("re").compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 
 def _token() -> str:
-    return os.getenv("HELLO60_HOST_TOKEN", "")
+    from .security import host_token
+    return host_token()                     # empty if unset or too short: the host side stays locked
 
 
 def _sig(exp: int) -> str:
@@ -210,7 +211,8 @@ def poster(event_id: str, request: Request, hello60_host: str | None = Cookie(de
         return RedirectResponse("/host", status_code=303)
     if not EVENT_OK.match(event_id):
         raise HTTPException(404, "no such event")
-    url = f"{str(request.base_url).rstrip('/')}/e/{event_id}"
+    from .security import public_base
+    url = f"{public_base(request)}/e/{event_id}"
     prof = settings.active_profile()
     host = html.escape(settings.HOST_NAME)
     css = ("@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;color:#16275B;text-align:center;"
@@ -235,6 +237,13 @@ def host_login(token: str = Form(...)):
     r = RedirectResponse("/host", status_code=303)
     r.set_cookie(COOKIE, _cookie_value(), httponly=True, samesite="strict", secure=os.getenv("HELLO60_HTTPS") == "1",
                  max_age=SESSION_HOURS * 3600)
+    return r
+
+
+@router.post("/host/logout")
+def host_logout():
+    r = RedirectResponse("/host", status_code=303)
+    r.delete_cookie(COOKIE, httponly=True, samesite="strict", secure=os.getenv("HELLO60_HTTPS") == "1")
     return r
 
 

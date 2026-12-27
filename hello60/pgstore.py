@@ -198,6 +198,18 @@ class PostgresRepo:
                 "and not exists (select 1 from bookings b where b.session_id = s.session_id)", (older_than,))
             return cur.rowcount
 
+    def purge_served(self, older_than: datetime) -> int:
+        """Purpose served: meetings held, or email requests made, before the cut-off. Cascades like a DPDP delete."""
+        with self._conn() as c:
+            rows = c.execute(
+                "delete from sessions s where exists (select 1 from bookings b where b.session_id = s.session_id "
+                "and b.slot::timestamptz < %s) or (not exists (select 1 from bookings b where b.session_id = "
+                "s.session_id) and exists (select 1 from contacts k where k.session_id = s.session_id and "
+                "k.consent_at < %s)) returning session_id", (older_than, older_than)).fetchall()
+            for r in rows:
+                self.log_consent(r["session_id"], "all", "deleted", c)
+        return len(rows)
+
     def bookings(self) -> list[tuple[str, str]]:
         with self._conn() as c:
             return [(r["session_id"], r["slot"]) for r in c.execute("select session_id, slot from bookings")]

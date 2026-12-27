@@ -405,10 +405,10 @@ def test_agent_card_lists_loop_tools_policy_and_prompts():
 
 
 def test_metrics_need_the_host_token(monkeypatch):
-    monkeypatch.setenv("HELLO60_HOST_TOKEN", "secret")
+    monkeypatch.setenv("HELLO60_HOST_TOKEN", "secret-token-long-enough-for-hello60")
     assert c.get("/metrics").status_code == 401
     to_free(Chat())
-    body = c.get("/metrics", headers={"Authorization": "Bearer secret"}).text
+    body = c.get("/metrics", headers={"Authorization": "Bearer secret-token-long-enough-for-hello60"}).text
     assert "hello60_turns_total" in body and "hello60_tool_calls_total" in body and "hello60_turn_ms_bucket" in body
 
 

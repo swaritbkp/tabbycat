@@ -4,7 +4,7 @@ from hello60 import limits
 from hello60.app import app
 from hello60.limits import Limiter
 
-client = TestClient(app)
+client = TestClient(app, headers={"Origin": "http://testserver"})
 
 
 def test_sliding_window():

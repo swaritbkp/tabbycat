@@ -7,8 +7,8 @@ from hello60.guard import looks_like_injection, number_guard, redact_pii
 from hello60.topics import classify
 
 client = TestClient(app)
-os.environ["HELLO60_HOST_TOKEN"] = "test-token"
-AUTH = {"Authorization": "Bearer test-token"}
+os.environ["HELLO60_HOST_TOKEN"] = "test-token-long-enough-for-hello60"
+AUTH = {"Authorization": "Bearer test-token-long-enough-for-hello60"}
 
 
 def _session():

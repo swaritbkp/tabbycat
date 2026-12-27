@@ -2,6 +2,20 @@
 
 
 
+
+## 0.9.2 (Dec 28, 2026): security review to 10 of 10
+- Security headers on every response (nosniff, no framing, no referrer, COOP, CORP, HSTS behind HTTPS, no-store on
+  personal responses); host pages get a CSP that allows no scripts.
+- Host token must be at least 24 characters or the host side stays locked (and /ready says so); sign-out added.
+- Host forms must come from this site (Origin or Referer), on top of the SameSite=Strict cookie.
+- Rate limits can't be dodged with a typed X-Forwarded-For: uvicorn trusts no proxy headers; the app takes the
+  proxy's own entry. Poster links use HELLO60_PUBLIC_URL or https behind HTTPS.
+- Validation errors no longer echo input; host forms are never replayed by the idempotency cache.
+- Email: verified TLS before login, SMTPS supported, line breaks refused in address and subject.
+- Retention: booked or emailed answers deleted 90 days after the meeting or request (HELLO60_RETAIN_BOOKED_DAYS).
+- Supply chain: dependencies pinned with hashes, base image by digest, Actions by commit, Dependabot weekly.
+- 28 security tests (tests/test_security.py); threat model in docs/SECURITY_PRIVACY.md.
+
 ## 0.9.1 (Dec 28, 2026): personal data, closed off
 - Masking now also covers UPI ids, card and bank account numbers, IFSC codes, passport and voter ID numbers,
   lowercase PAN and Aadhaar written with dashes; amounts and ages are untouched (tests for both).

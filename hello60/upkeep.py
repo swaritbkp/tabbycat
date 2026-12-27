@@ -3,7 +3,8 @@
 Reminders (to cut no-shows): an agenda the day before and a short reminder an hour before each booked meeting.
 Each (session, kind) is claimed in the store first, so two workers never send the same reminder twice.
 Retention (DPDP storage limitation): answers from people who neither booked nor left an email are deleted after
-HELLO60_RETAIN_DAYS (default 30). People who booked keep their data until the host is done or they delete it.
+HELLO60_RETAIN_DAYS (default 30). People who booked or asked for an email keep their data for
+HELLO60_RETAIN_BOOKED_DAYS (default 90) after the meeting or the request, then it is deleted too (purpose served).
 Emails print to the console until HELLO60_SMTP_URL is set (see followup.py).
 """
 from __future__ import annotations
@@ -83,9 +84,14 @@ def send_due(now: datetime | None = None) -> list[tuple[str, str]]:
     return sent
 
 
+def retain_booked_days() -> int:
+    return int(os.getenv("HELLO60_RETAIN_BOOKED_DAYS", "90"))
+
+
 def purge(now: datetime | None = None) -> int:
     now = now or datetime.now(UTC)
     n = REPO.purge_unbooked(now - timedelta(days=retain_days()))
+    n += REPO.purge_served(now - timedelta(days=retain_booked_days()))
     if n:
         log.info("purged unbooked sessions", extra={"count": n})
     return n
