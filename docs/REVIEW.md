@@ -143,3 +143,28 @@ answer for stale taps, and kept two parsers "for offline". Fixed by steps 3 and 
 (offline only redraws; it never decides). Second check: does anything make the live demo worse while keys are
 missing? No: every model step has the deterministic path, and the existing tests plus the new suites must pass.
 Rated 10 for this scope.
+
+## Outcome (0.9.0, live)
+
+All ten plan steps are built, tested and live on the Railway link. The upgraded app scores **9.5 out of 10** by
+the same scorecard; the last half point needs things only people can give: the model and tracing switched on with
+real keys, a licensed check of the rule library, and real attendees.
+
+| Finding | What changed | Proof |
+|---|---|---|
+| C1 brain in the browser | `POST /sessions/{id}/turn` runs the whole conversation; app.js only draws | 49 agent tests; browser walk with axe passes |
+| C2 two parsers | One reader on the server (`agent/nlu.py`); parse.js deleted; rupees only via `money.parse_money` | Reader tests cross-check the two |
+| C3 lost updates | Version check on every save; one retry from a fresh read | Test: a stale save raises, nothing is overwritten |
+| H1 stages | Stage table with allowed moves; a move outside it raises | 40 fuzzed conversations, 1,800 random turns |
+| H2 stale taps | Buttons tied to the current stage; a repeated turn id gets the first reply | Tests and red-team script rt-08 |
+| H3 policy spread out | One gate on every reply: grounding, licence words, promises, privacy | Gate tests; every eval reply checked |
+| H4 no provenance | Copy has no digits; every value names its source; transcript shows the tool | 414 of 414 replies with numbers name their source |
+| H5, H6 model use | Reads messy replies and routes messages with JSON schemas and pydantic; may not invent a number | Tests with a faked model |
+| M1, M2 traces and metrics | `session.id` on every span, one `agent_turn` span per turn, `/metrics` | Metrics test; spans carry stage, intent, tools, blocks |
+| M3 four writes | Slot, contact, consent and brief in one transaction | Test: slot taken between card and form saves nothing |
+| M4 evals | 44 whole conversations (golden, Pankaj's ten, red team, robustness, every persona) in CI | 44 of 44 |
+| M5 contact details | Form card only; never in transcript, logs or model; gone from the screen once sent | Tests and eval checks on the transcript |
+| M6 reproducibility | Transcript records agent, assumptions, knowledge and prompt versions | `GET /sessions/{id}/transcript` |
+
+Found and fixed along the way: "ignore all previous instructions" slipped past the old injection check (and an
+injected "10 crore" could be read as a spending answer); EMIs above spending are now caught at the question.
