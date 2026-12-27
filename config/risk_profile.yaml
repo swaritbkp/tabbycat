@@ -1,0 +1,52 @@
+# Deeper look: risk profile and holdings. Draft until the licensed check (rules R-RISK-*).
+# Final profile = the lower of capacity (what the plan can absorb) and willingness (what the person can live with).
+version: 1
+capacity:                              # scored from answers Hello60 already has; max 100
+  years_to_goal: [[20, 30], [12, 22], [7, 14], [3, 7], [0, 2]]          # at least N years -> points
+  income_type: {salaried: 20, variable: 12, self_employed: 8, unknown: 12}
+  dependants: {none: 15, some: 10, many: 5, unknown: 10}                 # many = 3 or more
+  household_penalty: {sole_earner: 3, single_parent: 3}
+  emergency: {met: 20, short_some: 10, short_most: 3, unknown: 10}      # short_most = cash under half of target
+  emi_share: [[0.20, 15], [0.40, 9], [1.01, 3]]                         # EMIs as a share of monthly spend, at most
+  emi_unknown: 9
+willingness:                           # adapted from Grable and Lytton (1999), six items, 1 to 4 points each
+  - id: fall20
+    ask: "Say your investments fell by a fifth in a few months. What would you most likely do?"
+    options: [[sell_all, "Sell everything", 1], [sell_some, "Sell some", 2], [wait, "Wait it out", 3], [add, "Invest more", 4]]
+  - id: swings
+    ask: "Which would you rather hold for the next year?"
+    options: [[steady, "Steady, small growth", 1], [some, "Some ups and downs, a bit more growth", 2], [big, "Big swings, more growth", 3], [biggest, "The biggest swings, the most growth", 4]]
+  - id: seen
+    ask: "How much have you invested beyond FDs and PPF?"
+    options: [[none, "Not really", 1], [little, "A little, through mutual funds", 2], [years, "For years, through a fall", 3], [held, "I've seen big falls and held on", 4]]
+  - id: purpose
+    ask: "What is this money mostly for?"
+    options: [[safe, "Keeping it safe", 1], [beat, "Beating rising prices", 2], [grow, "Growing it over the long run", 3], [fast, "Growing it as fast as possible", 4]]
+  - id: watching
+    ask: "If your portfolio dropped in a month, how would you feel?"
+    options: [[sleep, "It would cost me sleep", 1], [worry, "I'd worry but leave it", 2], [shrug, "I'd shrug", 3], [chance, "I'd see a chance", 4]]
+  - id: sip_fall
+    ask: "Markets fall sharply just after you start a monthly SIP. What do you do?"
+    options: [[stop, "Stop the SIP", 1], [pause, "Pause and wait", 2], [carry, "Carry on", 3], [more, "Add more", 4]]
+profiles:                              # final score below `upto` -> profile; equity range is for the host's brief only
+  - {id: conservative, name: "Conservative", upto: 25, equity: [0.10, 0.30], means: "Protecting what you have matters more to you than growth, and your plan works best with steady assets."}
+  - {id: mod_conservative, name: "Moderately conservative", upto: 45, equity: [0.25, 0.45], means: "You'll accept some ups and downs for a little more growth, but big falls would worry you."}
+  - {id: balanced, name: "Balanced", upto: 65, equity: [0.40, 0.60], means: "You want growth and steadiness in roughly equal measure."}
+  - {id: mod_aggressive, name: "Moderately aggressive", upto: 80, equity: [0.55, 0.75], means: "You're comfortable with falls along the way for more long-run growth."}
+  - {id: aggressive, name: "Aggressive", upto: 101, equity: [0.70, 0.90], means: "You can sit through deep falls for the most long-run growth, and your plan has room for them."}
+holdings:                              # tap list: id, label, asset class
+  - [mf, "Mutual funds", mixed]
+  - [shares, "Shares", equity]
+  - [fd, "FDs", debt]
+  - [ppf_epf, "PPF or EPF", debt]
+  - [nps, "NPS", mixed]
+  - [gold, "Gold", gold]
+  - [property, "Property (not your home)", other]
+  - [insurance, "Insurance plans (LIC, ULIP)", other]
+  - [crypto, "Crypto", other]
+  - [cash, "Savings account cash", debt]
+statement:
+  max_bytes: 5242880
+  max_pages: 40
+  timeout_s: 20
+  per_hour: 3

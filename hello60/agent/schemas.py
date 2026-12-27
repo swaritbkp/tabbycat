@@ -63,3 +63,4 @@ class TurnOut(BaseModel):
     messages: list[Msg]
     chips: list[Chip]
     input: Input
+    progress: dict | None = None        # ring, badges, newly earned badges and whether to celebrate (progress.py)

@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import hmac
 import json
+from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
@@ -45,7 +46,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.9.3", lifespan=upkeep.lifespan)
+app = FastAPI(title="Hello60", version="0.10.0", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
@@ -287,6 +288,36 @@ def agent_turn(session_id: str, body: TurnIn):
         return agent.turn(session_id, body)
     except agent.NoSession:
         raise HTTPException(404, "session not found")
+
+
+@app.post("/sessions/{session_id}/statement", response_model=TurnOut, response_model_exclude_none=True)
+def statement(session_id: str, file: Annotated[UploadFile, File()],
+              password: Annotated[str, Form(max_length=64)] = "", turn: Annotated[int | None, Form()] = None):
+    """The optional CAS statement (CAMS, KFintech, NSDL, CDSL), read once in memory, then one agent turn.
+    Only scheme names, categories, plan types, values and the statement date are kept. The file, the password,
+    PAN, name, contact details, folio numbers and transactions are dropped. The password is never logged, stored
+    or echoed. Three uploads a session an hour; 5 MB; 40 pages; 20 seconds."""
+    from . import deep, metrics
+    s = _session(session_id)
+    if s.stage != "cas":
+        raise HTTPException(409, "the statement card isn't open")
+    lim = deep.cfg()["statement"]
+    data = file.file.read(lim["max_bytes"] + 1)
+    try:
+        with step("read_statement", session=session_id):
+            holdings, as_of, issuer = deep.read_statement(data, password)
+        s.deep["pending_statement"] = {"holdings": [h.__dict__ for h in holdings], "as_of": as_of, "issuer": issuer}
+        s.deep.pop("statement_problem", None)
+        action = "cas_read"
+        metrics.STATEMENTS.inc(result="read")
+    except deep.StatementProblem as e:
+        s.deep["statement_problem"] = str(e)
+        action = "cas_fail"
+        metrics.STATEMENTS.inc(result="failed")
+    finally:
+        del data, password
+    REPO.save(s)
+    return agent.turn(session_id, TurnIn(action=action, turn=turn))
 
 
 @app.get("/sessions/{session_id}/transcript")

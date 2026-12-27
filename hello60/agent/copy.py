@@ -81,6 +81,43 @@ COPY: dict[str, str] = {
     "share.text": "I tried Hello60 at {first}'s money talk. If I keep saving as I do now, at {sixty} I may have "
                   "about {low} to {high} in today's money. I'd like the choice to stop work at {goal}. Can we look "
                   "at it together?",
+    # deeper look (optional): risk profile, what you own, portfolio facts
+    "deep.offer": "Want to go deeper? A short risk profile and a look at what you already own take about four "
+                  "minutes. It's optional, and {first} gets a much fuller picture.",
+    "deep.intro": "Let's do it. First, {n} quick questions on how you feel about ups and downs. There are no right "
+                  "answers; tap what fits, or skip any.",
+    "risk.hint": "Tap the option that fits best, or Skip.",
+    "risk.few": "I need at least a few of those answers to work out a profile. We can come back to it any time.",
+    "risk.result": "Your risk profile: {name}. {means}",
+    "risk.set_by.capacity": "Your plan can take a little less risk than you'd be willing to, so it sets the profile.",
+    "risk.set_by.willingness": "You'd rather take a little less risk than your plan could absorb, so your comfort "
+                               "sets the profile.",
+    "risk.set_by.both": "Your comfort and what your plan can absorb agree.",
+    "risk.fit.above": "Your savings lean more towards shares than people with this profile usually hold. That's "
+                      "worth a conversation with {first}.",
+    "risk.fit.inside": "Your mix in shares sits where this profile usually is.",
+    "risk.fit.below": "Your savings lean less towards shares than this profile usually holds. {first} can talk "
+                      "through whether that suits your goal.",
+    "risk.unknown": "I scored {what} in the middle because I don't know them yet; the money check fills that in.",
+    "risk.unknown.skipped": "I scored {what} in the middle because those were skipped, so nothing is assumed either way.",
+    "hold.way": "Now, what do you already own? You can upload your CAS statement, the one CAMS, KFintech, NSDL or "
+                "CDSL emails you, or just tap what you have.",
+    "hold.pick": "Tap everything you have, then Done. Leave out the home you live in.",
+    "hold.none": "No problem. Nothing to look at yet, and that's a fine place to start.",
+    "hold.amt": "Roughly how much is in {kind}?",
+    "hold.hint": "A rough amount is fine, like {eg}, or tap Skip.",
+    "cas.intro": "Upload the PDF and type its password. I read it once, keep only fund names, categories and values, "
+                 "and throw away the file, the password, your PAN and contact details straight away.",
+    "cas.fail": "{why}",
+    "cas.read": "Read your {issuer} statement dated {as_of}: {n} holdings.",
+    "port.intro": "Here's what you own, in one place.",
+    "port.note": "These are facts about what you hold, not a view on what to change. {first} can talk them through "
+                 "with you.",
+    "deep.use.ask": "Your statement shows {total} in investments, and you told me {saved} saved so far. Shall I use "
+                    "the statement's figure for your Sixty?",
+    "deep.used": "Done. Here's your Sixty with the figures from your statement.",
+    "deep.kept": "Sure, I'll keep your own figures.",
+    "deep.done": "That's the deeper look done. {first} will see your profile and holdings before your call.",
     # market facts
     "market.note": "These are facts about the markets, not a forecast, and they don't change your Sixty. {first} "
                    "can talk through what they mean for you.",

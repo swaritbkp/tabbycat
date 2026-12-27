@@ -144,6 +144,7 @@ def draft(s: Session) -> dict:
         lines += ["", f"### {prof['check_name']}"]
         for item in s.second_look:
             lines.append(f"- {item['list'].upper()}: {item['text']} [{', '.join(item['cites'])}]")
+    lines += _deep_lines(s)
     lines += ["", "## 4 to 6. Your meeting"]
     if s.booking:
         lines.append(f"- Booked: {s.booking['slot_iso']} ({s.booking['mode']}).")
@@ -157,3 +158,33 @@ def draft(s: Session) -> dict:
     lines += ["", (f"_Knowledge library v{lib['version']} ({lib['updated']}). Draft rules are marked in "
                    "rules/rules.yaml until verified._")]
     return {"brief_id": new_id("brf"), "session_id": s.session_id, "status": "draft", "markdown": "\n".join(lines)}
+
+
+def _deep_lines(s) -> list[str]:
+    """The optional deeper look: risk profile with the profile's usual equity range (host only), holdings facts."""
+    d = s.deep or {}
+    r, f = d.get("risk"), d.get("facts")
+    if not r and not f:
+        return []
+    out = ["", "### Deeper look (they chose it)"]
+    if r:
+        lo, hi = r["equity_range"]
+        out += [(f"- Risk profile: {r['name']} (capacity {r['capacity']}, willingness {r['willingness']}; set by "
+                f"{r['set_by']}). [R-RISK-FINAL]"),
+                (f"- Equity now about {round(100 * r['equity_now'])}%; this profile usually holds {round(100 * lo)}% to "
+                f"{round(100 * hi)}%, so {r['fit']} the range. They were told the comparison, not the range."),
+                *[f"- Watch: {x}." for x in r["flags"]],
+                *([f"- Scored in the middle (unknown): {', '.join(r['unknown'])}."] if r.get("unknown") else [])]
+    if f:
+        src = "their CAS statement" + (f" ({d['statement']['issuer']}, {d['statement']['as_of']})" if d.get("statement")
+                                       else "") if d.get("source") == "your_statement" else "what they tapped"
+        mix = ", ".join(f"{ {'mixed': 'mix not known'}.get(k, k)} {round(100 * v)}%" for k, v in sorted(f["share"].items(), key=lambda kv: -kv[1]))
+        out += [f"- Holdings from {src}: {words_inr(f['total'])} in {f['count']} items; {mix or 'no amounts given'}."]
+        if f.get("funds"):
+            out.append(f"- Funds: {f['funds']} ({f['direct']} direct, {f['regular']} regular).")
+        out += [f"- {n} funds in {cat}: likely overlap." for cat, n in f["same_category"].items()]
+        if f.get("small_mid_share") and f["small_mid_share"] >= 0.30:
+            out.append(f"- Small and mid cap: {round(100 * f['small_mid_share'])}% of funds.")
+        if d.get("used"):
+            out.append("- They chose to use the statement's figures for Sixty.")
+    return out

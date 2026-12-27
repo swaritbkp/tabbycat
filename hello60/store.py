@@ -44,6 +44,8 @@ class Session:
     turn_seq: int = 0                                         # last turn number; chips carry the turn they belong to
     seen: dict = field(default_factory=dict)                  # client turn id -> reply, last few, for double taps
     transcript: list[dict] = field(default_factory=list)      # redacted turns: what was said, tools, policy, timing
+    deep: dict = field(default_factory=dict)                  # deeper look: risk answers and result, holdings
+    badges: list[str] = field(default_factory=list)           # badges already shown (progress.py)
     version: int = 0                                          # optimistic lock; bumped by every save
 
 

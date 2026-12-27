@@ -30,8 +30,11 @@ RULES = {
     "session": (_env("HELLO60_RATE_SESSION_PER_MIN", 60), 60),     # every typed reply is now one turn
     "create": (_env("HELLO60_RATE_CREATE_PER_HOUR", 400), 3600),  # new sessions per IP
     "login": (_env("HELLO60_RATE_LOGIN_PER_10MIN", 10), 600),     # host sign-in tries per IP
+    "statement": (_env("HELLO60_RATE_STATEMENT_PER_HOUR", 3), 3600),  # CAS uploads per session
 }
 SESSION_PATH = re.compile(r"^/sessions/(ses_[\w-]+)")
+STATEMENT_PATH = re.compile(r"^/sessions/ses_[\w-]+/statement$")
+MAX_STATEMENT_BYTES = 5 * 1024 * 1024 + 64 * 1024          # the PDF limit plus the form around it
 
 
 class Limiter:
@@ -83,11 +86,12 @@ def _too_many(wait: int, what: str) -> JSONResponse:
 class AbuseLimits(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         size = request.headers.get("content-length")
-        if size and size.isdigit() and int(size) > MAX_BODY_BYTES:
+        cap = MAX_STATEMENT_BYTES if STATEMENT_PATH.match(request.url.path) else MAX_BODY_BYTES
+        if size and size.isdigit() and int(size) > cap:
             return JSONResponse({"detail": "request too large"}, status_code=413)
         if request.method in ("POST", "PUT", "PATCH") and not size:
             body = await request.body()                     # chunked upload: measure it
-            if len(body) > MAX_BODY_BYTES:
+            if len(body) > cap:
                 return JSONResponse({"detail": "request too large"}, status_code=413)
         ip, path = client_ip(request), request.url.path
         checks = [("ip:" + ip, "ip", "requests")]
@@ -98,6 +102,8 @@ class AbuseLimits(BaseHTTPMiddleware):
         m = SESSION_PATH.match(path)
         if m:
             checks.append(("session:" + m.group(1), "session", "requests"))
+            if request.method == "POST" and STATEMENT_PATH.match(path):
+                checks.append(("statement:" + m.group(1), "statement", "statement uploads"))
         for key, rule, what in checks:
             limit, window = RULES[rule]
             wait = LIMITER.allow(key, limit, window)

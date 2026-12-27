@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .. import coach, market, metrics, service
+from .. import coach, deep, market, metrics, service
 from ..tracing import note_tool, tool
 
 
@@ -96,3 +96,13 @@ def email_numbers(s, email: str) -> str:
 @register("market_now", "Index levels and today's rates, each with its source and time; facts only, never a forecast")
 def market_now(text: str):
     return market.answer(text)
+
+
+@register("risk_profile", "Risk profile: the lower of capacity (from answers already given) and willingness (six questions)")
+def risk_profile(s, answers: dict):
+    return deep.risk(s.person, answers) if s.person else None
+
+
+@register("portfolio_facts", "Facts about what the person owns: mix, concentration, same-category funds, plan types")
+def portfolio_facts(holdings: list, equity_tapped):
+    return deep.facts(holdings, equity_tapped)

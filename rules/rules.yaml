@@ -380,3 +380,45 @@ rules:
   type: assumption
   status: draft
   check_next: Confirm the rule and whether 20% is a fair middle slab for the target audience under the new regime.
+- id: R-RISK-CAPACITY
+  type: method
+  status: draft
+  text: 'Risk capacity is what the plan can absorb, scored from answers already given: years to the goal, how
+    steady the income is, dependants, the emergency fund against its target, and EMIs against spending. An unknown
+    answer scores the middle, so nothing is assumed either way.'
+  source: Hello60 method, following the ability-to-bear-risk factors used in investment policy statements
+  evidence: Ability to take risk depends on time horizon, income stability, obligations and liquidity reserves.
+  checked_on: '2026-12-28'
+  check_next: Licensed check of the weights in config/risk_profile.yaml.
+- id: R-RISK-WILLINGNESS
+  type: method
+  status: draft
+  text: 'Risk willingness is measured with six short questions adapted from the Grable and Lytton risk-tolerance
+    scale: reactions to a fall, a gain-versus-swings trade-off, experience, what the money is for, comfort watching
+    it, and what happens to a SIP in a fall.'
+  source: Grable, J. and Lytton, R. H. (1999), Financial risk tolerance revisited, Financial Services Review 8(3)
+  source_url: https://doi.org/10.1016/S1057-0810(99)00041-4
+  evidence: A short multi-item scale covering investment risk, comfort and experience; items adapted to Indian terms.
+  checked_on: '2026-12-28'
+  check_next: Licensed check of the wording and scoring.
+- id: R-RISK-FINAL
+  type: method
+  status: draft
+  text: 'The risk profile is the lower of capacity and willingness, in five bands from Conservative to Aggressive.
+    Each band has a usual equity range used only in the host''s brief; the person hears whether their mix sits
+    above, inside or below it, never a target.'
+  source: Hello60 method; SEBI's suitability rules for advisers ask for a risk profile before any recommendation
+  evidence: When ability and willingness differ, planners generally let the lower one govern.
+  checked_on: '2026-12-28'
+  check_next: Link SEBI (Investment Advisers) Regulations, 2013, regulations 16 and 17, and the host's own
+    risk-profiling form.
+- id: R-CAS-PRIVACY
+  type: method
+  status: draft
+  text: 'A CAS statement is read once, in memory, only when the person chooses to upload it and ticks consent. Only
+    scheme names, categories, plan types, values and the statement date are kept; PAN, name, contact details,
+    folio numbers, nominees, transactions, the file and its password are dropped at once.'
+  source: Hello60 method, following data minimisation and purpose limitation in the Digital Personal Data Protection Act, 2023
+  evidence: Collect only what the stated purpose needs, with consent, and keep it no longer than needed.
+  checked_on: '2026-12-28'
+  check_next: Review with the DPDP Rules once in force.

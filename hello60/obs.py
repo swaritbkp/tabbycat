@@ -95,8 +95,9 @@ IDEM = _IdemStore()
 class Idempotency(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         key = request.headers.get("idempotency-key")
-        if request.method != "POST" or not key or request.url.path.startswith("/host"):
-            return await call_next(request)      # host forms set cookies; never replay those
+        if (request.method != "POST" or not key or request.url.path.startswith("/host")
+                or request.url.path.endswith("/statement")):
+            return await call_next(request)      # host forms set cookies; statement uploads carry a password
         if len(key) > 64:
             return JSONResponse({"detail": "Idempotency-Key is too long"}, status_code=400)
         body = await request.body()

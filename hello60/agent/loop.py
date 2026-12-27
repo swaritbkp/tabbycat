@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 
 from pydantic import ValidationError
 
-from .. import calc, coach, llm, market, metrics, service, settings
+from .. import calc, coach, deep, llm, market, metrics, progress, service, settings
 from ..guard import looks_like_injection, redact_pii
 from ..obs import event
 from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
@@ -52,7 +52,7 @@ SECOND_LOOK_FIELDS = ("liquid_cash", "emis", "loans_outstanding", "term_cover", 
                       "monthly_income", "spouse_income", "retirement_savings", "child_costs", "dependants",
                       "household", "income_type", "nri_returned", "youngest_dependant_age", "emi_end_age", "city_tier")
 CARD_ACTIONS = {"book_slot": {"slot"}, "book_contact": {"contact"}, "email_contact": {"contact"},
-                "sample": {"sample_start"}}
+                "sample": {"sample_start"}, "hold_pick": {"hold_pick"}, "cas": {"cas_read", "cas_fail"}}
 ALWAYS = {"resume", "hello"}
 EMAIL = __import__("re").compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 SEEN_KEEP = 5
@@ -157,10 +157,33 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
         return [Chip(id="menu", label="Not now")], Input(kind="none", placeholder=PLACEHOLDER["contact"])
     if st == "sample":
         return [], Input(placeholder=PLACEHOLDER["text"])
+    if st == "risk":
+        q = deep.questions()[s.deep.get("risk_at", 0)]
+        return ([Chip(id="risk", label=label, value=oid) for oid, label, _ in q["options"]] +
+                [Chip(id="risk_skip", label="Skip"), Chip(id="menu", label="Stop here", echo=False)],
+                Input(placeholder=PLACEHOLDER["text"]))
+    if st == "hold_way":
+        return [Chip(id="hold_cas", label="Upload my CAS statement", primary=True),
+                Chip(id="hold_tap", label="Tap what I own"), Chip(id="menu", label="Not now", echo=False)], \
+            Input(placeholder=PLACEHOLDER["text"])
+    if st == "hold_pick":
+        return [Chip(id="hold_none", label="None of these"), Chip(id="menu", label="Not now", echo=False)], \
+            Input(kind="none", placeholder=PLACEHOLDER["text"])
+    if st == "hold_amt":
+        return [Chip(id="hold_skip", label="Skip"), Chip(id="hold_done", label="That's enough")], \
+            Input(kind="money", placeholder="Like 5 lakh")
+    if st == "cas":
+        return [Chip(id="hold_tap", label="Tap what I own instead"), Chip(id="menu", label="Not now", echo=False)], \
+            Input(kind="none", placeholder=PLACEHOLDER["text"])
+    if st == "deep_use":
+        return [Chip(id="use_yes", label="Use the statement", primary=True), Chip(id="use_no", label="Keep mine")], \
+            Input(placeholder=PLACEHOLDER["text"])
     # free: questions, the money check, booking, sharing
     out = [Chip(id="topics", label="Common questions", echo=False)]
     if not s.second_look:
         out.append(Chip(id="check", label=f"{check_name()} (2 min)"))
+    if s.answers_confirmed and not (s.deep.get("risk") and s.deep.get("holdings") is not None):
+        out.append(Chip(id="deep", label="Deeper look (4 min)"))
     out.append(Chip(id="my_booking", label="My booking") if s.booking else
                Chip(id="book", label=f"Book a free call with {first()}", primary=True))
     if s.answers_confirmed and s.person:
@@ -309,6 +332,9 @@ def readback(t: Turn) -> None:
     s = t.s
     keep = {f: getattr(s.person, f) for f in SECOND_LOOK_FIELDS} if s.person and s.second_look else None
     out, pending = tools.read_back(s, s.draft)
+    used = (s.deep or {}).get("used")
+    if used and used.get("equity_share") is not None and s.person:
+        s.person.equity_share = used["equity_share"]
     if keep:                               # a correction after the money check keeps its answers
         for f, v in keep.items():
             setattr(s.person, f, v)
@@ -530,6 +556,9 @@ def mc_submit(t: Turn) -> None:
     t.say("mc.done", check=text(check_name().lower(), "host profile"), first=host())
     t.card("check", {"items": [i.model_dump() for i in items]})
     to_menu(t, quiet=True)
+    if not t.s.deep.get("offered") and not t.s.deep.get("risk"):
+        t.s.deep["offered"] = True
+        t.say("deep.offer", first=host())
 
 
 def on_mc_text(t: Turn, raw: str) -> None:
@@ -559,6 +588,232 @@ def on_mc_text(t: Turn, raw: str) -> None:
         t.say("mc.hint.pick")
         return
     mc_set(t, hit)
+
+
+# ---------------------------------------------------------------- deeper look (optional)
+
+def start_deep(t: Turn) -> None:
+    t.intent = "deep"
+    t.s.deep.update({"offered": True})
+    if t.s.deep.get("risk"):
+        return hold_way(t)
+    t.s.deep.update({"risk_at": 0, "risk_answers": {}})
+    state.move(t.s, "risk")
+    t.say("deep.intro", n=num(len(deep.questions()), "product"))
+    risk_ask(t)
+
+
+def risk_ask(t: Turn) -> None:
+    i = t.s.deep["risk_at"]
+    q = deep.questions()[i]
+    t.tool_say(q["ask"], label=f"Question {i + 1} of {len(deep.questions())}", sources=["risk_profile"])
+
+
+def risk_set(t: Turn, value: str | None) -> None:
+    i = t.s.deep["risk_at"]
+    q = deep.questions()[i]
+    if value is not None:
+        t.s.deep["risk_answers"][q["id"]] = value
+    t.s.deep["risk_at"] = i + 1
+    if t.s.deep["risk_at"] < len(deep.questions()):
+        return risk_ask(t)
+    risk_result(t)
+
+
+def risk_result(t: Turn) -> None:
+    r = tools.risk_profile(t.s, t.s.deep.get("risk_answers", {}))
+    if r is None:
+        t.say("risk.few")
+        return to_menu(t, quiet=True)
+    t.s.deep["risk"] = r.to_dict()
+    t.say("risk.result", name=text(r.name, "risk_profile"), means=text(r.means, "risk_profile"))
+    t.card("risk", {"name": r.name, "means": r.means, "capacity": r.capacity, "willingness": r.willingness,
+                    "set_by": r.set_by, "fit": r.fit})
+    t.say(f"risk.set_by.{r.set_by}")
+    t.say(f"risk.fit.{r.fit}", first=host())
+    if r.unknown:
+        t.say("risk.unknown.skipped" if t.s.second_look else "risk.unknown", what=text(", ".join(r.unknown), "risk_profile"))
+    hold_way(t)
+
+
+def on_risk_text(t: Turn, raw: str) -> None:
+    q = deep.questions()[t.s.deep["risk_at"]]
+    if nlu.is_skip(raw):
+        return risk_set(t, None)
+    low = raw.strip().lower()
+    hit = next((oid for oid, label, _ in q["options"] if label.lower() == low or low in label.lower().split(",")[0]
+                .split()[:2] and len(low) > 3), None)
+    if hit is None:
+        if nlu.is_question(raw):
+            answer(t, raw, quiet=True)
+        t.say("risk.hint")
+        return
+    risk_set(t, hit)
+
+
+def hold_way(t: Turn) -> None:
+    state.move(t.s, "hold_way")
+    t.say("hold.way")
+
+
+def hold_pick(t: Turn) -> None:
+    state.move(t.s, "hold_pick")
+    t.say("hold.pick")
+    t.card("holdings_pick", {"kinds": [{"id": k, "label": label} for k, label, _ in deep.holding_kinds()]})
+
+
+def on_hold_pick(t: Turn, value: str | None) -> None:
+    ids = [x for x in (value or "").split(",") if x]
+    known = {k for k, _, _ in deep.holding_kinds()}
+    if not ids or any(x not in known for x in ids) or len(set(ids)) != len(ids):
+        t.say("hold.pick")
+        return
+    t.s.deep["picked"], t.s.deep["amounts"], t.s.deep["amt_at"] = ids, {}, 0
+    state.move(t.s, "hold_amt")
+    hold_amt_ask(t)
+
+
+def hold_amt_ask(t: Turn) -> None:
+    k = t.s.deep["picked"][t.s.deep["amt_at"]]
+    label = next(lbl for kid, lbl, _ in deep.holding_kinds() if kid == k)
+    t.say("hold.amt", label=fill("mc.label", i=num(t.s.deep["amt_at"] + 1, "product"),
+                                 n=num(len(t.s.deep["picked"]), "product")).text, kind=text(label.lower(), "copy"))
+
+
+def hold_amt_set(t: Turn, rupees: float | None) -> None:
+    d = t.s.deep
+    d["amounts"][d["picked"][d["amt_at"]]] = rupees
+    d["amt_at"] += 1
+    if d["amt_at"] < len(d["picked"]):
+        return hold_amt_ask(t)
+    hold_finish(t)
+
+
+def hold_finish(t: Turn) -> None:
+    d = t.s.deep
+    for k in d.get("picked", []):
+        d["amounts"].setdefault(k, None)
+    hs = deep.from_taps(d["amounts"])
+    show_portfolio(t, hs, "your_holdings")
+
+
+def on_hold_amt_text(t: Turn, raw: str) -> None:
+    if nlu.is_skip(raw):
+        return hold_amt_set(t, None)
+    r = nlu.read_money(raw)
+    if r is None:
+        got = model_read(t, raw, "an amount of money in rupees")
+        r = nlu.read_money(got) if got else None
+    if r is None:
+        t.say("hold.hint", eg=text("5 lakh", "example"))
+        return
+    if not r.sure:
+        t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
+        return
+    hold_amt_set(t, float(nlu.rupees(r)))
+
+
+def start_statement(t: Turn) -> None:
+    state.move(t.s, "cas")
+    t.say("cas.intro")
+    t.card("statement", {"max_mb": deep.cfg()["statement"]["max_bytes"] // (1024 * 1024)})
+
+
+def on_statement(t: Turn, ok: bool) -> None:
+    d = t.s.deep
+    if not ok:
+        why = d.pop("statement_problem", None)
+        if not why:
+            return t.say("stale")
+        t.tool_say(why, tone="warn", sources=["statement"])
+        return
+    st = d.pop("pending_statement", None)
+    if not st:
+        return t.say("stale")
+    hs = [deep.Holding(**h) for h in st["holdings"]]
+    t.say("cas.read", issuer=text(st["issuer"], "statement"),
+          as_of=text(st["as_of"] or "recently", "statement"), n=num(len(hs), "statement"))
+    d["statement"] = {"as_of": st["as_of"], "issuer": st["issuer"]}
+    show_portfolio(t, hs, "your_statement")
+
+
+def show_portfolio(t: Turn, hs: list, source: str) -> None:
+    s, d = t.s, t.s.deep
+    eq_tapped = s.person.equity_share if s.person and s.person.equity_share is not None else None
+    f = tools.portfolio_facts(hs, eq_tapped)
+    d["holdings"] = [h.__dict__ for h in hs]
+    d["facts"], d["source"] = f, source
+    if not hs:
+        t.say("hold.none")
+        return deep_done(t)
+    t.say("port.intro")
+    rows = sorted([h for h in hs if h.value], key=lambda h: -h.value)
+    t.card("portfolio", {"total": f["total"], "share": f["share"], "source": source,
+                         "rows": [[h.name, render.exact(h.value, source).shown] for h in rows[:8]],
+                         "more": max(0, len(rows) - 8), "missing": f["amounts_missing"],
+                         "as_of": (d.get("statement") or {}).get("as_of") if source == "your_statement" else None})
+    for line in fact_lines(f, source):
+        t.tool_say(line, sources=[source])
+    t.say("port.note", first=host())
+    if source == "your_statement" and s.person and f["total"] and \
+            abs(f["total"] - s.person.savings_so_far) > max(50_000, 0.15 * s.person.savings_so_far):
+        state.move(s, "deep_use")
+        t.say("deep.use.ask", total=money(f["total"], source), saved=money(s.person.savings_so_far, "person"))
+        return
+    deep_done(t)
+
+
+def fact_lines(f: dict, source: str) -> list[str]:
+    def p(x):
+        return f"{round(100 * x)}%"
+    out = []
+    names = {"equity": "equity", "debt": "debt and deposits", "gold": "gold", "other": "other assets",
+             "mixed": "funds or plans whose mix I can't see"}
+    parts = [f"{p(v)} in {names[a]}" for a, v in sorted(f["share"].items(), key=lambda kv: -kv[1])]
+    if parts:
+        out.append(f"Of the {render.exact(f['total'], source).shown} you shared: " + "; ".join(parts) + ".")
+    eq = f["equity_share"]
+    if eq is not None and f["equity_tapped"] is not None and abs(eq - f["equity_tapped"]) >= 0.10:
+        out.append(f"At the start you said about {p(f['equity_tapped'])} was in shares or equity funds; what you "
+                   f"shared here shows {p(eq)}.")
+    b = f["biggest"]
+    if b and b["share"] >= 0.25 and f["count"] > 1 and source == "your_statement":
+        out.append(f"Your largest holding, {b['name']}, is {p(b['share'])} of the total.")
+    for cat, n in f["same_category"].items():
+        out.append(f"{n} of your funds are {cat} funds, so they likely hold many of the same companies.")
+    if f["small_mid_share"] is not None and f["small_mid_share"] >= 0.30:
+        out.append(f"Small and mid cap funds are {p(f['small_mid_share'])} of your funds; they rise and fall more "
+                   "than large cap funds.")
+    if f["funds"] and source == "your_statement":
+        out.append(f"{f['direct']} direct plan{'s' if f['direct'] != 1 else ''} and {f['regular']} regular "
+                   f"plan{'s' if f['regular'] != 1 else ''}. Regular plans include a distributor's fee in their costs.")
+    if f["amounts_missing"]:
+        out.append(f"{f['amounts_missing']} amount{'s were' if f['amounts_missing'] != 1 else ' was'} skipped, so "
+                   "the shares above cover only what you gave.")
+    return out
+
+
+def deep_use(t: Turn, yes: bool) -> None:
+    s, f = t.s, t.s.deep.get("facts") or {}
+    if not yes:
+        t.say("deep.kept")
+        return deep_done(t)
+    s.person.savings_so_far = float(f["total"])
+    s.draft["saved"] = render.exact(f["total"], "your_statement").shown.replace("₹", "")
+    if f.get("equity_share") is not None:
+        s.person.equity_share = max(0.0, min(1.0, f["equity_share"]))
+    s.deep["used"] = {"savings_so_far": s.person.savings_so_far, "equity_share": s.person.equity_share}
+    if s.second_look:
+        s.second_look = [i.model_dump() for i in service.second_look.build(s.person)]
+    t.intent = "deep:use_statement"
+    t.say("deep.used")
+    show_sixty(t)
+    deep_done(t)
+
+
+def deep_done(t: Turn) -> None:
+    to_menu(t, quiet=True)
+    t.say("deep.done", first=host())
 
 
 # ---------------------------------------------------------------- booking
@@ -772,6 +1027,57 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if a == "mc_done":
             return mc_submit(t)
         return on_mc_text(t, raw)
+    if st == "risk":
+        if a == "risk":
+            ok = {c.value for c in chips(s)[0] if c.id == "risk"}
+            return risk_set(t, inp.value) if inp.value in ok else t.say("risk.hint")
+        if a == "risk_skip":
+            return risk_set(t, None)
+        if a == "menu":
+            return risk_result(t) if len(s.deep.get("risk_answers", {})) >= 4 else to_menu(t)
+        return on_risk_text(t, raw) if raw else None
+    if st == "hold_way":
+        if a == "hold_cas":
+            return start_statement(t)
+        if a == "hold_tap":
+            return hold_pick(t)
+        if a == "menu":
+            return deep_done(t)
+        if raw and ("cas" in raw.lower() or "statement" in raw.lower() or "upload" in raw.lower()):
+            return start_statement(t)
+        if raw and nlu.is_no(raw):
+            return deep_done(t)
+        return hold_pick(t)
+    if st == "hold_pick":
+        if a == "hold_pick":
+            return on_hold_pick(t, inp.value)
+        if a == "hold_none":
+            return show_portfolio(t, [], "your_holdings")
+        if a == "menu":
+            return deep_done(t)
+        t.say("hold.pick")
+        return
+    if st == "hold_amt":
+        if a == "hold_skip":
+            return hold_amt_set(t, None)
+        if a == "hold_done":
+            return hold_finish(t)
+        return on_hold_amt_text(t, raw) if raw else None
+    if st == "cas":
+        if a in ("cas_read", "cas_fail"):
+            return on_statement(t, a == "cas_read")
+        if a == "hold_tap":
+            return hold_pick(t)
+        if a == "menu":
+            return deep_done(t)
+        t.say("cas.intro")
+        return
+    if st == "deep_use":
+        if a in ("use_yes", "use_no"):
+            return deep_use(t, a == "use_yes")
+        if raw:
+            return deep_use(t, nlu.is_yes(raw)) if (nlu.is_yes(raw) or nlu.is_no(raw)) else t.say("readback.hint")
+        return
     if st == "book_slot":
         if a == "slot":
             return on_slot(t, inp.value)
@@ -807,6 +1113,8 @@ def handle(t: Turn, inp: TurnIn) -> None:
         return to_menu(t, quiet=True)
     if a == "check":
         return start_check(t)
+    if a == "deep":
+        return start_deep(t)
     if a == "book":
         return start_booking(t)
     if a == "my_booking":
@@ -875,7 +1183,8 @@ def _run(session_id: str, inp: TurnIn) -> TurnOut:
             if s.stage != before:
                 metrics.STAGE_REACHED.inc(stage=s.stage)
             ch, box = chips(s)
-            out = TurnOut(session_id=session_id, turn=s.turn_seq, stage=s.stage, messages=t.out, chips=ch, input=box)
+            out = TurnOut(session_id=session_id, turn=s.turn_seq, stage=s.stage, messages=t.out, chips=ch, input=box,
+                          progress=progress.snapshot(s))
             ms = int(1000 * (time.monotonic() - started))
             _record(s, inp, before, t, log, ms)
             if inp.turn_id:
