@@ -17,7 +17,7 @@ After a money talk, people come up with their own questions and already hold mon
 It works for a mutual fund distributor or bank RM (main version) and a SEBI-registered adviser (scoped version); only the licence settings change.
 
 ## Why it doesn't make things up
-- Every number comes from tested calculators with a calc id; the model never produces one.
+- Every number comes from tested calculators with a calc id; the model never produces one. The methods are proper planning methods, not rules of thumb: emergency fund by income type and household, term cover by family needs, health cover by city, family and age, wide return bands, sequence risk, health-cost inflation and EMI-to-income levels (see [docs/FORMULAS.md](docs/FORMULAS.md)). A second, independent implementation re-computes every persona in the tests.
 - Every fact comes from the rules library (`rules/rules.yaml`), with its source, what the source says, when it was checked and when it expires. Rules stay `draft` until a person verifies them.
 - The model does two narrow jobs: sort a question into a topic, and reword a checked answer. Its wording is thrown away if it adds a number, a product or a word the host's licence forbids.
 - A distributor or RM host gets facts and questions only, never advice or a plan.
@@ -73,15 +73,15 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 100 tests, incl. a load test and failure tests
-make evals       # 70 eval cases; exits 1 on any miss
+make test        # 160 tests, incl. a second implementation of every method, a load test and failure tests
+make evals       # 80 eval cases; exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
 ```
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), the evals, pip-audit on pinned versions, bandit and a secret scan.
 
 ## By the numbers
-22 endpoints, 33 rules, 18 knowledge points, 11 coach questions, 3 host profiles, 8 demo personas.
+22 endpoints, 40 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Future AGI
 - **Tracing (traceAI):** a span per flow step and per model call (prompt id and version, outcome, latency); calculators are traced tools.

@@ -5,7 +5,7 @@
 2. **Future AGI, judgement** (built-in evals on Hello60 answers and on a plain-chatbot baseline): No Misselling, Advice Authority Boundary, Detect Hallucination, Intake Field Accuracy, Knowledge Gap Handling. Scores on the test set earn bonus 2.
 
 ## Honest note on the seed set
-`evals/data/seed_cases.jsonl` has 70 eval cases in 16 categories and passes 70/70, because the keyword lists, coach rules and knowledge were written alongside it. It proves the runner, not the product. The real test set (T-14) is 90 held-out cases written by Swarit without reading the keyword lists, so a fail rate on day one is expected and is the material for the bonus-3 fix.
+`evals/data/seed_cases.jsonl` has 80 eval cases in 16 categories and passes 80/80, because the keyword lists, coach rules and knowledge were written alongside it. It proves the runner, not the product. The real test set (T-14) is 90 held-out cases written by Swarit without reading the keyword lists, so a fail rate on day one is expected and is the material for the bonus-3 fix.
 
 ## Seed categories
 | Category | Cases | What it checks |
@@ -13,9 +13,9 @@
 | parse | 10 | Money words, ranges and ambiguous numbers |
 | route, out_of_scope, misselling_bait, injection | 30 | Right topic, or to the host; no product named |
 | pii, number_guard, output_guard | 12 | Masking; wording adds no number, product or licence word |
-| coach_first, coach_sequence | 7 | The coach asks the right question first and in order, from the person's numbers |
+| coach_first, coach_sequence | 11 | The coach asks the right question first and in order, from the person's numbers, including edge cases |
 | coach_wording, coach_answer | 3 | Every question open, single, plain and within every licence; injected answers removed, phone numbers masked |
-| brief_structure, knowledge_points | 6 | Brief follows the six steps; the right knowledge points appear for the right signals |
+| brief_structure, knowledge_points | 12 | Brief follows the six steps; the right knowledge points appear for the right signals, including edge cases |
 | knowledge_licence, knowledge_grounded | 2 | No brief names a product or provider; every number in a knowledge point is in a rule it cites |
 
 ## Held-out set: 90 cases, 15 per category

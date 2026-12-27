@@ -1,56 +1,110 @@
-"""Hello60 calculators. Deterministic, unit-tested; the model never produces a number.
+"""Hello60 calculators, version 2. Deterministic and unit-tested; the model never produces a number.
 
-All amounts are rupees. Ages are whole years. Every result carries a calc id
-so the brief and the trace can cite where a number came from.
+All amounts are rupees; ages are whole years; every result carries a calc id so the brief and the trace can
+cite where a number came from. Methods and their sources are in rules/rules.yaml (ids in the docstrings),
+assumptions in config/assumptions.yaml, worked examples in docs/FORMULAS.md, independent re-computation in
+tests/test_independent.py.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-# ---- Assumptions: loaded from config/assumptions.yaml (labelled on screen as illustrations) ----
+import functools
+from collections import OrderedDict
+from dataclasses import astuple, dataclass
 from pathlib import Path as _Path
+from typing import Literal
 
-try:
-    import yaml as _yaml
-    _A = _yaml.safe_load((_Path(__file__).resolve().parent.parent / "config" / "assumptions.yaml").read_text())
-except Exception:  # noqa: BLE001 - deliberate fallback, app must keep running
-    _A = {}
+import yaml as _yaml
 
-INFLATION = _A.get("inflation", 0.06)
-EQUITY = dict(_A.get("equity", {"low": 0.09, "mid": 0.11, "high": 0.12}))
-FIXED = dict(_A.get("fixed", {"low": 0.065, "mid": 0.07, "high": 0.075}))
-EQUITY_CHIPS = dict(_A.get("equity_chips", {"hardly_any": 0.10, "about_a_quarter": 0.25, "about_half": 0.50, "most": 0.75}))
-EQUITY_MIN = _A.get("equity_fallback_min", 0.30)
-EQUITY_MAX = _A.get("equity_fallback_max", 0.70)
-POST_EQUITY_SHARE = _A.get("post_equity_share", 0.30)
-PLAN_TO_AGE = _A.get("plan_to_age", 90)
-SIXTY = _A.get("sixty_age", 60)
-STEP_UP = _A.get("step_up", 0.10)
-FREEDOM_MAX_AGE = _A.get("freedom_max_age", 75)
-EMERGENCY_MONTHS = _A.get("emergency_months", 6)
-TERM_YEARS_OF_SPEND = _A.get("term_years_of_spend", 15)
-HEALTH_MIN_FAMILY = _A.get("health_min_family", 10_00_000)
-HEALTH_MIN_SINGLE = _A.get("health_min_single", 5_00_000)
+_A = _yaml.safe_load((_Path(__file__).resolve().parent.parent / "config" / "assumptions.yaml").read_text())
+
+ASSUMPTIONS_VERSION = _A["version"]
+INFLATION = _A["inflation"]
+MEDICAL_INFLATION = _A["medical_inflation"]
+MEDICAL_SHARE = _A["medical_share"]
+EQUITY = dict(_A["equity"])
+FIXED = dict(_A["fixed"])
+EQUITY_CHIPS = dict(_A["equity_chips"])
+EQUITY_MIN = _A["equity_fallback_min"]
+EQUITY_MAX = _A["equity_fallback_max"]
+POST_EQUITY_SHARE = _A["post_equity_share"]
+SEQUENCE_YEARS = _A["sequence_years"]
+PLAN_TO_AGE = _A["plan_to_age"]
+SIXTY = _A["sixty_age"]
+STEP_UP = _A["step_up"]
+FREEDOM_MAX_AGE = _A["freedom_max_age"]
+CHILD_COSTS_END_AGE = _A["child_costs_end_age"]
+EMERGENCY = _A["emergency_months"]
+TERM = _A["term"]
+HEALTH = _A["health"]
+FOIR = _A["foir"]
+METRO = set(_A["metro_cities"])
+TIER2 = set(_A["tier2_cities"])
 BANDS = ("low", "mid", "high")
+
+Household = Literal["single", "dual_income", "sole_earner", "single_parent"]
+IncomeType = Literal["salaried", "variable", "self_employed"]
+CityTier = Literal["metro", "tier2", "tier3"]
 
 
 @dataclass
 class Person:
+    # the five answers
     age: int
     monthly_spend: float          # household, rent included, EMIs not included
     monthly_saving: float         # SIPs and PF included
     savings_so_far: float
     stop_age: int = 60
-    equity_share: float | None = None    # None = use the one-tap chip, else 100 minus age (30% to 70%)
-    # optional second-look inputs
+    equity_share: float | None = None    # None: 100 minus age, kept between 30% and 70%
+    # money check (all optional; unknowns fall back to the cautious choice)
     liquid_cash: float | None = None      # savings account + FDs
     emis: float = 0.0
     loans_outstanding: float = 0.0
     term_cover: float = 0.0
-    health_own: float = 0.0
+    health_own: float = 0.0               # own policy, base plus any top-up
     health_employer: float = 0.0
     dependants: int = 0
+    monthly_income: float | None = None   # take-home pay
+    household: Household | None = None    # None: sole earner if dependants, else single
+    income_type: IncomeType = "salaried"
+    city_tier: CityTier = "metro"         # metro is the cautious default for health cover
+    youngest_dependant_age: int | None = None
+    spouse_income: float = 0.0            # spouse's monthly take-home, which continues
+    retirement_savings: float | None = None   # part of savings_so_far in EPF, PPF, NPS (not for emergencies)
+    child_costs: float = 0.0              # part of monthly spend that is child-specific (school, college)
+    emi_end_age: int | None = None        # None: EMIs end before the stop age
+    nri_returned: bool = False
 
+
+def _memo(fn):
+    """Cache a pure calculator by the person's current values and its other arguments (bounded, newest kept).
+    A person whose answers change gets a new key, so a cached value is never stale."""
+    cache: OrderedDict = OrderedDict()
+
+    @functools.wraps(fn)
+    def wrapper(p, *args):
+        key = (astuple(p), args)
+        if key in cache:
+            cache.move_to_end(key)
+            return cache[key]
+        value = fn(p, *args)
+        cache[key] = value
+        if len(cache) > 4096:
+            cache.popitem(last=False)
+        return value
+    wrapper.cache_clear = cache.clear
+    return wrapper
+
+
+def city_tier(city: str | None) -> CityTier:
+    c = (city or "").strip().lower()
+    return "metro" if c in METRO else "tier2" if c in TIER2 else "tier3" if c else "metro"
+
+
+def household(p: Person) -> Household:
+    return p.household or ("sole_earner" if p.dependants > 0 else "single")
+
+
+# ---------- growth ----------
 
 def default_equity_share(age: int) -> float:
     """Fallback when the person skips the mix question: 100 minus age, kept between 30% and 70%."""
@@ -104,15 +158,44 @@ def todays_rupees(amount: float, years: int) -> float:
     return amount / (1 + INFLATION) ** years
 
 
+# ---------- retirement spending (R-RETIRE-SPEND, R-MEDICAL-INFLATION) ----------
+
+def child_costs_end_by(p: Person, age: int) -> bool:
+    """Child-specific costs stop once the youngest dependant reaches CHILD_COSTS_END_AGE."""
+    if p.child_costs <= 0 or p.youngest_dependant_age is None:
+        return False
+    return p.youngest_dependant_age + (age - p.age) >= CHILD_COSTS_END_AGE
+
+
+def retirement_base_today(p: Person, stop_age: int) -> tuple[float, float]:
+    """Monthly spending in today's rupees from the stop age: (living, medical). Child costs drop if they end."""
+    base = p.monthly_spend - (p.child_costs if child_costs_end_by(p, stop_age) else 0.0)
+    base = max(0.0, base)
+    return base * (1 - MEDICAL_SHARE), base * MEDICAL_SHARE
+
+
+def annual_spend_at(p: Person, at_age: int, stop_age: int) -> float:
+    """Spending in the year starting at at_age (future rupees): living grows with inflation, medical with
+    medical inflation, and EMIs still running after the stop age are added at their fixed amount."""
+    living, medical = retirement_base_today(p, stop_age)
+    y = at_age - p.age
+    spend = 12 * (living * (1 + INFLATION) ** y + medical * (1 + MEDICAL_INFLATION) ** y)
+    if p.emis and p.emi_end_age is not None and at_age < p.emi_end_age:
+        spend += 12 * p.emis
+    return spend
+
+
+@_memo
 def corpus_needed(p: Person, stop_age: int, band: str) -> float:
-    """Money needed at stop_age to pay rising spending from stop_age to 90 (paid at the start of each year)."""
-    first_year = 12 * p.monthly_spend * (1 + INFLATION) ** (stop_age - p.age)
-    rp = blended(band, POST_EQUITY_SHARE)
-    g = (1 + INFLATION) / (1 + rp)
+    """Money needed at stop_age to pay spending from stop_age to 90, paid at the start of each year.
+    Sequence risk (R-SEQUENCE-RISK): the first SEQUENCE_YEARS years earn the low band whatever the band."""
     n = PLAN_TO_AGE - stop_age
-    if n <= 0:
-        return 0.0
-    return first_year * n if abs(g - 1) < 1e-12 else first_year * (1 - g ** n) / (1 - g)
+    total, factor = 0.0, 1.0
+    for t in range(max(0, n)):
+        total += annual_spend_at(p, stop_age + t, stop_age) / factor
+        r = blended("low" if t < SEQUENCE_YEARS else band, POST_EQUITY_SHARE)
+        factor *= 1 + r
+    return total
 
 
 def sixty(p: Person, step_up: float = 0.0) -> dict:
@@ -123,6 +206,7 @@ def sixty(p: Person, step_up: float = 0.0) -> dict:
     return {"id": "SIXTY_B" if step_up else "SIXTY_A", "low": vals["low"], "high": vals["high"], "mid": vals["mid"]}
 
 
+@_memo
 def freedom_age(p: Person, band: str, step_up: float = 0.0) -> int | None:
     for age in range(p.age + 1, FREEDOM_MAX_AGE + 1):
         if wealth_at(p, age, band, step_up) >= corpus_needed(p, age, band):
@@ -148,38 +232,14 @@ def gap_to_goal(p: Person, band: str = "mid") -> dict:
             "need_today": todays_rupees(need, years), "gap_today": todays_rupees(gap, years)}
 
 
-def idle_cash(p: Person) -> dict:
-    """Cash beyond six months of spend plus EMIs (calc id IDLE)."""
-    target = EMERGENCY_MONTHS * (p.monthly_spend + p.emis)
-    liquid = p.liquid_cash or 0.0
-    return {"id": "IDLE", "emergency_target": target, "idle": max(0.0, liquid - target),
-            "short": max(0.0, target - liquid)}
-
-
-def cover_check(p: Person) -> dict:
-    """Term cover need and health cover flags (calc id COVER)."""
-    if p.dependants > 0:
-        need = TERM_YEARS_OF_SPEND * 12 * p.monthly_spend + p.loans_outstanding - p.savings_so_far
-        need = max(0.0, need)
-    else:
-        need = max(0.0, p.loans_outstanding - p.savings_so_far)
-    term_gap = max(0.0, need - p.term_cover)
-    health_total = p.health_own + p.health_employer
-    floor = HEALTH_MIN_FAMILY if p.dependants > 0 else HEALTH_MIN_SINGLE
-    flags = []
-    if p.health_own == 0:
-        flags.append("only employer cover, which usually ends with the job")
-    if health_total < floor:
-        flags.append(f"total health cover below the {floor // 1_00_000} lakh rule of thumb")
-    return {"id": "COVER", "term_need": need, "term_gap": term_gap, "health_total": health_total,
-            "health_flags": flags}
-
-
 def spend_at_stop(p: Person) -> dict:
-    """Monthly spend at the person's stop age, in future rupees (calc id SPEND_AT_STOP)."""
+    """Monthly spending in the first year after stopping, in future rupees (calc id SPEND_AT_STOP)."""
     years = p.stop_age - p.age
-    future = p.monthly_spend * (1 + INFLATION) ** years
-    return {"id": "SPEND_AT_STOP", "today": p.monthly_spend, "future": future, "years": years}
+    living, medical = retirement_base_today(p, p.stop_age)
+    return {"id": "SPEND_AT_STOP", "today": p.monthly_spend, "retire_base_today": living + medical,
+            "future": annual_spend_at(p, p.stop_age, p.stop_age) / 12, "years": years,
+            "medical_future": medical * (1 + MEDICAL_INFLATION) ** years,
+            "child_costs_end": child_costs_end_by(p, p.stop_age)}
 
 
 def savings_alone(p: Person, band: str = "mid") -> dict:
@@ -191,21 +251,132 @@ def savings_alone(p: Person, band: str = "mid") -> dict:
     return {"id": "SAVINGS_ALONE", "grown": grown, "need": need, "share_covered": grown / need if need else 1.0}
 
 
+def already_free(p: Person) -> bool:
+    """Savings today already pay for life to 90 if work stopped now, at low returns."""
+    return p.age < PLAN_TO_AGE and p.savings_so_far >= corpus_needed(p, p.age, "low")
+
+
+# ---------- cash (R-EMERGENCY-MONTHS) ----------
+
+def emergency_months(p: Person) -> int:
+    return EMERGENCY[p.income_type][household(p)]
+
+
+def idle_cash(p: Person) -> dict:
+    """Emergency fund sized by income type and household, on spend plus EMIs; cash beyond it may be idle
+    (calc id IDLE)."""
+    months = emergency_months(p)
+    target = months * (p.monthly_spend + p.emis)
+    liquid = p.liquid_cash or 0.0
+    return {"id": "IDLE", "months": months, "emergency_target": target, "idle": max(0.0, liquid - target),
+            "short": max(0.0, target - liquid)}
+
+
+# ---------- protection (R-TERM-NEEDS, R-HEALTH-SIZE) ----------
+
+def _pv_growing(annual: float, years: int, growth: float, discount: float) -> float:
+    """Present value of `annual` paid at the start of each year for `years`, growing at `growth`."""
+    g = (1 + growth) / (1 + discount)
+    return annual * sum(g ** t for t in range(years))
+
+
+def available_for_family(p: Person) -> float:
+    """Assets the family could use at once: cash plus non-retirement investments. EPF, PPF and NPS are left
+    out; if the split is unknown, only cash counts (the cautious choice)."""
+    cash = p.liquid_cash or 0.0
+    if p.retirement_savings is None:
+        return cash
+    return cash + max(0.0, p.savings_so_far - p.retirement_savings)
+
+
+def term_need(p: Person) -> dict:
+    """Needs method: the family's share of spending, less the spouse's continuing income, until the youngest
+    dependant is independent, as a present value; plus loans; minus assets the family could use."""
+    hh = household(p)
+    loans = p.loans_outstanding
+    avail = available_for_family(p)
+    if p.dependants == 0 and hh in ("single", "dual_income"):
+        years, family_annual, pv = 0, 0.0, 0.0
+    else:
+        if p.youngest_dependant_age is None:
+            years = TERM["unknown_years"]
+        else:
+            years = TERM["independence_age"] - p.youngest_dependant_age
+        years = min(TERM["max_years"], max(TERM["min_years"], years))
+        family_monthly = max(0.0, p.monthly_spend * (1 - TERM["self_share"]) - p.spouse_income)
+        family_annual = 12 * family_monthly
+        pv = _pv_growing(family_annual, years, INFLATION, TERM["discount"])
+    need = max(0.0, pv + loans - avail)
+    hlv = None
+    if p.monthly_income:
+        work_years = max(0, p.stop_age - p.age)
+        surplus = 12 * max(0.0, p.monthly_income - p.monthly_spend * TERM["self_share"])
+        hlv = _pv_growing(surplus, work_years, INFLATION, TERM["discount"])
+    return {"years": years, "family_annual": family_annual, "pv_family": pv, "loans": loans, "available": avail,
+            "need": need, "gap": max(0.0, need - p.term_cover), "hlv": hlv}
+
+
+def health_need(p: Person) -> dict:
+    family = p.dependants > 0 or household(p) in ("dual_income", "sole_earner", "single_parent")
+    suggested = HEALTH["family" if family else "individual"][p.city_tier]
+    if p.age >= 45:
+        suggested += HEALTH["age_45_plus_extra"]
+    third = round(suggested / 3 / 1e5) * 1e5           # a third of the suggestion, to the nearest lakh
+    own_base = min(HEALTH["own_base_max"], max(HEALTH["own_base_min"], third))
+    total = p.health_own + p.health_employer
+    return {"suggested": suggested, "own_base": own_base, "own": p.health_own, "employer": p.health_employer,
+            "total": total, "own_gap": max(0.0, own_base - p.health_own),
+            "total_gap": max(0.0, suggested - total), "topup": max(0.0, suggested - max(p.health_own, own_base)),
+            "family": family}
+
+
+def cover_check(p: Person) -> dict:
+    """Term cover by the needs method and health cover by city, family and age (calc id COVER)."""
+    t, h = term_need(p), health_need(p)
+    flags = []
+    if h["own_gap"] > 0:
+        flags.append("own base cover is below " + _lakh(h["own_base"]) + "; employer cover ends with the job")
+    if h["total_gap"] > 0:
+        flags.append(f"total cover is below the {_lakh(h['suggested'])} suggested for "
+                     f"{'a family' if h['family'] else 'one person'} in a {p.city_tier} city")
+    return {"id": "COVER", "term_need": t["need"], "term_gap": t["gap"], "term": t, "health": h,
+            "health_total": h["total"], "health_flags": flags}
+
+
+def _lakh(x: float) -> str:
+    return f"₹{x / 1e5:g} lakh"
+
+
+# ---------- debt and surplus (R-FOIR-LEVELS) ----------
+
+def debt_check(p: Person) -> dict:
+    """EMIs against take-home pay. Without income, take-home is estimated as spend + saving + EMIs."""
+    take_home = p.monthly_income if p.monthly_income else p.monthly_spend + p.monthly_saving + p.emis
+    ratio = p.emis / take_home if take_home else 0.0
+    level = ("comfortable" if ratio <= FOIR["comfortable"] else "watch" if ratio <= FOIR["watch"]
+             else "heavy" if ratio <= FOIR["heavy"] else "stress")
+    surplus = (p.monthly_income - p.monthly_spend - p.emis - p.monthly_saving) if p.monthly_income else None
+    return {"id": "DEBT", "take_home": take_home, "income_given": p.monthly_income is not None, "ratio": ratio,
+            "level": level, "surplus": surplus, "negative_surplus": surplus is not None and surplus < 0}
+
+
 # Plain-words explanation behind the "explain this number" tap (calc id -> text). No personal data.
 EXPLAIN = {
     "SIXTY_A": "What your savings so far and your monthly saving may grow to by 60, at low, middle and high returns, shown in today's rupees (divided by 6% inflation a year).",
     "SIXTY_B": "The same, if your monthly saving rises 10% every year, for example with pay rises.",
-    "FREEDOM": "The earliest age at which, if you stop working then, your money may last to 90 while your spending rises 6% a year. Earliest uses high returns, latest uses low returns.",
+    "FREEDOM": "The earliest age at which, if you stop working then, your money may last to 90. Living costs rise 6% a year and health costs 10% a year, and the first five years after stopping are assumed to be poor for returns. Earliest uses high returns, latest uses low returns.",
     "GAP": "The money needed at the age you chose, minus what your savings may grow to by then, at middle returns, and the extra monthly saving that closes it.",
-    "IDLE": "Six months of household spend plus EMIs is the emergency fund. Cash and FDs above that are shown as possibly idle.",
-    "COVER": "Term cover estimate: 15 years of household spend plus loans outstanding, minus savings so far. Health cover is flagged if it comes only from your employer or is below Rs 10 lakh for a family or Rs 5 lakh for one person.",
-    "SPEND_AT_STOP": "Today's monthly spend grown by 6% a year until the age you chose.",
+    "IDLE": "Your emergency fund: months of household spend plus EMIs, from 3 for a single salaried person up to 12 for a sole earner with variable or business income. Cash and FDs above it are shown as possibly idle.",
+    "COVER": "Term cover: what your family would need each year until your youngest is 25, less your spouse's income, plus loans, minus cash and non-retirement savings. Health cover: suggested by city and family size, with your own base policy kept separate from employer cover.",
+    "SPEND_AT_STOP": "Your monthly spending in the first year after you stop, with child costs dropped if your youngest will be grown up, living costs grown at 6% and health costs at 10% a year.",
     "SAVINGS_ALONE": "What your savings so far may grow to by the age you chose with no new saving, compared with the money needed then.",
+    "DEBT": "Your EMIs as a share of take-home pay: up to 30% is comfortable, 30 to 40% worth watching, 40 to 50% heavy, above 50% a strain.",
 }
 
 
 def assumptions_summary(p: Person) -> str:
     e = eq(p)
-    return (f"Inflation {INFLATION:.0%}; equity {EQUITY['low']:.0%} to {EQUITY['high']:.0%}; fixed income "
-            f"{FIXED['low']:.1%} to {FIXED['high']:.1%}; your mix {e:.0%} equity; money lasts to {PLAN_TO_AGE}. "
+    return (f"Inflation {INFLATION:.0%} (health {MEDICAL_INFLATION:.0%}); equity {EQUITY['low']:.0%} to "
+            f"{EQUITY['high']:.0%}; fixed income {FIXED['low']:.1%} to {FIXED['high']:.1%}; your mix {e:.0%} "
+            f"equity; money lasts to {PLAN_TO_AGE}, surviving {SEQUENCE_YEARS} poor years after you stop. "
             "Illustrations, not promises.")

@@ -1,5 +1,5 @@
 # Rules library. Every answer cites rule ids from here; nothing outside this file is stated as fact.
-# status: draft until Swarit verifies the source and sets verified_by and verified_on.
+# Version 2 (Dec 27, 2026): rules of thumb replaced by planning methods. status: draft until Swarit verifies the source and sets verified_by and verified_on.
 # For rules with an outside source, Claude added on Dec 27, 2026: source_url, evidence (what the source says,
 # paraphrased), checked_on, check_next (what to confirm), valid_until where the figure expires, and
 # suggested_text where the wording should change. Nothing is verified until Swarit signs it off.
@@ -35,22 +35,6 @@ rules:
   valid_until: '2027-01-12'
   check_next: December 2026 CPI is due around Jan 12, 2027; update the figure if it moves.
   checked_on: '2026-12-27'
-- id: R-EMERGENCY-6M
-  text: A common guideline is to keep about six months of household spending plus EMIs as an emergency fund.
-  source: Hello60 assumption (common planning guideline)
-  type: assumption
-  status: draft
-- id: R-TERM-15Y
-  text: Hello60 estimates term cover as 15 years of household spending plus loans outstanding, minus savings so
-    far.
-  source: Hello60 assumption
-  type: assumption
-  status: draft
-- id: R-HEALTH-FLOOR
-  text: Hello60 flags health cover below Rs 10 lakh for a family or Rs 5 lakh for one person.
-  source: Hello60 assumption
-  type: assumption
-  status: draft
 - id: R-EMPLOYER-COVER
   text: Employer group health cover usually ends when you leave the job.
   source: IRDAI guidelines on migration and portability, Jan 2, 2020; IRDAI Master Circular on Health Insurance
@@ -229,16 +213,10 @@ rules:
   check_next: Confirm the link is the Oct 6, 2017 circular, and whether SEBI's Feb 2026 circular revises the categories.
   status: draft
   checked_on: '2026-12-27'
-- id: R-EMERGENCY-STABILITY
-  type: assumption
-  text: Six months of spending plus EMIs is a starting point; people with one income in the family, variable pay
-    or their own business often keep 9 to 12 months.
-  source: Hello60 assumption (common planning guideline)
-  status: draft
 - id: R-TERM-METHODS
   type: method
-  text: 'Term cover can be sized two ways: as a multiple of yearly income, or by what the family would need (spending,
-    loans and goals, minus savings). Hello60 uses the needs way.'
+  text: Term cover can be sized by human life value (the income your family would lose) or by needs (what they would
+    need, minus what they have). Hello60 uses needs and shows life value as a check when income is given.
   source: Hello60 method
   status: draft
 - id: R-SUPER-TOPUP
@@ -267,8 +245,8 @@ rules:
   status: draft
 - id: R-SEQUENCE-RISK
   type: method
-  text: A market fall in the first years after you stop working hurts more than one later, which is why many keep
-    two to three years of spending in steadier options at that point.
+  text: A market fall in the first years after you stop working hurts more than one later. Hello60 checks that the
+    money lasts even if the first five years after stopping earn low returns.
   source: Hello60 method
   status: draft
 - id: R-BEHAVIOUR
@@ -284,3 +262,103 @@ rules:
   source: Hello60 assumption
   check_next: Have a lawyer confirm the wording for shares, mutual funds, EPF and bank accounts.
   status: draft
+- id: R-EMERGENCY-MONTHS
+  type: method
+  status: draft
+  text: 'The emergency fund is sized in months of household spending plus EMIs, by how steady the income is and
+    who depends on it: from 3 months for a single salaried person to 12 for a sole earner or single parent with
+    variable or business income.'
+  source: Hello60 method, based on the 3-6-12 guideline (single salaried 3 months, families 6, dependent parents
+    6 to 9, variable income 9 to 12; EMIs included)
+  source_url: https://www.finnovate.in/learn/blog/emergency-fund-india-3-6-12-rule
+  evidence: Single stable salaried 3 months; married with children 6; dependent parents 6 to 9; entrepreneurs or
+    variable income 9 to 12; outgo includes EMIs.
+  checked_on: '2026-12-27'
+  check_next: Compare with NISM's 'Save for emergencies' investor-education page when its site is reachable.
+- id: R-TERM-NEEDS
+  type: method
+  status: draft
+  text: 'Term cover by needs: the family''s share of spending (without the insured person''s own 20%), less a spouse''s
+    continuing income, until the youngest dependant is 25 (at least 10, at most 30 years), as today''s value; plus
+    loans; minus cash and non-retirement savings. EPF, PPF and NPS are not counted.'
+  source: Hello60 method, following the needs-based approach (family needs until the youngest is independent, minus
+    existing cover and invested assets)
+  source_url: https://www.policybazaar.com/life-insurance/general-info/articles/4-ways-to-calculate-your-life-insurance-coverage
+  evidence: 'Needs-based: add family expenses, loans and goals to the youngest member''s horizon; subtract existing
+    cover and invested assets excluding home and car. HLV: surplus income over working years, discounted.'
+  checked_on: '2026-12-27'
+  check_next: Confirm against NISM or III study material on needs analysis.
+- id: R-HEALTH-SIZE
+  type: method
+  status: draft
+  text: 'Health cover suggested by city and family: about ₹10 lakh for one person in a metro (₹7.5 lakh tier 2,
+    ₹5 lakh tier 3) and ₹30 lakh for a family in a metro (₹20 lakh tier 2, ₹10 lakh tier 3), ₹5 lakh more from age
+    45. Keep an own base policy even with employer cover; a super top-up can add the rest.'
+  source: Hello60 method, based on insurer guidance on sum insured by city tier and family
+  source_url: https://www.bajajgeneralinsurance.com/blog/health-insurance-articles/how-much-health-insurance-do-you-need-in-india.html
+  evidence: 'Suggestive: individual tier 1 ₹10 lakh+, tier 2 ₹5-10 lakh, tier 3 ₹5 lakh; family floater tier 1 ₹30
+    lakh+, tier 2 ₹20 lakh+, tier 3 ₹10 lakh+; higher with age; super top-up above a deductible.'
+  checked_on: '2026-12-27'
+  check_next: Insurer guidance, not regulation; compare with a second insurer's guide.
+- id: R-MEDICAL-INFLATION
+  type: official_data
+  status: draft
+  text: 'Health costs in India rise faster than prices in general: employer medical costs were projected to rise
+    13% in 2025 and 11.5% in 2026. Hello60 assumes 10% a year over the long run.'
+  source: Aon, 2026 Global Medical Trend Rates report, India findings (Dec 11, 2025)
+  source_url: https://www.aon.com/apac/in-the-press/asia-newsroom/2025/india-outpaces-global-average-with-2026-medical-trend-at-11-5-percent-aon-reports
+  evidence: India medical trend 13% for 2025, 11.5% projected for 2026.
+  checked_on: '2026-12-27'
+  valid_until: '2027-12-31'
+  check_next: Aon's 2027 report projects 10.1% (reported Nov 2026); update when published.
+- id: R-RETURN-BANDS
+  type: assumption
+  status: draft
+  text: 'Hello60 uses wide return bands: shares 7% to 13% a year (10% middle) and fixed income 5.5% to 7.5% (6.5%
+    middle), because long-run results vary a lot by starting date.'
+  source: Hello60 assumption, informed by NSE index data
+  source_url: https://www.niftyindices.com/Factsheet/Ind_Nifty50.pdf
+  evidence: Nifty 50 total return 12.57% a year over 5 years to Nov 30, 2026; Nifty 50 20-year rolling CAGR fell
+    below 10% in FY26 (Finnovate).
+  checked_on: '2026-12-27'
+  check_next: Review once a year.
+- id: R-RETIRE-SPEND
+  type: method
+  status: draft
+  text: Spending after stopping work starts from today's spending, drops child-specific costs if the youngest will
+    be 22 by then, counts EMIs only if they run past the stop age, and treats 8% of it as health costs that rise
+    faster.
+  source: Hello60 method
+- id: R-FOIR-LEVELS
+  type: method
+  status: draft
+  text: 'EMIs as a share of take-home pay: up to 30% is comfortable, 30 to 40% worth watching, 40 to 50% heavy,
+    and above 50% a strain. Lenders use the same measure (FOIR), with limits that vary by lender.'
+  source: Hello60 method; FOIR as lenders define it
+  source_url: https://www.bajajfinserv.in/about-fixed-obligations-to-income-ratio
+  evidence: FOIR = monthly obligations divided by monthly income; no single acceptable percentage across lenders.
+  checked_on: '2026-12-27'
+- id: R-NEGATIVE-SURPLUS
+  type: method
+  status: draft
+  text: If spending, EMIs and saving add up to more than take-home pay, the numbers can't all be right or savings
+    are being drawn down; that comes before any new investment.
+  source: Hello60 method
+- id: R-NRI-RETURN
+  type: assumption
+  status: draft
+  text: People who have moved back to India after living abroad often have residency, tax and account questions
+    that need a specialist before any investment change.
+  source: Hello60 assumption
+- id: R-START-SMALL
+  type: method
+  status: draft
+  text: With little or no savings, starting a fixed amount each month, set to go out on payday, matters more than
+    the amount.
+  source: Hello60 method; Thaler and Benartzi (2004) on automatic saving
+- id: R-ALREADY-FREE
+  type: method
+  status: draft
+  text: 'When savings already cover life to 90 at low returns, the work shifts from growing money to protecting
+    it: steady income, health costs and passing it on.'
+  source: Hello60 method

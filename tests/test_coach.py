@@ -6,7 +6,7 @@ from hello60 import coach, settings
 from hello60.app import app
 
 client = TestClient(app)
-OPEN = re.compile(r"^(what|how|which|who|tell|if)\b", re.IGNORECASE)
+OPEN = re.compile(r"^(what|how|which|who|tell|if|when)\b", re.IGNORECASE)
 
 
 def test_needs_confirmed_answers():

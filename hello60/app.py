@@ -47,7 +47,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.4.0")
+app = FastAPI(title="Hello60", version="0.5.0")
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # outermost: every request gets an id and one log line
@@ -142,8 +142,13 @@ def demo_session(persona_id: str):
     s = REPO.create_session("demo")
     s.person = calc.Person(age=x["age"], monthly_spend=x["monthly_spend"], monthly_saving=x["monthly_saving"],
                            savings_so_far=x["savings_so_far"], stop_age=x["stop_age"],
-                           equity_share=calc.equity_share_from_chip(x["equity_chip"]))
+                           equity_share=calc.equity_share_from_chip(x["equity_chip"]),
+                           city_tier=calc.city_tier(x.get("city")))
     s.answers_confirmed = True
+    if x.get("second_look"):                        # money check answers the persona would give
+        for k, v in x["second_look"].items():
+            setattr(s.person, k, v)
+        s.second_look = [i.model_dump() for i in second_look.build(s.person)]
     REPO.save(s)
     return {"session_id": s.session_id, "persona": x["name"], "question": x["question"]}
 
@@ -255,7 +260,28 @@ def second(session_id: str, body: SecondLookIn):
             if m.needs_confirm:
                 raise HTTPException(422, f"{f}: {m.note}")
             setattr(p, f, m.rupees)
+        for f in ["monthly_income", "spouse_income", "retirement_savings", "child_costs"]:
+            raw = getattr(body, f)
+            if raw in (None, ""):
+                continue
+            try:
+                m = parse_money(raw)
+            except ValueError:
+                raise HTTPException(422, f"could not read {f}: please type a number, like 80k")
+            if m.needs_confirm:
+                raise HTTPException(422, f"{f}: {m.note}")
+            setattr(p, f, m.rupees)
+        if p.retirement_savings is not None and p.retirement_savings > p.savings_so_far:
+            raise HTTPException(422, "retirement_savings is part of savings so far, so it can't be larger")
+        if p.child_costs > p.monthly_spend:
+            raise HTTPException(422, "child_costs is part of monthly spend, so it can't be larger")
         p.dependants = body.dependants
+        p.household, p.income_type, p.nri_returned = body.household, body.income_type, body.nri_returned
+        p.youngest_dependant_age, p.emi_end_age = body.youngest_dependant_age, body.emi_end_age
+        if body.household == "single_parent" and p.dependants == 0:
+            raise HTTPException(422, "a single parent has at least one dependant")
+        if body.city:
+            p.city_tier = calc.city_tier(body.city)
         items = second_look.build(p)
         s.second_look = [i.model_dump() for i in items]
         REPO.save(s)

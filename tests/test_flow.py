@@ -24,7 +24,7 @@ def _session():
 def test_full_flow():
     sid = _session()
     six = client.post(f"/sessions/{sid}/confirm").json()
-    assert six["freedom_earliest"] <= six["freedom_latest"]
+    assert six["freedom_latest"] is None or six["freedom_earliest"] <= six["freedom_latest"]
     assert six["sixty_a"]["low"] < six["sixty_b"]["low"]
 
     a = client.post(f"/sessions/{sid}/question", json={"text": "is my sip enough to retire at 55"}).json()

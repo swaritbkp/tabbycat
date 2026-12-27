@@ -22,19 +22,19 @@ topics:
   emergency_fund:
     title: "How much emergency fund do I need?"
     calc: [IDLE]
-    rules: [R-EMERGENCY-6M]
+    rules: [R-EMERGENCY-MONTHS]
     adviser_when: [where to keep, liquid fund, which fd]
     examples: ["how much emergency fund", "emergency ke liye kitna rakhun", "how much cash should I keep"]
   term_cover:
     title: "How much term cover do I need?"
     calc: [COVER]
-    rules: [R-TERM-15Y]
+    rules: [R-TERM-NEEDS, R-TERM-METHODS]
     adviser_when: [lic, ulip, endowment, surrender, which policy, which insurer]
     examples: ["how much term insurance", "term plan kitna lena chahiye", "is 50 lakh cover enough"]
   health_cover:
     title: "Is my employer health cover enough?"
     calc: [COVER]
-    rules: [R-HEALTH-FLOOR, R-EMPLOYER-COVER]
+    rules: [R-HEALTH-SIZE, R-EMPLOYER-COVER]
     adviser_when: [which policy, which insurer, top up plan name]
     examples: ["is company health insurance enough", "do I need my own health cover", "office ka mediclaim kaafi hai"]
   inflation:

@@ -1,20 +1,53 @@
-# Hello60 assumptions. Shown on screen as illustrations, not promises.
-# Changing a value here changes every calculation; tests pin the defaults.
-inflation: 0.06                 # living costs, a year (CPI was 6.17% in Nov 2026)
-equity:  {low: 0.09,  mid: 0.11, high: 0.12}
-fixed:   {low: 0.065, mid: 0.07, high: 0.075}   # EPF, PPF, FD, debt. EPF 8.25% treated as upside
-# Savings mix before stopping work. First choice: the person's one-tap answer to
-# "How much of your savings is in mutual funds or shares?" If skipped: 100 minus age, kept between 30% and 70%.
+# Hello60 assumptions, version 2 (Dec 27, 2026). Shown on screen as illustrations, not promises.
+# Each block names the rule in rules/rules.yaml that explains and sources it. Tests pin the defaults.
+version: 2
+inflation: 0.06                 # living costs a year. R-INFLATION-6 (CPI 6.17% in Nov 2026)
+medical_inflation: 0.10         # health costs a year, long run. R-MEDICAL-INFLATION (Aon: 13% 2025, 11.5% 2026)
+medical_share: 0.08             # share of retirement spending that is health costs. R-RETIRE-SPEND
+# Return bands, a year. R-RETURN-BANDS. Wide on purpose: Nifty 50's 20-year CAGR fell below 10% in FY26,
+# its 5-year total return was 12.6% to Nov 2026.
+equity:  {low: 0.07,  mid: 0.10,  high: 0.13}
+fixed:   {low: 0.055, mid: 0.065, high: 0.075}  # EPF, PPF, FD, debt funds; EPF 8.25% treated as upside
 equity_chips: {hardly_any: 0.10, about_a_quarter: 0.25, about_half: 0.50, most: 0.75}
 equity_fallback_rule: "100_minus_age"
 equity_fallback_min: 0.30
 equity_fallback_max: 0.70
 post_equity_share: 0.30         # mix after stopping work
+sequence_years: 5               # the plan must survive this many low-return years right after stopping. R-SEQUENCE-RISK
 plan_to_age: 90
 sixty_age: 60
 step_up: 0.10                   # path B: monthly saving rises 10% a year
 freedom_max_age: 75
-emergency_months: 6
-term_years_of_spend: 15
-health_min_family: 1000000
-health_min_single: 500000
+child_costs_end_age: 22         # child-specific costs (school, college) end when the youngest turns this age
+
+# Emergency fund: months of (household spend + EMIs). R-EMERGENCY-MONTHS
+emergency_months:
+  salaried:      {single: 3, dual_income: 4, sole_earner: 6, single_parent: 9}
+  variable:      {single: 6, dual_income: 6, sole_earner: 9, single_parent: 12}
+  self_employed: {single: 9, dual_income: 9, sole_earner: 12, single_parent: 12}
+
+# Term cover, needs method. R-TERM-NEEDS
+term:
+  self_share: 0.20              # the insured person's own share of household spending, which stops
+  independence_age: 25          # support the family until the youngest dependant is this age
+  min_years: 10
+  max_years: 30
+  unknown_years: 20             # dependants but youngest age not given
+  discount: 0.065               # conservative return on the payout (fixed-income middle)
+
+# Health cover. R-HEALTH-SIZE. Total cover suggested by city tier and family; own base cover kept even with an
+# employer policy, since employer cover ends with the job; the rest can come from a super top-up.
+health:
+  individual: {metro: 1000000, tier2: 750000, tier3: 500000}
+  family:     {metro: 3000000, tier2: 2000000, tier3: 1000000}
+  age_45_plus_extra: 500000
+  own_base_min: 500000
+  own_base_max: 1000000
+
+# EMIs against take-home pay. R-FOIR-LEVELS
+foir: {comfortable: 0.30, watch: 0.40, heavy: 0.50}
+
+metro_cities: [mumbai, delhi, new delhi, bengaluru, bangalore, chennai, kolkata, hyderabad, pune, ahmedabad,
+               gurugram, gurgaon, noida, navi mumbai, thane]
+tier2_cities: [indore, lucknow, ludhiana, chandigarh, jaipur, kochi, coimbatore, nagpur, surat, vadodara, bhopal,
+               visakhapatnam, mohali, panchkula, bhubaneswar, mysuru, nashik, dehradun]

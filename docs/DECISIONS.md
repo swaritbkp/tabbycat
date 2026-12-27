@@ -12,3 +12,8 @@
 10. **Facts live only in the rules library, with sources and expiry** (Dec 27): knowledge points cite rules; rules stay draft until Swarit verifies them; figures with a shelf life carry `valid_until`.
 11. **Deterministic coach, no model in the discovery loop** (Dec 27): question choice and reflection are code, so they can't drift or be talked into anything; the model stays on the two narrow jobs.
 12. **In-memory counters for one server** (Dec 27): rate limits, breaker and idempotency live in memory for the event-sized deployment; booking and approval stay safe across servers through the database.
+13. **Planning methods, not rules of thumb** (Dec 27, Swarit: "Don't use simple rules"): every calculator now follows a named method with a cited source; unknown inputs fall back to the cautious choice (metro for health, cash only for term netting).
+14. **Cautious by design** (Dec 27): wide return bands and five poor years after stopping make freedom ages later than version 1. Better that a person is pleasantly surprised than misled.
+15. **Retirement money is not for the family's emergency** (Dec 27): term cover nets off cash and non-retirement savings only, never EPF, PPF or NPS.
+
+16. **Cache pure calculators** (Dec 27): the year-by-year method is about 10x the work of version 1; results are cached by the person's current answers (bounded at 4,096), so a brief drafts in under 1 ms warm and the 120-person load test stays under its limit on Postgres.

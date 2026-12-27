@@ -52,18 +52,42 @@ areas:     # planning areas, in the order a planner usually works through them
 # more than coach_max_turns. Signals come from calculator outputs only.
 coach_max_turns: 3
 questions:
+  - id: Q-SURPLUS
+    area: cash_flow
+    kind: problem
+    signal: negative_surplus          # spend + EMIs + saving above take-home
+    text: "When the money runs short in a month, where does the extra usually come from?"
+    why: "Their numbers add up to more than their take-home pay. The budget comes before any investment."
   - id: Q-EMI-LOAD
     area: cash_flow
     kind: problem
     signal: emi_heavy                 # EMIs above 40% of take-home
     text: "Which of your loans or card dues feels heaviest each month, and why?"
     why: "EMIs take a large share of their pay. Costly debt usually comes before new investing."
+  - id: Q-START
+    area: goals
+    kind: need_payoff
+    signal: zero_savings
+    text: "What would make it easier to set aside a fixed amount each payday?"
+    why: "They are starting from little or no savings. A habit matters more than the amount."
   - id: Q-CASH-SHORT
     area: cash_flow
     kind: implication
     signal: emergency_short          # liquid cash given and below six months of spend plus EMIs
     text: "If your income stopped for a few months, how would your family manage the bills?"
     why: "Their cash is below six months of spending. Their answer shows how real that risk feels to them."
+  - id: Q-INCOME-LUMPY
+    area: cash_flow
+    kind: situation
+    signal: variable_income
+    text: "How do you manage the months when your income is lower than usual?"
+    why: "Their income varies. A larger buffer and a base saving they can keep in lean months fit better."
+  - id: Q-SINGLE-PARENT
+    area: protection
+    kind: implication
+    signal: single_parent
+    text: "Who would look after your children's needs if you couldn't work for a while?"
+    why: "They raise children alone. Cover and a named guardian matter most."
   - id: Q-COVER-DEPENDANTS
     area: protection
     kind: implication
@@ -76,6 +100,18 @@ questions:
     signal: health_employer_only      # health cover mostly from the employer
     text: "What would you do about health cover if you changed jobs or took a break from work?"
     why: "Most of their health cover comes from the employer and is tied to the job."
+  - id: Q-ALREADY-FREE
+    area: retirement
+    kind: need_payoff
+    signal: already_free
+    text: "What would you like your money to do for you and your family, now that the basics look covered?"
+    why: "Their savings may already last to 90. The conversation is about protecting and using money, not growing it."
+  - id: Q-AFTER-SALARY
+    area: retirement
+    kind: situation
+    signal: age_55_plus
+    text: "How do you picture your monthly income once your salary stops?"
+    why: "They are 55 or older. Turning savings into steady income is the main job now."
   - id: Q-GOAL-MEANING
     area: goals
     kind: situation
@@ -106,6 +142,12 @@ questions:
     signal: near_stop
     text: "How steady do you expect your income to be over the next few years?"
     why: "They are within ten years of their stop age. Income steadiness sets how much buffer and how much risk fit."
+  - id: Q-NRI
+    area: goals
+    kind: situation
+    signal: nri_returned
+    text: "Which accounts or investments from your time abroad are still to be sorted out?"
+    why: "They moved back to India. Residency and old accounts need a specialist before any change."
   - id: Q-WORRY
     area: goals
     kind: problem
@@ -130,6 +172,8 @@ conversation:
 
 # SPIN questions the brief suggests for the host's first meeting, keyed by the same signals.
 meeting_questions:
+  negative_surplus: "Which costs could you comfortably cut, if we looked at a month together?"
+  already_free: "What would give you peace of mind about this money for the next thirty years?"
   emi_heavy: "What would you do with the money each month once the costliest loan is gone?"
   emergency_short: "What would change for you if you had six months of expenses set aside?"
   term_gap: "How would your family's plans change if your income stopped tomorrow?"

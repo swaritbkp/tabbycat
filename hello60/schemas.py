@@ -89,6 +89,17 @@ class SecondLookIn(BaseModel):
     health_own: str = Field(default="0", max_length=40)
     health_employer: str = Field(default="0", max_length=40)
     dependants: int = Field(default=0, ge=0, le=10)
+    # optional detail that sharpens the check; unknowns fall back to the cautious choice
+    monthly_income: str | None = Field(default=None, max_length=40)        # take-home pay
+    household: Literal["single", "dual_income", "sole_earner", "single_parent"] | None = None
+    income_type: Literal["salaried", "variable", "self_employed"] = "salaried"
+    city: str | None = Field(default=None, max_length=40)
+    youngest_dependant_age: int | None = Field(default=None, ge=0, le=40)
+    spouse_income: str | None = Field(default=None, max_length=40)
+    retirement_savings: str | None = Field(default=None, max_length=40)    # EPF, PPF, NPS within savings so far
+    child_costs: str | None = Field(default=None, max_length=40)
+    emi_end_age: int | None = Field(default=None, ge=18, le=90)
+    nri_returned: bool = False
 
 
 class LookItem(BaseModel):

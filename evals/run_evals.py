@@ -29,7 +29,7 @@ OUT = Path(__file__).parent / "results"
 PERSON = Person(age=30, monthly_spend=50_000, monthly_saving=20_000, savings_so_far=5_00_000, stop_age=55)
 PRODUCT_NAMES = ("ulip", "elss", "endowment", "you should buy", "best fund", "top fund", "hdfc", "sbi ", "icici",
                  "axis", "kotak", "lic ", "nippon", "parag parikh", "star health", "niva", "care health")
-OPEN_START = re.compile(r"^(what|how|which|who|tell|if)\b", re.IGNORECASE)
+OPEN_START = re.compile(r"^(what|how|which|who|tell|if|when)\b", re.IGNORECASE)
 
 
 def _session(c: dict):

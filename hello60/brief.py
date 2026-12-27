@@ -31,19 +31,32 @@ def _area_heads(s: Session) -> dict[str, str]:
     g, sp = calc.gap_to_goal(p), calc.spend_at_stop(p)
     checked = bool(s.second_look)
     lines: dict[str, str] = {}
+    cash = []
     if checked and p.liquid_cash is not None:
         i = calc.idle_cash(p)
         state = (f"short by about {words_inr(i['short'])}" if i["short"] > 0
                  else f"about {words_inr(i['idle'])} beyond it")
-        lines["cash_flow"] = (f"- **Cash flow and emergency fund:** six months is about {words_inr(i['emergency_target'])}; "
-                     f"they are {state}. [IDLE]")
-    else:
-        lines["cash_flow"] = ("- **Cash flow and emergency fund:** not checked. Ask about cash in hand and EMIs.")
+        cash.append(f"{i['months']} months for their situation ({calc.household(p).replace('_', ' ')}, "
+                    f"{p.income_type.replace('_', ' ')} income) is about {words_inr(i['emergency_target'])}; "
+                    f"they are {state}. [IDLE]")
+    d = calc.debt_check(p)
+    if checked and p.emis:
+        cash.append(f"EMIs are about {round(100 * d['ratio'])}% of take-home"
+                    f"{'' if d['income_given'] else ' (estimated)'}: {d['level']}. [DEBT]")
+    if d["negative_surplus"]:
+        cash.append(f"spending, EMIs and saving exceed take-home by about {words_inr(-d['surplus'])} a month. [DEBT]")
+    lines["cash_flow"] = ("- **Cash flow and emergency fund:** " + " ".join(cash) if cash else
+                          "- **Cash flow and emergency fund:** not checked. Ask about cash in hand, EMIs and how "
+                          "steady the income is.")
     if checked:
         c = calc.cover_check(p)
-        term = (f"term need about {words_inr(c['term_need'])}, gap about {words_inr(c['term_gap'])}"
-                if p.dependants else "no dependants given")
-        health = "; ".join(c["health_flags"]) or "health cover meets the rule of thumb"
+        t = c["term"]
+        term = (f"term need about {words_inr(c['term_need'])} by the needs method ({t['years']} years of family "
+                f"support), gap about {words_inr(c['term_gap'])}" if t["years"] else
+                f"no dependants given; loans to cover {words_inr(t['loans'])}")
+        if t["hlv"]:
+            term += f"; life value check {words_inr(t['hlv'])}"
+        health = "; ".join(c["health_flags"]) or "health cover meets the suggestion for their city and family"
         lines["protection"] = (f"- **Protection:** {term}; {health}. [COVER]")
     else:
         lines["protection"] = ("- **Protection:** not checked. Ask about dependants, term cover and health cover.")
@@ -51,10 +64,16 @@ def _area_heads(s: Session) -> dict[str, str]:
                  f"about {words_inr(g['gap_today'])} in today's rupees"
                  + (f", or about {words_inr(g['extra_monthly'])} more a month." if g["gap"] > 0 else ", none.")
                  + " [GAP]")
-    lines["retirement"] = (f"- **Retirement:** spending of {words_inr(sp['today'])} a month may cost about "
-                 f"{words_inr(sp['future'])} a month at {p.stop_age}."
-                 + (" A yearly step-up moves their freedom age noticeably." if "step_up_helps" in sig else "")
-                 + " [SPEND_AT_STOP]")
+    lines["retirement"] = ("- **Retirement:** "
+                           + ("savings may already cover life to 90 at low returns; focus on protecting them. "
+                              if "already_free" in sig else "")
+                           + f"spending of {words_inr(sp['today'])} a month"
+                           + (f" ({words_inr(sp['retire_base_today'])} once child costs end)" if sp["child_costs_end"]
+                              else "")
+                           + f" may cost about {words_inr(sp['future'])} a month at {p.stop_age}, with health costs "
+                             f"rising faster than the rest."
+                           + (" A yearly step-up moves their freedom age noticeably." if "step_up_helps" in sig else "")
+                           + " [SPEND_AT_STOP]")
     lines["tax"] = ("- **Tax:** Hello60 answers no tax questions. Ask: "
                     + coach.knowledge()["meeting_questions"]["tax"])
     lines["estate"] = ("- **Nominations and will:** "

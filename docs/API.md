@@ -27,7 +27,7 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 | POST /sessions/{id}/question | text, topic_hint? | topic or null, general, yours, host part, classifier | Up to 10 per person; saved for the brief |
 | GET /sessions/{id}/next-question | - | done, turn, max_turns, reflect, question_id, area, kind, text | Discovery coach: one open question at a time, at most 3 |
 | POST /sessions/{id}/discovery | question_id, answer?, skip? | the next question | Only the current question; answers go only to the host's brief, PII redacted |
-| POST /sessions/{id}/second-look | liquid_cash, emis, loans_outstanding, term_cover, health_own, health_employer, dependants | items (keep, review, ask) with cites | Labels from the host profile; unreadable amounts return 422 |
+| POST /sessions/{id}/second-look | liquid_cash, emis, loans_outstanding, term_cover, health_own, health_employer, dependants; optional: monthly_income, household, income_type, city, youngest_dependant_age, spouse_income, retirement_savings, child_costs, emi_end_age, nri_returned | items (keep, review, ask) with cites | Unknowns fall back to the cautious choice; 422 on unreadable amounts or impossible combinations (retirement savings above savings, child costs above spend, single parent with no dependants) |
 | POST /sessions/{id}/booking | slot_iso, mode, name, email, consent | booked, brief_id | Slot must come from /slots; 409 if taken |
 | GET /sessions/{id}/booking.ics | - | calendar file | After booking |
 | POST /sessions/{id}/email | email, consent | saved, brief_id | Answer by email without booking |

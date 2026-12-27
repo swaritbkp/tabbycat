@@ -38,8 +38,8 @@ After a money talk, people come up with their own questions and already hold mon
 | Is my SIP enough for my goal? | GAP: extra monthly saving at their stop age | They name a fund or ask what to buy |
 | When can I stop working? | FREEDOM range | Pension or annuity choices |
 | What if I raise my SIP each year? | SIXTY_B, freedom range with step-up | Product choice |
-| How much emergency fund do I need? | IDLE target: 6 months of spend plus EMIs | Where to keep it |
-| How much term cover do I need? | COVER: 15 years of spend + loans - savings | Which policy; an existing LIC or ULIP plan |
+| How much emergency fund do I need? | IDLE target: 3 to 12 months of spend plus EMIs, by income type and household | Where to keep it |
+| How much term cover do I need? | COVER: needs method (family support until the youngest is 25, plus loans, minus cash and non-retirement savings) | Which policy; an existing LIC or ULIP plan |
 | Is my employer health cover enough? | COVER health flags | Which policy |
 | How much will inflation eat? | Spend at stop age; today's vs future rupees | - |
 | Will my savings so far be enough on their own? | FV of savings so far vs corpus needed | Tax, NPS tier or EPF withdrawal rules |

@@ -1,52 +1,84 @@
-"""Money check (distributor, RM) or Second look (SEBI adviser): idle cash, cover, gap to goal.
+"""Money check (distributor, RM) or Second look (SEBI adviser): cash, debt, cover and goal.
 
-A needs check on the person's own cash, cover and goal, not a review of their funds or policies.
+A needs check on the person's own cash, debt, cover and goal, not a review of their funds or policies.
 Sorted into keep / review / ask with the labels of the active host profile. Never says switch, sell or buy.
 """
 from __future__ import annotations
 
 from . import calc, settings
-from .engine import second_look as run_checks
 from .money import words_inr
 from .schemas import LookItem
 
 
 def build(p: calc.Person) -> list[LookItem]:
     host = settings.active_profile()["host_noun"]
-    r = run_checks(p)
     keep, review, ask = [], [], []
 
-    idle = r["idle"]
-    if idle["idle"] > 0:
-        review.append(LookItem(list="review", cites=["IDLE", "R-IDLE-CASH"],
-            text=f"About {words_inr(idle['idle'])} may be sitting idle beyond your emergency fund of "
-                 f"{words_inr(idle['emergency_target'])}. Worth discussing with {host}."))
-    elif idle["short"] > 0:
-        review.append(LookItem(list="review", cites=["IDLE", "R-EMERGENCY-6M"],
-            text=f"Your emergency fund is about {words_inr(idle['short'])} short of six months of spend and EMIs."))
-    else:
-        keep.append(LookItem(list="keep", cites=["IDLE"], text="Your emergency fund looks about right."))
+    def k(text, cites):
+        keep.append(LookItem(list="keep", text=text, cites=cites))
 
-    cover = r["cover"]
-    if cover["term_gap"] > 0:
-        review.append(LookItem(list="review", cites=["COVER", "R-TERM-15Y"],
-            text=f"Term cover may be about {words_inr(cover['term_gap'])} short of the estimate."))
-    else:
-        keep.append(LookItem(list="keep", cites=["COVER"], text="Your term cover meets the estimate."))
-    for flag in cover["health_flags"]:
-        review.append(LookItem(list="review", cites=["COVER", "R-HEALTH-FLOOR"], text=f"Health cover: {flag}."))
-    if not cover["health_flags"]:
-        keep.append(LookItem(list="keep", cites=["COVER"], text="Your health cover meets the rule of thumb."))
+    def rv(text, cites):
+        review.append(LookItem(list="review", text=text, cites=cites))
 
-    gap = r["gap"]
-    if gap["gap"] > 0:
-        review.append(LookItem(list="review", cites=["GAP", "R-GAP-METHOD"],
-            text=f"At this pace there may be a gap of about {words_inr(gap['gap_today'])} in today's rupees at "
-                 f"age {p.stop_age}; about {words_inr(gap['extra_monthly'])} more a month would close it."))
-    else:
-        keep.append(LookItem(list="keep", cites=["GAP"], text=f"You look on track for age {p.stop_age}."))
+    d = calc.debt_check(p)
+    if d["negative_surplus"]:
+        rv(f"Your spending, EMIs and saving add up to about {words_inr(-d['surplus'])} a month more than your "
+           "take-home pay. It's worth sorting that out first.", ["DEBT", "R-NEGATIVE-SURPLUS"])
+    if p.emis:
+        share = round(100 * d["ratio"])
+        if d["level"] in ("heavy", "stress"):
+            rv(f"EMIs take about {share}% of your take-home pay, which is {'a strain' if d['level'] == 'stress' else 'heavy'}."
+               " Clearing costly loans usually comes before investing more.", ["DEBT", "R-FOIR-LEVELS", "R-DEBT-ORDER"])
+        elif d["level"] == "watch":
+            rv(f"EMIs take about {share}% of your take-home pay, which is worth watching.", ["DEBT", "R-FOIR-LEVELS"])
+        else:
+            k(f"EMIs take about {share}% of your take-home pay, which is comfortable.", ["DEBT", "R-FOIR-LEVELS"])
 
+    i = calc.idle_cash(p)
+    if p.liquid_cash is not None:
+        if i["short"] > 0:
+            rv(f"For your situation, an emergency fund of {i['months']} months is about "
+               f"{words_inr(i['emergency_target'])}; you are about {words_inr(i['short'])} short.",
+               ["IDLE", "R-EMERGENCY-MONTHS"])
+        elif i["idle"] > 0:
+            rv(f"About {words_inr(i['idle'])} may be sitting idle beyond your {i['months']}-month emergency fund of "
+               f"{words_inr(i['emergency_target'])}. Worth discussing with {host}.", ["IDLE", "R-IDLE-CASH"])
+        else:
+            k(f"Your emergency fund covers about {i['months']} months, which suits your situation.",
+              ["IDLE", "R-EMERGENCY-MONTHS"])
+
+    c = calc.cover_check(p)
+    t = c["term"]
+    if c["term_gap"] > 0:
+        rv(f"Term cover may be about {words_inr(c['term_gap'])} short of what your family would need "
+           f"(about {words_inr(c['term_need'])} by the needs method).", ["COVER", "R-TERM-NEEDS"])
+    elif t["need"] > 0:
+        k("Your term cover meets the needs estimate.", ["COVER", "R-TERM-NEEDS"])
+    else:
+        k("With no one depending on your income and no loans left uncovered, term cover isn't urgent.",
+          ["COVER", "R-TERM-NEEDS"])
+    for flag in c["health_flags"]:
+        rv(f"Health cover: {flag}.", ["COVER", "R-HEALTH-SIZE"])
+    if not c["health_flags"]:
+        k("Your health cover meets the suggestion for your city and family.", ["COVER", "R-HEALTH-SIZE"])
+
+    if calc.already_free(p):
+        k("Your savings may already cover life to 90, even at low returns. The focus now is protecting them.",
+          ["SAVINGS_ALONE", "R-ALREADY-FREE"])
+    else:
+        g = calc.gap_to_goal(p)
+        if g["gap"] > 0:
+            rv(f"At this pace there may be a gap of about {words_inr(g['gap_today'])} in today's rupees at age "
+               f"{p.stop_age}; about {words_inr(g['extra_monthly'])} more a month would close it.",
+               ["GAP", "R-GAP-METHOD"])
+        else:
+            k(f"You look on track for age {p.stop_age}.", ["GAP"])
+
+    if p.nri_returned:
+        ask.append(LookItem(list="ask", cites=["R-NRI-RETURN"],
+                            text="Since you've moved back from abroad, bring up your residency status and any "
+                                 "accounts or investments outside India in your meeting."))
     ask.append(LookItem(list="ask", cites=["R-ADVISER-ONLY"],
-        text=f"What fits you, and whether to change anything you hold, is a conversation with {host}. "
-             "Changing an existing plan can have costs, so don't stop anything on your own."))
+                        text=f"What fits you, and whether to change anything you hold, is a conversation with {host}. "
+                             "Changing an existing plan can have costs, so don't stop anything on your own."))
     return keep + review + ask

@@ -98,19 +98,24 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
         if p.liquid_cash is not None:
             extra = (f" You have about {words_inr(i['idle'])} beyond that." if i["idle"] > 0
                      else f" You are about {words_inr(i['short'])} short of it.")
-        yours = AnswerPart(text=f"For you that is about {words_inr(i['emergency_target'])}.{extra}", cites=["IDLE"])
+        yours = AnswerPart(text=(f"For you that is about {i['months']} months, or "
+                                 f"{words_inr(i['emergency_target'])}.{extra}"), cites=["IDLE"])
     elif topic == "term_cover":
         c = calc.cover_check(p)
-        txt = f"By this rule, your need is about {words_inr(c['term_need'])}."
+        if c["term_need"] == 0:
+            txt = "With no one depending on your income and no loans to cover, term cover isn't urgent for you."
+        else:
+            txt = f"By the needs method, your family would need about {words_inr(c['term_need'])}."
         if p.term_cover:
             txt += f" With {words_inr(p.term_cover)} today, the gap is about {words_inr(c['term_gap'])}."
         if p.dependants == 0:
-            txt += f" Add your dependants in the {settings.active_profile()['check_name'].lower()} for a better estimate."
+            txt += (f" Add who depends on you in the {settings.active_profile()['check_name'].lower()} for a "
+                    "better estimate.")
         yours = AnswerPart(text=txt, cites=["COVER"])
     elif topic == "health_cover":
         c = calc.cover_check(p)
         txt = ("Your cover: " + "; ".join(c["health_flags"]) + ".") if c["health_flags"] else \
-              f"Your total health cover of {words_inr(c['health_total'])} meets the rule of thumb."
+              f"Your total health cover of {words_inr(c['health_total'])} meets the suggestion for your city."
         yours = AnswerPart(text=txt, cites=["COVER"])
     elif topic == "inflation":
         s = calc.spend_at_stop(p)
