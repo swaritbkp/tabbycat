@@ -8,6 +8,7 @@ with several app servers.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from psycopg_pool import ConnectionPool
 
 from .calc import Person
 from .store import Contact, Session, new_id
@@ -46,14 +48,18 @@ def _jsonb(x: dict) -> Jsonb:
 class PostgresRepo:
     def __init__(self, url: str) -> None:
         self.url = url
+        self.pool = ConnectionPool(url, min_size=1, max_size=int(os.getenv("HELLO60_DB_POOL_MAX", "10")),
+                                   timeout=5, kwargs={"row_factory": dict_row, "connect_timeout": 3},
+                                   open=True, name="hello60")
         with self._conn() as c:
             c.execute(SCHEMA.read_text())
 
-    def _conn(self) -> psycopg.Connection:
-        return psycopg.connect(self.url, row_factory=dict_row, autocommit=False, connect_timeout=3)
+    def _conn(self):
+        """A pooled connection; the block commits on success and rolls back on error."""
+        return self.pool.connection()
 
     def ping(self) -> None:
-        with psycopg.connect(self.url, connect_timeout=2) as c:
+        with self.pool.connection(timeout=2) as c:
             c.execute("select 1")
 
     # consent

@@ -4,7 +4,8 @@
 - Deeper planning knowledge: 18 new sourced rules (new-regime tax, capital gains, EPF tax limit, PPF, NPS exit, health waiting periods, nominations, fund categories) and method rules; `knowledge/library.yaml` v1 with 18 cited points by planning area, used in the brief.
 - Two new coach questions: EMI load and income steadiness.
 - Pipeline: typed config validation with cross-references (app fails fast), request ids, JSON logs without personal data, idempotency keys, error envelopes, `/ready`, `.env` loading.
-- Tests: load test (120 people at once) and failure tests (flaky or slow model, failing storage).
+- Tests: load test (120 people at once, server p95 under 250 ms) and failure tests (flaky or slow model, failing storage).
+- Postgres connection pool.
 - Supply chain: `requirements.lock`; CI adds a config check, a docs check, pip-audit, bandit and a secret scan.
 - Evals: 70 cases, adding knowledge points, licence and grounding checks.
 

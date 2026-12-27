@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 trace = ["fi-instrumentation-otel"]
-db = ["psycopg[binary]>=3.2"]
+db = ["psycopg[binary]>=3.2", "psycopg-pool>=3.2"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [tool.setuptools]

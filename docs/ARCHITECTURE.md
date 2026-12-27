@@ -57,7 +57,7 @@ flowchart TB
 `db/schema.sql`: a session is one JSON document; `contacts` is the only table with personal data; deleting a session cascades to its contact, booking and briefs; `bookings.slot` is unique, so two servers can't double-book; `consent_log` keeps session id, purpose, action and time only.
 
 ## Reliability and scale
-- Stateless API; sessions in Postgres. A talk of 300 people is roughly 2,000 requests in 10 minutes. The load test runs 120 people at once in-process and checks the 95th-percentile journey time.
+- Stateless API; sessions in Postgres. A talk of 300 people is roughly 2,000 requests in 10 minutes. The load test runs 120 people at once (480 requests) and checks every answer is 200 and the server-side time per request: 95th percentile under 250 ms. Postgres uses a connection pool (`HELLO60_DB_POOL_MAX`, default 10).
 - Model calls: 3 s connect, 8 s read, one retry, fallback models, breaker after 3 failures for 60 s, 20 calls per person. The failure tests feed random timeouts, 503s and junk output and check every answer still comes back clean.
 - In-memory counters (rate limits, breaker, idempotency) are per server and bounded in size. With several servers, move them to Redis; booking stays safe because the slot is unique in Postgres.
 - `/health` for liveness, `/ready` for readiness (config and storage), with optional parts reported as degraded.

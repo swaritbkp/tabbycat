@@ -62,6 +62,7 @@ Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema i
 | `FI_GATEWAY_URL`, `FI_GATEWAY_KEY` | Future AGI model gateway | empty: deterministic wording |
 | `HELLO60_MODEL`, `HELLO60_MODEL_FALLBACKS` | Main model and backups, tried in order | `gpt-4o-mini`, none |
 | `DATABASE_URL` | Postgres | empty: in memory |
+| `HELLO60_DB_POOL_MAX` | Postgres connections per server | 10 |
 | `HELLO60_SMTP_URL` | Email sending | empty: printed |
 | `HELLO60_HTTPS`, `HELLO60_TRUST_PROXY` | Secure cookie; trust X-Forwarded-For | off |
 | `HELLO60_NO_DOTENV` | Set to 1 to skip reading `.env` | off |
