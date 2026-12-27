@@ -52,4 +52,4 @@ jobs:
         run: bandit -q -r hello60 evals -ll
       - name: no secrets committed
         run: |
-          ! grep -rnE "(sk-[A-Za-z0-9]{20,}|FI_(API|SECRET|GATEWAY)_KEY=[A-Za-z0-9])" --include=*.py --include=*.yaml --include=*.yml --include=*.md --include=*.toml . || (echo "possible secret committed"; exit 1)
+          ! grep -rnE "(sk-[A-Za-z0-9]{20,}|sk-agentcc-[A-Za-z0-9_-]{8,}|FI_(API|SECRET|GATEWAY)_KEY=[A-Za-z0-9])" --include=*.py --include=*.yaml --include=*.yml --include=*.md --include=*.toml . || (echo "possible secret committed"; exit 1)

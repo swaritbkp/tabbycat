@@ -76,6 +76,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 make test        # 100 tests, incl. a load test and failure tests
 make evals       # 70 eval cases; exits 1 on any miss
 make check       # lint, config check, docs check
+make ci          # everything CI runs, before you push
 ```
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), the evals, pip-audit on pinned versions, bandit and a secret scan.
 
