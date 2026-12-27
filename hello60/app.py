@@ -53,7 +53,7 @@ def _session(session_id: str):
 
 def host_auth(authorization: str = Header(default="")):
     token = os.getenv("HELLO60_HOST_TOKEN", "")
-    if not token or not hmac.compare_digest(authorization, f"Bearer {token}"):
+    if not token or not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
         raise HTTPException(401, "host token required")
 
 

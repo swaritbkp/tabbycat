@@ -53,3 +53,8 @@ def test_warns_on_new_numbers_and_forbidden_words():
     r2 = c.post(f"/host/briefs/{b['brief_id']}/send",
                 data={"answer_text": "My advice: you will get 15% returns.", "confirm": "yes"}, follow_redirects=False)
     assert r2.status_code == 303
+
+
+def test_non_ascii_token_is_401_not_500():
+    c = _client()
+    assert c.post("/host/login", data={"token": "पासवर्ड"}).status_code == 401

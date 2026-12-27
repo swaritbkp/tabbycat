@@ -34,7 +34,7 @@ def _token() -> str:
 
 def _ok(cookie: str | None) -> bool:
     t = _token()
-    return bool(t) and cookie is not None and hmac.compare_digest(cookie, t)
+    return bool(t) and cookie is not None and hmac.compare_digest(cookie.encode(), t.encode())
 
 
 def _page(title: str, inner: str) -> HTMLResponse:
@@ -94,7 +94,7 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
 
 @router.post("/host/login")
 def host_login(token: str = Form(...)):
-    if not _token() or not hmac.compare_digest(token, _token()):
+    if not _token() or not hmac.compare_digest(token.encode(), _token().encode()):
         raise HTTPException(401, "wrong token")
     r = RedirectResponse("/host", status_code=303)
     r.set_cookie(COOKIE, token, httponly=True, samesite="strict", secure=os.getenv("HELLO60_HTTPS") == "1",
