@@ -11,7 +11,7 @@ Owners: **P** Pankaj (agent and app), **S** Swarit (domain, rules, testers, vide
 | T-05 | Postgres repository behind `Repo` | C | Dec 27 ✓ | Same tests pass with `DATABASE_URL` set; delete cascades; contacts the only personal table |
 | T-06 | Future AGI tracing live | P + S | Dec 29 | Keys in `.env`; one full run visible in the HELLO60 project with calc ids on tool spans; no name, phone or email in any span |
 | T-07 | Gateway live (model key, guardrails, budget) | S + P | Dec 29 | PII and injection guardrails on; per-event budget set; failover model set; app still answers with the key removed |
-| T-08 | Rules library verified | S | Dec 30 | Every rule `status: verified` with source and date, or removed |
+| T-08 | Rules library verified | S (sources found by C, Dec 27) | Dec 30 | Every rule `status: verified` with source and date, or removed |
 | T-09 | Topic answers reviewed by Swarit | S | Dec 30 | Each of the 8 topics checked on 3 personas; wording plain and within licence |
 | T-10 | Phone screens (server-rendered, under 300 KB, no login) | P | Jan 1 | Scan to Sixty in under 90 seconds on slow 4G; read-back and month or year switch work; disclaimers always visible |
 | T-11 | Host dashboard: briefs, edit, approve | C | Dec 27 ✓ | Token-protected; approve sends email; edit keeps calc ids |

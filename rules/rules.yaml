@@ -1,78 +1,134 @@
 # Rules library. Every answer cites rule ids from here; nothing outside this file is stated as fact.
 # status: draft until Swarit verifies the source and sets verified_by and verified_on.
+# For rules with an outside source, Claude added on Dec 27, 2026: source_url, evidence (what the source says,
+# paraphrased), checked_on, check_next (what to confirm), valid_until where the figure expires, and
+# suggested_text where the wording should change. Nothing is verified until Swarit signs it off.
 rules:
-  - id: R-ASSUME-RANGES
-    text: "Future values are shown as a range across low, middle and high return assumptions, not as a promise."
-    source: "Hello60 method"
-    type: method
-    status: draft
-  - id: R-PLAN-TO-90
-    text: "Hello60 checks whether money lasts until age 90."
-    source: "Hello60 method"
-    type: method
-    status: draft
-  - id: R-GAP-METHOD
-    text: "The gap is the money needed at your chosen age minus what your savings may grow to by then, at middle returns."
-    source: "Hello60 method"
-    type: method
-    status: draft
-  - id: R-STEP-UP
-    text: "Raising your monthly saving by a fixed share each year, for example with pay rises, adds up because each increase also compounds."
-    source: "Hello60 method; Thaler and Benartzi (2004) on saving more tomorrow"
-    type: method
-    status: draft
-  - id: R-INFLATION-6
-    text: "Hello60 assumes living costs rise 6% a year. India's CPI inflation was 6.17% in November 2026."
-    source: "MoSPI CPI press release, Nov 2026"
-    type: official_data
-    status: draft
-  - id: R-EMERGENCY-6M
-    text: "A common guideline is to keep about six months of household spending plus EMIs as an emergency fund."
-    source: "Hello60 assumption (common planning guideline)"
-    type: assumption
-    status: draft
-  - id: R-TERM-15Y
-    text: "Hello60 estimates term cover as 15 years of household spending plus loans outstanding, minus savings so far."
-    source: "Hello60 assumption"
-    type: assumption
-    status: draft
-  - id: R-HEALTH-FLOOR
-    text: "Hello60 flags health cover below Rs 10 lakh for a family or Rs 5 lakh for one person."
-    source: "Hello60 assumption"
-    type: assumption
-    status: draft
-  - id: R-EMPLOYER-COVER
-    text: "Employer group health cover usually ends when you leave the job."
-    source: "To verify: IRDAI or insurer group policy terms"
-    type: regulation
-    status: draft
-  - id: R-EPF-RATE
-    text: "EPF interest for FY 2025-26 was 8.25%."
-    source: "EPFO; government ratification reported 2026"
-    type: official_rate
-    status: draft
-  - id: R-PPF-RATE
-    text: "PPF interest is 7.1% for October to December 2026."
-    source: "Ministry of Finance small savings rates, Q3 FY27"
-    type: official_rate
-    status: draft
-  - id: R-IDLE-CASH
-    text: "Money in a savings account or FD beyond the emergency fund may be worth reviewing for long-term goals."
-    source: "Hello60 method"
-    type: method
-    status: draft
-  - id: R-ADVISER-ONLY
-    text: "Questions about specific funds, policies, taxes or selling anything need a conversation with a person who knows your full situation."
-    source: "SEBI (Investment Advisers) Regulations, 2013; AMFI code of conduct for distributors"
-    type: regulation
-    status: draft
-  - id: R-AI-DISCLOSURE
-    text: "Advisers must tell clients when they use AI tools and remain responsible for the advice."
-    source: "SEBI circular on IA regulations amendments, Dec 2024 (to verify exact reference)"
-    type: regulation
-    status: draft
-  - id: R-DPDP-CONSENT
-    text: "Your data is used only for this purpose, with your consent, and you can ask for it to be deleted."
-    source: "Digital Personal Data Protection Act 2023 and Rules 2025"
-    type: regulation
-    status: draft
+- id: R-ASSUME-RANGES
+  text: Future values are shown as a range across low, middle and high return assumptions, not as a promise.
+  source: Hello60 method
+  type: method
+  status: draft
+- id: R-PLAN-TO-90
+  text: Hello60 checks whether money lasts until age 90.
+  source: Hello60 method
+  type: method
+  status: draft
+- id: R-GAP-METHOD
+  text: The gap is the money needed at your chosen age minus what your savings may grow to by then, at middle returns.
+  source: Hello60 method
+  type: method
+  status: draft
+- id: R-STEP-UP
+  text: Raising your monthly saving by a fixed share each year, for example with pay rises, adds up because each
+    increase also compounds.
+  source: Hello60 method; Thaler and Benartzi (2004) on saving more tomorrow
+  type: method
+  status: draft
+- id: R-INFLATION-6
+  text: Hello60 assumes living costs rise 6% a year. India's CPI inflation was 6.17% in November 2026.
+  source: MoSPI, Press Release of CPI for November 2026 (released Dec 14, 2026; base 2024=100)
+  type: official_data
+  status: draft
+  source_url: https://www.mospi.gov.in/uploads/latestReleases/latest_release_1797244360891_8394876e-f412-48b4-b0b5-0ebbf643aa45_Press_Release_of_CPI_for_November_2026.pdf
+  evidence: 'All-India combined CPI inflation, provisional, November 2026: 6.17%.'
+  valid_until: '2027-01-12'
+  check_next: December 2026 CPI is due around Jan 12, 2027; update the figure if it moves.
+  checked_on: '2026-12-27'
+- id: R-EMERGENCY-6M
+  text: A common guideline is to keep about six months of household spending plus EMIs as an emergency fund.
+  source: Hello60 assumption (common planning guideline)
+  type: assumption
+  status: draft
+- id: R-TERM-15Y
+  text: Hello60 estimates term cover as 15 years of household spending plus loans outstanding, minus savings so
+    far.
+  source: Hello60 assumption
+  type: assumption
+  status: draft
+- id: R-HEALTH-FLOOR
+  text: Hello60 flags health cover below Rs 10 lakh for a family or Rs 5 lakh for one person.
+  source: Hello60 assumption
+  type: assumption
+  status: draft
+- id: R-EMPLOYER-COVER
+  text: Employer group health cover usually ends when you leave the job.
+  source: IRDAI guidelines on migration and portability, Jan 2, 2020; IRDAI Master Circular on Health Insurance
+    IRDAI/HLT/CIR/PRO/84/5/2024 (May 29, 2024), clause 11
+  type: regulation
+  status: draft
+  source_url: https://www.scconline.com/post/2020/01/04/guidelines-on-migration-and-portability-of-health-insurance-policies-irdai
+  evidence: A member of an indemnity group health policy may move to an individual or family policy with the same
+    insurer when leaving the group, carrying sum insured and waiting-period credit, subject to underwriting. Cover
+    itself is tied to group membership.
+  suggested_text: Employer health cover is tied to your job. When you leave, you can usually move to your own policy
+    with the same insurer and keep your waiting-period credit, subject to the insurer's checks.
+  check_next: Confirm the 2020 guideline still applies alongside the 2024 master circular; read clause 11 of the
+    circular itself on irdai.gov.in.
+  checked_on: '2026-12-27'
+- id: R-EPF-RATE
+  text: EPF interest for FY 2025-26 was 8.25%.
+  source: EPFO order crediting 8.25% for FY 2025-26 under Para 60(1) of the EPF Scheme, 1952 (reported Jul 6, 2026)
+  type: official_rate
+  status: draft
+  source_url: https://www.businesstoday.in/personal-finance/story/your-epf-balance-is-about-to-rise-epfo-orders-8-25-interest-credit-541245-2026-07-06
+  evidence: EPFO ordered 8.25% interest for FY 2025-26 to be credited after Ministry of Labour approval.
+  check_next: Replace the news link with the EPFO circular on epfindia.gov.in. The FY 2026-27 rate is usually set
+    around February.
+  checked_on: '2026-12-27'
+- id: R-PPF-RATE
+  text: PPF interest is 7.1% for October to December 2026.
+  source: Ministry of Finance small savings rates for Oct 1 to Dec 31, 2026 (reported Oct 1, 2026)
+  type: official_rate
+  status: draft
+  source_url: https://www.angelone.in/news/personal-finance/finance-minister-announces-small-savings-interest-rates-for-october-december-2026-quarter
+  evidence: PPF 7.1% a year for October to December 2026, unchanged.
+  valid_until: '2026-12-31'
+  check_next: Jan to Mar 2027 rates are announced around Dec 31. Update before the Jan 9 judging round, and replace
+    the news link with the Ministry of Finance notification.
+  checked_on: '2026-12-27'
+- id: R-IDLE-CASH
+  text: Money in a savings account or FD beyond the emergency fund may be worth reviewing for long-term goals.
+  source: Hello60 method
+  type: method
+  status: draft
+- id: R-ADVISER-ONLY
+  text: Questions about specific funds, policies, taxes or selling anything need a conversation with a person who
+    knows your full situation.
+  source: AMFI, FAQs on Do's and Don'ts for MFDs (Q.2b, Q.2c, Q.8c, Q.8d, Q.12); SEBI (Investment Advisers) Regulations,
+    2013
+  type: regulation
+  status: draft
+  source_url: https://www.amfiindia.com/Themes/Theme1/downloads/FAQsonRoleofMFDsAdvts.pdf
+  evidence: Distributors may give only basic guidance on schemes they recommend and may not give investment advice
+    unless SEBI-registered; detailed financial planning is for RIAs; distributors may not advertise a 'free portfolio
+    review' or use 'financial planner' in ads.
+  check_next: The FAQ PDF shows no date; confirm it is AMFI's current version. Hello60 already bars these words
+    for distributor and RM hosts (config/host_profiles.yaml never_say).
+  checked_on: '2026-12-27'
+- id: R-AI-DISCLOSURE
+  text: Advisers must tell clients when they use AI tools and remain responsible for the advice.
+  source: SEBI (Investment Advisers) (Second Amendment) Regulations, 2024, notification SEBI/LAD-NRO/GN/2024/219,
+    Dec 16, 2024; new sub-regulations under regulation 18 (disclosures)
+  type: regulation
+  status: draft
+  source_url: https://www.taxmann.com/post/blog/sebi-mandates-investment-advisers-to-disclose-use-of-ai-tools-to-clients-in-providing-investment-advice
+  evidence: Investment advisers must disclose to clients the extent to which they use AI tools in giving investment
+    advice.
+  suggested_text: SEBI-registered investment advisers must tell clients how far they use AI tools in their advice.
+    Hello60 shows this for every host.
+  check_next: Read the gazette text on sebi.gov.in for the exact sub-regulation number and whether it says the adviser
+    stays responsible.
+  checked_on: '2026-12-27'
+- id: R-DPDP-CONSENT
+  text: Your data is used only for this purpose, with your consent, and you can ask for it to be deleted.
+  source: Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025 (notified Nov 14, 2025; phased over 18
+    months)
+  type: regulation
+  status: draft
+  source_url: https://pib.gov.in/PressReleasePage.aspx?PRID=2190655
+  evidence: Consent needs a clear, separate notice stating the purpose; consent can be withdrawn at any time; erasure
+    and other rights requests must be handled within 90 days.
+  check_next: Check which rules are already in force on Dec 27, 2026 under the phased schedule in the Rules text
+    (meity.gov.in). Hello60 deletes at once, inside the 90 days.
+  checked_on: '2026-12-27'
