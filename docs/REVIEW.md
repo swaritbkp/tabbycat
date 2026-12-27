@@ -104,7 +104,7 @@ for scale-out (move to Postgres or Redis).
 - Circuit breaker, retries, fallback model, per-session model budget, idempotency keys.
 - PII redaction before model calls and in stored text; contact details only in one table; DPDP delete
   cascades; consent logged; 30-day purge; signed host cookie with SameSite=Strict; strict CSP.
-- Frozen assumption set tested against the docs; licensed rule library with sources; 207 tests; CI gate.
+- Frozen assumption set tested against the docs; licensed rule library with sources; a large test suite; CI gate.
 
 ## Plan
 
@@ -141,5 +141,5 @@ Each step lands as its own commit with tests, CI green before push.
 First draft scored 8.5: it moved the brain but left the chat history able to hold names and emails, had no
 answer for stale taps, and kept two parsers "for offline". Fixed by steps 3 and 5 and by deleting parse.js
 (offline only redraws; it never decides). Second check: does anything make the live demo worse while keys are
-missing? No: every model step has the deterministic path, and the same 207 tests plus the new suites must pass.
+missing? No: every model step has the deterministic path, and the existing tests plus the new suites must pass.
 Rated 10 for this scope.

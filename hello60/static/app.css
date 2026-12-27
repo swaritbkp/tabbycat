@@ -134,6 +134,11 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
 .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .chip { min-height: 44px; padding: 8px 6px; border: 1.5px solid var(--rule); border-radius: 22px; background: var(--letter); font-weight: 560; }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--letter); }
+.contact .field { display: grid; gap: 4px; margin: 10px 0 0; font-size: 14px; color: var(--ink-soft); }
+.contact .field input { min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--rule); border-radius: 14px; background: var(--letter); color: var(--ink); font: inherit; font-size: 17px; }
+.contact .field input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-color: var(--ink); }
+.contact .consent { margin-top: 14px; }
+.contact .soft.small { margin: 10px 0 0; }
 .consent { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; margin: 8px 0 14px; font-size: 15px; line-height: 21px; color: var(--ink-soft); }
 .consent input { width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
 .booked .when { font-size: 26px; line-height: 32px; font-weight: 720; font-stretch: 118%; margin: 2px 0 8px; }

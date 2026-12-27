@@ -72,13 +72,13 @@ Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema i
 | `HELLO60_HTTPS`, `HELLO60_TRUST_PROXY` | Secure cookie; trust X-Forwarded-For | off |
 | `HELLO60_NO_DOTENV` | Set to 1 to skip reading `.env` | off |
 | `HELLO60_MAX_BODY_BYTES`, `HELLO60_MAX_QUESTIONS` | Request size and questions per person | 16384, 10 |
-| `HELLO60_RATE_SESSION_PER_MIN`, `HELLO60_RATE_IP_PER_MIN`, `HELLO60_RATE_CREATE_PER_HOUR`, `HELLO60_RATE_LOGIN_PER_10MIN` | Abuse limits | 30, 600, 400, 10 |
+| `HELLO60_RATE_SESSION_PER_MIN`, `HELLO60_RATE_IP_PER_MIN`, `HELLO60_RATE_CREATE_PER_HOUR`, `HELLO60_RATE_LOGIN_PER_10MIN` | Abuse limits | 60, 600, 400, 10 |
 
 Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SETUP.md). The `.env` file is git-ignored; never commit it.
 
 ## Tests and evals
 ```bash
-make test        # 207 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 256 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 eval cases; exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -87,7 +87,7 @@ make ui          # optional: walk every phone screen in a browser and save scree
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), the evals, pip-audit on pinned versions, bandit and a secret scan.
 
 ## By the numbers
-24 endpoints, 42 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+28 endpoints, 42 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Future AGI
 - **Tracing (traceAI):** a span per flow step and per model call (prompt id and version, outcome, latency); calculators are traced tools.

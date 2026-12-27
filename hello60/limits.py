@@ -27,7 +27,7 @@ MAX_QUESTIONS = _env("HELLO60_MAX_QUESTIONS", 10)            # per session; the 
 # (requests, window in seconds)
 RULES = {
     "ip": (_env("HELLO60_RATE_IP_PER_MIN", 600), 60),           # a whole venue on one Wi-Fi
-    "session": (_env("HELLO60_RATE_SESSION_PER_MIN", 30), 60),
+    "session": (_env("HELLO60_RATE_SESSION_PER_MIN", 60), 60),     # every typed reply is now one turn
     "create": (_env("HELLO60_RATE_CREATE_PER_HOUR", 400), 3600),  # new sessions per IP
     "login": (_env("HELLO60_RATE_LOGIN_PER_10MIN", 10), 600),     # host sign-in tries per IP
 }

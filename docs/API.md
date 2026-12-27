@@ -17,6 +17,16 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 | GET /explain/{calc_id} | - | plain-words text for "explain this number" | SIXTY_A, SIXTY_B, FREEDOM, GAP, IDLE, COVER, SPEND_AT_STOP, SAVINGS_ALONE |
 | GET /slots | - | slot_minutes, nearest free slots (IST, ISO) | From config/host_availability.yaml; 2-hour lead, 48-hour horizon |
 
+## The agent (what the phone uses)
+| Method and path | Body | Returns | Notes |
+|---|---|---|---|
+| POST /sessions/{id}/turn | text? or action + value?, contact? (contact card only), turn?, turn_id? | turn, stage, messages (say, card, me; with origin and sources), chips (quick replies), input (kind and placeholder) | One turn of the agent loop: perceive, decide, act (tools), check (policy gate), respond. A repeated turn_id gets the first reply; a tap from an earlier turn gets the current buttons; contact details are never written to the transcript |
+| GET /sessions/{id}/transcript | - | agent_version, stage, assumptions and knowledge versions, turns (redacted text, intent, how it was read, tools, model calls, policy events, timing) | The conversation as the server saw it; no names or emails |
+| GET /agent | - | agent card: loop, stages and moves, tools, policy checks, prompt ids and versions, model jobs and limits | No personal data |
+| GET /metrics | - | Prometheus text: turns, stages reached, tool calls, policy events, model outcomes, stale taps, replays, bookings, errors, turn latency | `Authorization: Bearer <HELLO60_HOST_TOKEN>` |
+
+The step endpoints below stay for integrations and tests; the agent's tools call the same service functions.
+
 ## Attendee
 | Method and path | Body | Returns | Notes |
 |---|---|---|---|

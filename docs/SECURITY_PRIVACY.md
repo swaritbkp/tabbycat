@@ -25,7 +25,7 @@
 | Request body | 16 KB | HELLO60_MAX_BODY_BYTES | 413 |
 | Money answers, topic hint | 40 characters | - | 422 |
 | Question text | 500 characters | - | 422 |
-| Requests per session | 30 a minute | HELLO60_RATE_SESSION_PER_MIN | 429 + Retry-After |
+| Requests per session | 60 a minute | HELLO60_RATE_SESSION_PER_MIN | 429 + Retry-After |
 | Requests per IP | 600 a minute (a venue shares one Wi-Fi) | HELLO60_RATE_IP_PER_MIN | 429 |
 | New sessions per IP | 400 an hour | HELLO60_RATE_CREATE_PER_HOUR | 429 |
 | Questions per session | 10 (the host takes the rest in person) | HELLO60_MAX_QUESTIONS | 429 |

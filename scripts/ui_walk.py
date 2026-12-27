@@ -86,19 +86,19 @@ async def main():
         await tap("Book a free call"); await pg.wait_for_selector("[data-slot]", timeout=10000)
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
         await pg.locator("[data-slot]").nth(1).click(); await bot_says("Phone, video or in person?")
-        await tap("Video"); await bot_says("Your name")
-        await type_("Riya Nair"); await bot_says("your email")
-        await type_("riya@example.com"); await pg.wait_for_selector("[data-act=consent]")
-        await pg.check("[data-act=consent]"); await pg.click("[data-act=go]")
+        await tap("Video"); await bot_says("your name and email")
+        await pg.fill(".contact [name=name]", "Riya Nair"); await pg.fill(".contact [name=email]", "riya@example.com")
+        await pg.check(".contact [name=consent]"); await pg.click(".contact button[type=submit]")
         await pg.wait_for_selector(".card.booked", timeout=10000); await bot_says("confirmation is on its way")
         await shot("c4-booked")
         await pg.reload(); await pg.wait_for_selector(".card.booked")                               # a refresh keeps the chat
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
         await tap("Share with family"); await bot_says("Here's a message you can send")
-        await pg.wait_for_selector(".qr >> text=Send on WhatsApp"); await tap("Back")
+        await pg.wait_for_selector(".qr >> text=Send on WhatsApp")
         pg2 = await ctx.new_page(); await pg.close()                                                # closing the tab keeps it too
         pg2.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
         await pg2.goto(BASE + "/e/talk-dec30"); await pg2.wait_for_selector(".card.booked")
+        await pg2.wait_for_selector(".qr >> text=My booking")                                       # the server's buttons came back
         if AXE:                                     # a separate context: axe is injected, which the page's CSP would block
             actx = await b.new_context(viewport={"width": 390, "height": 844}, bypass_csp=True, reduced_motion="reduce")
             apg = await actx.new_page()

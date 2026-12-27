@@ -16,8 +16,8 @@ jobs:
         run: python -m hello60.config_check
       - name: docs match the code
         run: python scripts/check_docs.py
-      - name: Chat parser tests (node)
-        run: node --test tests/js/parse.test.mjs
+      - name: phone script parses (thin client; all reading is on the server)
+        run: node --check hello60/static/app.js
 
   test:
     runs-on: ubuntu-latest

@@ -1,11 +1,15 @@
-/* Hello60 phone side: one conversation with the agent. Plain JS, no build step. Plan: docs/SCREENS.md */
+/* Hello60 phone side: a thin screen over the agent on the server. Plain JS, no build step.
+   The server decides everything (POST /sessions/{id}/turn): what was meant, what to say, which buttons to show.
+   This file draws replies, cards and quick replies, sends what the person typed or tapped, and keeps a copy of the
+   chat on the phone so a refresh or bad Wi-Fi loses nothing. It reads nothing itself: there is one reader, on the
+   server. See docs/AGENT_DESIGN.md. */
 (() => {
   "use strict";
   const BOOT = JSON.parse(document.getElementById("boot").textContent);
   const app = document.getElementById("app");
   const live = document.getElementById("live");
   const sheet = document.getElementById("sheet");
-  const KEY = "hello60:chat:" + BOOT.event_id;
+  const KEY = "hello60:chat2:" + BOOT.event_id;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const host = BOOT.host, first = host.split(" ")[0];
 
@@ -16,20 +20,14 @@
   });
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && applyCss(n)))).observe(document.body, { childList: true, subtree: true });
 
-  // ---------- state, kept on the phone so a refresh or bad Wi-Fi loses nothing ----------
-  const fresh = () => ({
-    sid: null, step: "intro", log: [], a: { age: "", spend: "", spendPeriod: "month", save: "", savePeriod: "month", saved: "", stop: "", equity: null },
-    readback: null, sixty: null, pendingQ: [], asked: 0, coach: null, coachDone: false,
-    mc: {}, mcAt: 0, checked: false, book: {}, booked: null, sample: null, editing: false, savedAt: 0,
-  });
-  // Kept on this phone for 7 days, so closing the tab or the browser loses nothing. Nothing personal is in it
-  // beyond what they typed here, and "Delete my answers" or "Start over" clears it at once.
+  // ---------- the copy kept on this phone for 7 days: what was shown, and the server's last buttons ----------
+  const fresh = () => ({ sid: null, log: [], last: null, savedAt: 0 });
   const KEEP_MS = 7 * 24 * 3600 * 1000;
   const store = (() => { try { localStorage.setItem("hello60:t", "1"); localStorage.removeItem("hello60:t"); return localStorage; } catch { return sessionStorage; } })();
   let S = load();
   function load() {
     try {
-      const d = JSON.parse(store.getItem(KEY)) || sessionStorage.getItem(KEY) && JSON.parse(sessionStorage.getItem(KEY)) || {};
+      const d = JSON.parse(store.getItem(KEY)) || {};
       if (d.savedAt && Date.now() - d.savedAt > KEEP_MS) { store.removeItem(KEY); return fresh(); }
       return Object.assign(fresh(), d);
     } catch { return fresh(); }
@@ -61,25 +59,25 @@
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   };
 
-  // ---------- reading what people type (static/parse.js, unit-tested with node) ----------
-  const { readMoney, readAge, QUESTIONY, SKIP, isIncome, readCorrection } = window.Hello60Parse;
 
-  // ---------- API with timeout, one retry and idempotency keys ----------
-  async function api(path, { method = "GET", body } = {}) {
+  // ---------- API with timeout, one retry, a turn id per turn (a repeat gets the first reply) ----------
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+  async function api(path, { method = "GET", body, key } = {}) {
     const opts = { method, headers: { Accept: "application/json" } };
     if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
-    if (method === "POST") opts.headers["Idempotency-Key"] = crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12000);
+    if (method === "POST") opts.headers["Idempotency-Key"] = key || uuid();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 15000);
       try {
         const r = await fetch(path, { ...opts, signal: ctl.signal });
         clearTimeout(timer);
         const data = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
+        if (r.status === 409 && r.headers.get("Retry-After") && attempt < 2) { await new Promise((res) => setTimeout(res, 400)); continue; }
         if (!r.ok) throw Object.assign(new Error(problem(data, r.status)), { status: r.status, data });
         return data;
       } catch (e) {
         clearTimeout(timer);
-        if (e.status || attempt === 1) throw e.status ? e : Object.assign(new Error("The connection dropped. Your answers are safe on this phone."), { net: true });
+        if (e.status || attempt === 2) throw e.status ? e : Object.assign(new Error("The connection dropped. Your answers are safe on this phone."), { net: true });
         await new Promise((res) => setTimeout(res, 700));
       }
     }
@@ -90,11 +88,6 @@
     if (Array.isArray(d) && d[0]?.msg) return String(d[0].msg).replace(/^Value error, /, "");
     if (status === 429) return "That was quick. Please wait a few seconds and try again.";
     return "Something went wrong on our side. Please try again.";
-  }
-  async function ensureSession() {
-    if (S.sid) return S.sid;
-    const r = await api("/sessions?event_id=" + encodeURIComponent(BOOT.event_id), { method: "POST" });
-    S.sid = r.session_id; save(); return S.sid;
   }
 
   // ---------- the page: header, the conversation, quick replies and the composer ----------
@@ -126,7 +119,7 @@
       rec.lang = "en-IN"; rec.interimResults = true; rec.maxAlternatives = 1;
       const before = say.value ? say.value.trimEnd() + " " : "";
       rec.onresult = (e) => { say.value = before + [...e.results].map((r) => r[0].transcript).join(" "); say.dispatchEvent(new Event("input")); };
-      rec.onerror = (e) => { stop(); if (e.error === "not-allowed") bot("I can't use the microphone here. Typing works just as well.", { kind: "quiet" }); };
+      rec.onerror = (e) => { stop(); if (e.error === "not-allowed") local("I can't use the microphone here. Typing works just as well."); };
       rec.onend = () => { stop(); say.focus({ preventScroll: true }); };
       mic.classList.add("on"); mic.setAttribute("aria-pressed", "true");
       try { rec.start(); } catch { stop(); }
@@ -148,361 +141,101 @@
     e.preventDefault();
     const text = say.value.trim(); if (!text || busy) return;
     say.value = ""; say.style.height = "auto";
-    handle(text);
+    me(text); send({ text });
   });
 
-  // ---------- messages ----------
+  // ---------- drawing what the agent sent ----------
   const toBottom = () => requestAnimationFrame(() => scrollTo({ top: document.body.scrollHeight, behavior: reduced ? "auto" : "smooth" }));
   function draw(m) {
     const el = document.createElement("div");
-    if (m.who === "card") { el.className = "msg card-msg"; el.innerHTML = CARDS[m.card](m.data); }
+    if (m.kind === "card") { el.className = "msg card-msg"; el.innerHTML = (CARDS[m.card] || (() => ""))(m.data || {}); }
     else {
-      el.className = "msg " + (m.who === "me" ? "me" : "bot") + (m.kind ? " " + m.kind : "");
+      el.className = "msg " + (m.kind === "me" ? "me" : "bot") + (m.tone ? " " + m.tone : "");
       el.innerHTML = (m.label ? `<span class="lbl">${esc(m.label)}</span>` : "") + `<p>${esc(m.text)}</p>` +
         (m.cites?.length ? `<details class="src"><summary>Based on ${m.cites.length} checked source${m.cites.length > 1 ? "s" : ""}</summary>${esc(m.cites.join(", "))}</details>` : "");
     }
-    log.appendChild(el); if (m.who === "card") WIRE[m.card]?.(el, m.data); toBottom(); return el;
+    log.appendChild(el); if (m.kind === "card") WIRE[m.card]?.(el, m); toBottom(); return el;
   }
   function push(m) { S.log.push(m); save(); return draw(m); }
-  const me = (text) => push({ who: "me", text });
-  async function bot(text, extra = {}) {
+  const me = (text) => push({ kind: "me", text });
+  const local = (text, tone = "quiet") => push({ kind: "say", text, tone });
+  async function typing(ms) {
     const dots = document.createElement("div");
     dots.className = "msg bot typing"; dots.setAttribute("aria-hidden", "true"); dots.innerHTML = "<i></i><i></i><i></i>";
     log.appendChild(dots); toBottom();
-    await wait(Math.min(850, 260 + text.length * 5));
-    dots.remove();
-    return push({ who: "bot", text, ...extra });
+    await wait(ms); dots.remove();
   }
-  const card = (name, data) => push({ who: "card", card: name, data });
   function chips(list, { wide = false } = {}) {
-    replies.className = "replies" + (wide ? " scroll" : "");
+    replies.className = "replies" + (wide || list.length > 4 ? " scroll" : "");
     replies.innerHTML = list.map((c, i) => `<button class="qr${c.primary ? " primary" : ""}" type="button" data-i="${i}">${esc(c.label)}</button>`).join("");
-    $$(".qr", replies).forEach((b) => (b.onclick = () => { if (busy) return; const c = list[Number(b.dataset.i)]; chips([]); if (c.say !== false) me(c.echo || c.label); c.go(); }));
+    $$(".qr", replies).forEach((b) => (b.onclick = () => { if (!busy) tap(list[Number(b.dataset.i)]); }));
     fitDock();
   }
-  function composerFor(kind, placeholder) {
+  function composerFor(input) {
+    const kind = input?.kind || "text";
+    say.disabled = kind === "none";
     say.setAttribute("inputmode", { age: "numeric", money: "decimal", email: "email" }[kind] || "text");
-    say.setAttribute("autocomplete", kind === "email" ? "email" : kind === "name" ? "name" : "off");
-    say.placeholder = placeholder || "Type here";
+    say.placeholder = input?.placeholder || "Type here";
   }
   let busy = false;
   async function guard(fn) { busy = true; composer.classList.add("busy"); try { await fn(); } finally { busy = false; composer.classList.remove("busy"); } }
+
+  // ---------- one turn: send, then draw replies with a short typing pause, then buttons ----------
+  function send(body) {
+    return guard(async () => {
+      chips([]);
+      try {
+        if (!S.sid) { const r = await api("/sessions?event_id=" + encodeURIComponent(BOOT.event_id), { method: "POST" }); S.sid = r.session_id; save(); }
+        const key = uuid();
+        const out = await api(`/sessions/${S.sid}/turn`, { method: "POST", key, body: { ...body, turn: S.last?.turn ?? null, turn_id: key } });
+        S.last = { turn: out.turn, stage: out.stage, chips: out.chips, input: out.input }; save();
+        for (const m of out.messages) {
+          if (m.kind === "say") await typing(Math.min(850, 260 + (m.text || "").length * 5));
+          push(m);
+        }
+        if (out.messages.some((m) => m.card === "sixty" || m.card === "booked" || m.card === "check")) buzz();
+        show();
+      } catch (e) { await oops(e, () => send(body)); }
+    });
+  }
+  function show() {
+    const L = S.last; if (!L) return;
+    composerFor(L.input);
+    chips(L.chips.map((c) => ({ ...c })));
+    if (L.input?.kind && L.input.kind !== "none" && !L.chips.some((c) => c.primary)) say.focus({ preventScroll: true });
+  }
+  function tap(c) {
+    if (c.client === "samples") return samplePicker();
+    if (c.echo !== false) me(c.label);
+    if (c.client === "share") return shareFamily(c);
+    send({ action: c.id, value: c.value ?? null });
+  }
+  function one(label, go, primary = false) {
+    replies.className = "replies";
+    replies.innerHTML = `<button class="qr${primary ? " primary" : ""}" type="button">${esc(label)}</button>`;
+    replies.querySelector(".qr").onclick = () => { if (!busy) go(); };
+    fitDock();
+  }
   async function oops(err, retry) {
     if (err.status === 404 && /session not found/i.test(err.message)) {     // removed on our side (deleted, or kept past 30 days)
-      await bot("That conversation is no longer on our side, so let's start a fresh one.", { kind: "warn" });
-      return chips([{ label: "Start again", primary: true, say: false, go: () => restart() }]);
+      local("That conversation is no longer on our side, so let's start a fresh one.", "warn");
+      return one("Start again", () => restart(), true);
     }
-    await bot(err.message, { kind: "warn" });
-    if (retry) chips([{ label: "Try again", say: false, go: () => guard(retry) }]);
+    local(err.message, "warn");
+    one("Try again", retry);
   }
 
-  // ---------- the intake: five answers, typed the way people say them ----------
-  const Q = {
-    age: { ask: "How old are you?", kind: "age", ph: "Your age, like 29" },
-    spend: { ask: "Roughly what does your home spend in a month? Rent, EMIs, bills, food, fees, everything.", kind: "money", ph: "Like 45k or 1.2 lakh", period: "spendPeriod" },
-    save: { ask: "And how much do you save or invest in a month? SIPs, EPF, PPF and RDs all count.", kind: "money", ph: "Like 15k", period: "savePeriod" },
-    saved: { ask: "How much have you saved so far, in all? FDs, funds, shares, EPF, PPF. Leave out the home you live in.", kind: "money", ph: "Like 5 lakh" },
-    stop: { ask: "At what age would you like work to become optional?", kind: "age", ph: "Like 55" },
-    equity: { ask: "Last one, and optional: how much of your savings is in shares or equity funds?", kind: "pick" },
-  };
-  const ORDER = ["age", "spend", "save", "saved", "stop", "equity"];
-  const EQUITY = [["hardly_any", "Hardly any"], ["about_a_quarter", "About a quarter"], ["about_half", "About half"], ["most", "Most of it"]];
-  const LABEL = { age: "Your age", spend: "You spend", save: "You save", saved: "Saved so far", stop: "Work optional from", equity: "In shares or equity funds" };
-
-  function quickFor(step) {
-    if (step === "stop") return [45, 50, 55, 60].filter((x) => x > Number(S.a.age)).map((x) => ({ label: String(x), go: () => guard(() => answer(String(x))) }));
-    if (step === "equity") return [...EQUITY.map(([id, t]) => ({ label: t, go: () => guard(() => setEquity(id)) })), { label: "Not sure", go: () => guard(() => setEquity(null)) }];
-    if (step === "saved") return [{ label: "Nothing yet", go: () => guard(() => answer("0")) }];
-    return [];
-  }
-  async function ask(step) {
-    S.step = step; save();
-    const q = Q[step];
-    await bot(q.ask);
-    composerFor(q.kind, q.ph);
-    chips(quickFor(step));
-    if (q.kind !== "pick") say.focus({ preventScroll: true });
-  }
-  async function answer(text) {
-    const step = S.step, q = Q[step];
-    if (q.kind === "age") {
-      const n = readAge(text);
-      const min = step === "stop" ? Math.max(30, Number(S.a.age) + 1) : 18, max = step === "stop" ? 75 : 70;
-      if (n == null) { await notAnAnswer(text, step === "age" ? "Just your age in years, like 29." : "An age, like 55."); return chips(quickFor(step)); }
-      if (n < min || n > max) { await bot(step === "stop" ? `Pick an age between ${min} and 75, please.` : "Hello60 works for ages 18 to 70."); return chips(quickFor(step)); }
-      S.a[step] = String(n); save();
-      if (step === "age") await bot(pick([`${n}, noted.`, `Thanks. ${n} it is.`, `Got it, ${n}.`]));
-      else await bot(`${n}. That's ${n - Number(S.a.age)} years from now.`);
-      return next(step);
-    }
-    if (q.kind === "money") {
-      if (SKIP.test(text.trim())) {               // 7: "no idea" is fine, but these five need a rough number
-        await bot(step === "saved" ? "A rough total is fine, and 0 is fine if there's nothing yet. It only sets the range."
-          : "A rough guess is fine, like 40k. It only sets the range, and you can change it later.");
-        return chips(quickFor(step));
-      }
-      if ((step === "spend" || step === "save") && isIncome(text)) {   // 2: income is not spending or saving
-        await bot(step === "spend"
-          ? "That sounds like your income, thanks. For this I need what your home spends in a month, all in. What's that, roughly?"
-          : `That sounds like your income, thanks. How much of it do you save or invest each month?`);
-        return chips(quickFor(step));
-      }
-      const r = readMoney(text);
-      if (!r) { await notAnAnswer(text, "I didn't catch an amount. Try 45k, 1.5 lakh or dedh lakh."); return chips(quickFor(step)); }
-      if (!r.sure) {
-        S.step = step + ":unit"; save();
-        await bot(`Is that ${inr(r.value * 1e3)} or ${inr(r.value * 1e5)}?`);
-        return chips([{ label: inr(r.value * 1e3), go: () => guard(() => setMoney(step, `${r.text} thousand`, r.value * 1e3, r.period)) },
-          { label: inr(r.value * 1e5), go: () => guard(() => setMoney(step, `${r.text} lakh`, r.value * 1e5, r.period)) }]);
-      }
-      return setMoney(step, r.text, r.value, r.period, r.range);
-    }
-    const low = text.toLowerCase();
-    const hit = EQUITY.find(([, t]) => low.includes(t.toLowerCase().split(" ").pop()));
-    if (hit) return setEquity(hit[0]);
-    if (/not sure|don.?t know|no idea|skip/i.test(text)) return setEquity(null);
-    await notAnAnswer(text, "Tap one of the options, or say not sure.");
-    return chips(quickFor(step));
-  }
-  async function setMoney(step, text, value, period, range = false) {
-    S.step = step; S.a[step] = text;
-    const pkey = Q[step].period;
-    if (pkey) S.a[pkey] = period || "month";
-    save();
-    const per = pkey ? (S.a[pkey] === "year" ? " a year" : " a month") : "";
-    await bot(value === 0 ? (step === "saved" ? "Starting from zero is fine. Everyone starts somewhere." : "Zero, noted.")
-      : range ? `I'll take the middle: ${inr(value)}${per}.` : pick([`${inr(value)}${per}, got it.`, `So ${inr(value)}${per}.`, `Noted: ${inr(value)}${per}.`]));
-    return next(step);
-  }
-  async function setEquity(id) {
-    S.a.equity = id; save();
-    await bot(id ? "Thanks, that sets the range of returns." : "No problem. I'll use a mix that suits your age.");
-    return readBack();
-  }
-  async function notAnAnswer(text, hint) {
-    if (QUESTIONY.test(text) && text.length > 6) {
-      S.pendingQ.push(text); save();
-      return bot(`Good question. I'll answer it right after I show you your Sixty. ${hint}`);
-    }
-    return bot(hint);
-  }
-  async function next(step) {
-    if (S.editing) { S.editing = false; save(); return readBack(); }
-    return ask(ORDER[ORDER.indexOf(step) + 1]);
-  }
-
-  // ---------- read-back, then Sixty ----------
-  async function readBack() {
-    S.step = "readback"; save(); chips([]);
-    try {
-      const sid = await ensureSession();
-      const r = await api(`/sessions/${sid}/answers`, { method: "POST", body: {
-        age: Number(S.a.age), stop_age: Number(S.a.stop), monthly_spend: S.a.spend, monthly_spend_period: S.a.spendPeriod,
-        monthly_saving: S.a.save, monthly_saving_period: S.a.savePeriod, savings_so_far: S.a.saved, equity_chip: S.a.equity } });
-      S.readback = r.read_back; save();
-      const unclear = r.read_back.find((x) => x.needs_confirm);
-      if (unclear) {
-        S.editing = true; save();
-        await bot(unclear.text);
-        return ask({ monthly_spend: "spend", monthly_saving: "save", savings_so_far: "saved" }[unclear.field]);
-      }
-      await bot("Here's what I heard. Is this right?");
-      card("readback", { rows: rbRows() });
-      readbackChips();
-    } catch (e) {
-      if (e.status === 404) { S.sid = null; save(); }
-      await oops(e, readBack);
-    }
-  }
-  const readbackChips = () => chips([{ label: "That's right", primary: true, go: () => guard(confirm) }, { label: "Change something", go: () => guard(changeMenu) }]);
-  function rbRows() {
-    const amount = (f) => { const x = S.readback.find((r) => r.field === f); return x ? inr(x.rupees_monthly ?? x.rupees) + (x.rupees_monthly != null ? " a month" : "") : ""; };
-    return [[LABEL.age, S.a.age], [LABEL.spend, amount("monthly_spend")], [LABEL.save, amount("monthly_saving")],
-      [LABEL.saved, amount("savings_so_far")], [LABEL.stop, S.a.stop], [LABEL.equity, (EQUITY.find(([id]) => id === S.a.equity) || [0, "Not sure"])[1]]];
-  }
-  async function changeMenu() {
-    await bot("Which one?");
-    chips(ORDER.map((k) => ({ label: LABEL[k], go: () => { S.editing = true; save(); guard(() => ask(k)); } })), { wide: true });
-  }
-  async function confirm() {
-    try {
-      S.sixty = await api(`/sessions/${S.sid}/confirm`, { method: "POST" }); save(); buzz();
-      await bot("Here's your Sixty: you, at 60.");
-      card("sixty", { sx: S.sixty, name: null, id: S.log.length });
-      await talkBack(S.sixty);
-      await answerPending();
-      await offerCoach();
-    } catch (e) { await oops(e, confirm); }
-  }
-  const ageWord = (x) => (x == null ? "after 75" : String(x));
-  async function talkBack(sx) {
-    const e = sx.freedom_earliest, l = sx.freedom_latest, goal = sx.stop_age;
-    if (e == null) await bot(`At today's saving, work becomes optional only after 75, even if markets do well. Your goal is ${goal}.`);
-    else if (e === l) await bot(`Work becomes optional at ${e}, whether markets do well or poorly. Your goal is ${goal}.`);
-    else await bot(`If markets do well, work becomes optional at ${e}; if they do poorly, ${ageWord(l)}. Your goal is ${goal}.`);
-    if (sx.gap_today > 0 && sx.extra_monthly > 0) {
-      if (sx.hand_off) await bot(`With ${goal - sx.age} years to go, saving more each month can't close this on its own. That's worth a calm conversation with ${first}, who can go through every option with you.`);
-      else await bot(`To make it ${goal}, you'd need to save about ${words(roundish(sx.extra_monthly))} more a month. ${first} can walk you through the choices.`);
-    }
-    const se = sx.freedom_step_up_earliest, sl = sx.freedom_step_up_latest;
-    if (se != null && (e == null || se < e)) await bot(`One lever: if your saving rises 10% a year as your pay grows, that moves to ${se === sl ? se : `${se} to ${ageWord(sl)}`}. Flip the switch on the card to see it.`);
-  }
-  async function answerPending() {
-    while (S.pendingQ.length) {
-      const q = S.pendingQ.shift(); save();
-      await bot(`You asked earlier: "${q}"`);
-      await askQuestion(q, null);
-    }
-  }
-
-  // ---------- the discovery coach ----------
-  async function offerCoach() {
-    S.step = "coach-offer"; save();
-    await bot(`Can I ask you up to three short questions, so ${first} can prepare? Skip any of them.`);
-    coachOfferChips();
-  }
-  const coachOfferChips = () => chips([{ label: "Sure", primary: true, go: () => guard(coachNext) }, { label: "Not now", go: () => guard(() => menu()) }]);
-  async function showCoach(q) {
-    S.coach = q; S.step = "coach"; save();
-    if (q.reflect) await bot(q.reflect);
-    await bot(q.text, { label: `Question ${q.turn} of ${q.max_turns}` });
-    composerFor("text", "A sentence or two is plenty");
-    chips([{ label: "Skip this one", go: () => guard(() => coachAnswer(null)) }]);
-    say.focus({ preventScroll: true });
-  }
-  async function coachDone(reflect) {
-    S.coachDone = true; S.coach = null; save();
-    await bot(reflect && reflect !== "Thank you." ? reflect : `Thank you. ${first} will read this before you talk.`);
-    return menu();
-  }
-  async function coachNext() {
-    try {
-      const q = await api(`/sessions/${S.sid}/next-question`);
-      return q.done ? coachDone(q.reflect) : showCoach(q);
-    } catch (e) { await oops(e, coachNext); }
-  }
-  async function coachAnswer(text) {
-    try {
-      const body = text ? { question_id: S.coach.question_id, answer: text } : { question_id: S.coach.question_id, skip: true };
-      const q = await api(`/sessions/${S.sid}/discovery`, { method: "POST", body });
-      return q.done ? coachDone(q.reflect) : showCoach(q);
-    } catch (e) { await oops(e, () => coachAnswer(text)); }
-  }
-
-  // ---------- after the result: questions, money check, booking ----------
-  async function menu(quiet = false) {
-    S.step = "free"; save();
-    if (!quiet) await bot("Ask me anything about your money, or pick one below.");
-    composerFor("text", "Ask a question");
-    const list = [{ label: "Common questions", say: false, go: () => guard(topics) }];
-    if (!S.checked) list.push({ label: `${BOOT.check_name} (2 min)`, go: () => guard(startCheck) });
-    list.push(S.booked ? { label: "My booking", go: () => guard(async () => { card("booked", S.booked); menu(true); }) }
-      : { label: `Book a free call with ${first}`, primary: true, go: () => guard(startBooking) });
-    if (S.sixty) list.push({ label: "Share with family", say: false, go: () => guard(shareFamily) });
-    chips(list);
-  }
-  // ---------- share with family: money decisions are usually made together ----------
-  function shareText() {
-    const a = S.sixty.sixty_a, goal = S.sixty.stop_age;
-    const link = location.origin + "/e/" + encodeURIComponent(BOOT.event_id);
-    return `I tried Hello60 at ${first}'s money talk. If I keep saving as I do now, at 60 I may have about ${words(roundish(a.low))} to ${words(roundish(a.high))} in today's money. I'd like the choice to stop work at ${goal}. Can we look at it together? Try yours: ${link}`;
-  }
-  async function shareFamily() {
-    const text = shareText();
-    // the share sheet must open inside the tap itself, so it starts before any message is drawn
-    const shared = navigator.share ? navigator.share({ text }).then(() => true, () => false) : Promise.resolve(false);
-    await bot("Here's a message you can send. It has your range and goal, nothing else. You choose who sees it.");
-    push({ who: "bot", text, kind: "quiet" });
-    if (await shared) return menu(true);
-    chips([
-      { label: "Send on WhatsApp", primary: true, say: false, go: () => { window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener"); menu(true); } },
-      { label: "Copy the message", say: false, go: async () => { try { await navigator.clipboard.writeText(text); await bot("Copied.", { kind: "quiet" }); } catch { await bot("Press and hold the message above to copy it.", { kind: "quiet" }); } menu(true); } },
-      { label: "Back", say: false, go: () => menu(true) },
-    ]);
-  }
-
-  async function topics() {
-    await bot("People often ask these:");
-    chips([...BOOT.topics.map((t) => ({ label: t.title, go: () => guard(() => askQuestion(t.title, t.id)) })), { label: "Back", say: false, go: () => menu(true) }], { wide: true });
-  }
-  async function askQuestion(text, topic) {
-    try {
-      const r = await api(`/sessions/${S.sid}/question`, { method: "POST", body: { text, topic_hint: topic || null } });
-      S.asked += 1; save();
-      if (r.general) await bot(r.general.text, { cites: r.general.cites });
-      if (r.yours) await bot(r.yours.text, { label: "For you", cites: r.yours.cites, kind: "yours" });
-      if (r.adviser) await bot(r.adviser.text, { label: `Worth asking ${first}`, kind: "host" });
-      buzz();
-    } catch (e) { await bot(e.message, { kind: "warn" }); }
-    if (S.step === "free") menu(true);
-  }
-
-  const MC = [
-    { id: "liquid_cash", q: "How much cash can you reach within a week? Savings account, FDs and liquid funds.", kind: "money", ph: "Like 2 lakh" },
-    { id: "emis", q: "What do your EMIs add up to each month?", kind: "money", ph: "Like 18k", quick: [["None", "0"]] },
-    { id: "monthly_income", q: "And your take-home pay a month, after tax?", kind: "money", ph: "Like 1.2 lakh" },
-    { id: "income_type", q: "Is that a fixed salary, variable pay, or your own work?", kind: "pick", opts: [["salaried", "Fixed salary"], ["variable", "Variable pay"], ["self_employed", "Own work"]] },
-    { id: "term_cover", q: "How much term life cover do you have? Pure term only, not endowment or ULIP.", kind: "money", ph: "Like 1 crore", quick: [["None", "0"]] },
-    { id: "health_own", q: "Health cover you bought yourself?", kind: "money", ph: "Like 10 lakh", quick: [["None", "0"]] },
-    { id: "health_employer", q: "And health cover from work?", kind: "money", ph: "Like 5 lakh", quick: [["None", "0"], ["5 lakh", "5 lakh"]] },
-    { id: "dependants", q: "How many people depend on your income?", kind: "pick", opts: [["0", "None"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4 or more"]] },
-    { id: "household", q: "Which fits your home?", kind: "pick", opts: [["single", "Just me"], ["dual_income", "Two earners"], ["sole_earner", "I earn alone"], ["single_parent", "Single parent"]] },
-    { id: "city", q: "Which city do you live in? It sets the health cover suggestion.", kind: "text", ph: "Like Ludhiana" },
-  ];
-  async function startCheck() {
-    S.mc = {}; S.mcAt = 0; save();
-    await bot(`${MC.length} quick questions on cash, cover and family. Skip any; where I don't know something, I'll say so rather than guess.`);
-    return mcAsk();
-  }
-  function mcChips() {
-    const f = MC[S.mcAt], list = [];
-    (f.opts || []).forEach(([v, t]) => list.push({ label: t, go: () => guard(() => mcSet(v)) }));
-    (f.quick || []).forEach(([t, v]) => list.push({ label: t, go: () => guard(() => mcSet(v)) }));
-    list.push({ label: "Skip", go: () => guard(() => mcSet(undefined)) });
-    if (S.mcAt >= 2) list.push({ label: "That's enough", go: () => guard(mcSubmit) });
-    chips(list, { wide: list.length > 4 });
-  }
-  async function mcAsk() {
-    const f = MC[S.mcAt]; S.step = "mc"; save();
-    await bot(f.q, { label: `${S.mcAt + 1} of ${MC.length}` });
-    composerFor(f.kind === "money" ? "money" : "text", f.ph || "Type or tap");
-    mcChips();
-    if (f.kind === "money") say.focus({ preventScroll: true });
-  }
-  async function mcType(text) {
-    const f = MC[S.mcAt];
-    if (SKIP.test(text.trim())) return mcSet(undefined);                      // 7: typed skip stays unknown
-    if (f.kind === "text") return mcSet(text.trim().slice(0, 40));
-    if (f.kind === "money") {
-      const r = readMoney(text);
-      if (!r) { await bot("An amount please, like 2 lakh, or tap Skip."); return mcChips(); }
-      if (!r.sure) { await bot(`Is that ${inr(r.value * 1e3)} or ${inr(r.value * 1e5)}? Type it with k or lakh, please.`); return mcChips(); }
-      return mcSet(r.text);
-    }
-    const hit = f.opts.find(([v, t]) => t.toLowerCase() === text.toLowerCase() || v === text.trim());
-    if (hit) return mcSet(hit[0]);
-    await bot("Tap one of the options, or Skip."); return mcChips();
-  }
-  async function mcSet(value) {
-    if (value !== undefined) S.mc[MC[S.mcAt].id] = value;
-    S.mcAt += 1; save();
-    return S.mcAt < MC.length ? mcAsk() : mcSubmit();
-  }
-  async function mcSubmit() {
-    chips([]);
-    const b = {};                                   // 1: only what they told us; a skipped answer stays unknown
-    for (const k of ["liquid_cash", "emis", "monthly_income", "term_cover", "health_own", "health_employer"]) if (S.mc[k] !== undefined) b[k] = String(S.mc[k]);
-    if (S.mc.income_type) b.income_type = S.mc.income_type;
-    if (S.mc.dependants !== undefined) b.dependants = Number(S.mc.dependants);
-    if (S.mc.household) b.household = S.mc.household;
-    if (S.mc.city) b.city = S.mc.city;
-    try {
-      const r = await api(`/sessions/${S.sid}/second-look`, { method: "POST", body: b });
-      S.checked = true; save(); buzz();
-      await bot(`Here's your ${BOOT.check_name.toLowerCase()}. ${first} sees this list before your call.`);
-      card("check", { items: r.items });
-      menu(true);
-    } catch (e) { await oops(e, mcSubmit); }
+  // ---------- share with family: the share sheet must open inside the tap itself ----------
+  function shareFamily(c) {
+    const text = `${c.value} Try yours: ${location.origin}/e/${encodeURIComponent(BOOT.event_id)}`;
+    const opened = navigator.share ? navigator.share({ text }).then(() => true, () => false) : Promise.resolve(false);
+    send({ action: "share" }).then(async () => {
+      if (await opened) return;
+      chips([{ label: "Send on WhatsApp", primary: true }, { label: "Copy the message" }, ...S.last.chips]);
+      const [wa, cp] = $$(".qr", replies);
+      wa.onclick = () => { window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener"); show(); };
+      cp.onclick = async () => { try { await navigator.clipboard.writeText(text); local("Copied."); } catch { local("Press and hold the message above to copy it."); } show(); };
+    });
   }
 
   // ---------- booking ----------
@@ -510,111 +243,6 @@
   const fmt = (d, o) => new Intl.DateTimeFormat("en-IN", { ...o, ...tz }).format(d);
   const fmtTime = (d) => fmt(d, { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
   const fmtSlot = (iso) => { const d = new Date(iso); return `${fmt(d, { weekday: "short", day: "numeric", month: "short" })}, ${fmtTime(d)}`; };
-  async function startBooking() {
-    try {
-      const r = await api("/slots");
-      if (!r.slots.length) { await bot(`${first} has no free times this week. I can have ${first} email you instead.`); return emailOnly(); }
-      S.step = "book-slot"; save();
-      await bot(`Here are ${first}'s free times. ${first} reads your answers before you talk, so the call starts where you are.`);
-      card("slots", { slots: r.slots, minutes: r.slot_minutes });
-      chips([{ label: "Just email me my numbers", go: () => guard(emailOnly) }, { label: "Not now", go: () => guard(() => menu(true)) }]);
-    } catch (e) { await oops(e, startBooking); }
-  }
-  async function slotPicked(iso) {
-    S.book = { slot: iso }; S.step = "book-mode"; save(); chips([]);
-    me(fmtSlot(iso));
-    await bot("Phone, video or in person?");
-    modeChips();
-  }
-  const modeChips = () => chips([["call", "Phone"], ["video", "Video"], ["in_person", "In person"]].map(([v, t]) => ({ label: t, go: () => guard(async () => { S.book.mode = v; save(); await askName(); }) })));
-  async function askName() {
-    S.step = "book-name"; save();
-    await bot("Your name, please?");
-    composerFor("name", "Your name"); say.focus({ preventScroll: true });
-  }
-  async function askEmail(mode) {
-    S.step = mode === "book" ? "book-email" : "email-only"; save();
-    await bot(mode === "book" ? "And your email, for the confirmation?" : "Your email?");
-    composerFor("email", "you@example.com"); say.focus({ preventScroll: true });
-  }
-  async function emailOnly() { await bot(`Fine. ${first} will check your numbers and email them to you. No call needed.`); return askEmail("email"); }
-  function consentCard(mode) { S.step = "consent"; save(); composerFor("text", "Type here"); card("consent", { mode, slot: S.book.slot }); }
-  async function book() {
-    try {
-      await api(`/sessions/${S.sid}/booking`, { method: "POST", body: { slot_iso: S.book.slot, mode: S.book.mode || "call", name: S.book.name, email: S.book.email, consent: true } });
-      S.booked = { slot: S.book.slot, mode: S.book.mode || "call" }; save(); buzz();
-      card("booked", S.booked);
-      await bot(`A confirmation is on its way to ${S.book.email}. Nothing changes unless you decide it should.`);
-      menu(true);
-    } catch (e) {
-      if (e.status === 409) { await bot("That time was just taken. Here are the times still free."); return startBooking(); }
-      await oops(e, book);
-    }
-  }
-  async function sendEmailOnly() {
-    try {
-      await api(`/sessions/${S.sid}/email`, { method: "POST", body: { email: S.book.email, consent: true } });
-      buzz(); await bot(`Done. ${first} will check your numbers and email them to ${S.book.email}.`); menu(true);
-    } catch (e) { await oops(e, sendEmailOnly); }
-  }
-
-  // ---------- what typing means at each step ----------
-  async function correct(c) {
-    const { field } = c;
-    if (field === "age" || field === "stop") {
-      const n = readAge(c.raw);
-      if (field === "stop" && n <= Number(S.a.age)) return bot(`Your stop age needs to be after ${S.a.age}.`);
-      S.a[field] = String(n);
-    } else {
-      const r = readMoney(c.raw);
-      if (!r.sure) { await bot(`Is that ${inr(r.value * 1e3)} or ${inr(r.value * 1e5)}? Type it with k or lakh, please.`); return; }
-      S.a[field] = r.text; if (Q[field].period) S.a[Q[field].period] = r.period || "month";
-    }
-    save();
-    await bot(`Updated: ${LABEL[field].toLowerCase()} ${field === "age" || field === "stop" ? S.a[field] : S.a[field].replace(/^(\d)/, "₹$1")}.`);
-    if (S.sixty) { S.editing = false; return readBack(); }        // after the result: work it out again
-    if (Q[S.step.split(":")[0]]) return ask(S.step.split(":")[0]);
-  }
-
-  async function handle(text) {
-    me(text); chips([]);
-    await guard(async () => {
-      const st = S.step;
-      const fix = !st.startsWith("book") && st !== "consent" && st !== "mc" ? readCorrection(text) : null;
-      if (fix && (S.a[fix.field] || S.sixty)) return correct(fix);      // 7: "actually I spend 60k"
-      if (st.endsWith(":unit")) { S.step = st.split(":")[0]; save(); return answer(text); }
-      if (Q[st]) return answer(text);
-      if (st === "intro") return startIntake();
-      if (st === "readback") {
-        if (QUESTIONY.test(text)) { S.pendingQ.push(text); save(); await bot("I'll answer that right after your Sixty. Is the summary above right?"); }
-        else await bot("Tap That's right, or Change something.");
-        return readbackChips();
-      }
-      if (st === "coach-offer") return /^(no|not now|later|skip|nahi)/i.test(text) ? menu() : coachNext();
-      if (st === "coach") {
-        if (QUESTIONY.test(text) && S.coach) {     // 3: a question, not an answer: answer it, then ask again
-          await askQuestion(text, null, { quiet: true });
-          await bot("Back to my question, if that's all right:");
-          return showCoach({ ...S.coach, reflect: null });
-        }
-        return coachAnswer(text);
-      }
-      if (st === "mc") return mcType(text);
-      if (st === "book-name") { if (text.length < 2) return bot("Your name, please?"); S.book.name = text.slice(0, 80); save(); return askEmail("book"); }
-      if (st === "book-email" || st === "email-only") {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return bot("That doesn't look like an email. Try again?");
-        S.book.email = text; save(); return consentCard(st === "book-email" ? "book" : "email");
-      }
-      if (st === "book-mode") { await bot("Phone, video or in person?"); return modeChips(); }
-      if (st === "book-slot" || st === "consent") return bot("Pick from the card above. I'll take your question right after.");
-      return askQuestion(text, null);           // after the result: their own question
-    });
-  }
-  async function startIntake() {
-    await bot("Great. Type your answers the way you'd say them. I'll read them back before working anything out.");
-    return ask("age");
-  }
-
   // ---------- cards ----------
   const amt = (n) => `<span class="amt">${words(n).replace(/ (lakh|crore)$/, " <small>$1</small>")}</span>`;
   function strip(sx, stepUp) {
@@ -661,15 +289,21 @@
         ${days.map((g, i) => `<div class="times" data-times="${i}"${i ? " hidden" : ""} role="group" aria-label="Time, India time">${g.s.map((s) => `<button class="chip" type="button" data-slot="${esc(s)}">${fmtTime(new Date(s))}</button>`).join("")}</div>`).join("")}
         <p class="soft small">India time, ${d.minutes} minutes each.</p></div>`;
     },
-    consent: (d) => `<div class="card"><h2>${d.mode === "book" ? "One last thing" : "Before I save your email"}</h2>
-      <label class="consent"><input type="checkbox" data-act="consent"><span>${esc(BOOT.consent)}</span></label>
-      <button class="btn" type="button" data-act="go" disabled>${d.mode === "book" ? `Book ${esc(fmtSlot(d.slot))}` : "Email me my numbers"}</button></div>`,
+    contact: (d) => `<div class="card"><h2>${d.mode === "book" ? "One last thing" : "Where should I send them?"}</h2>
+      <form class="contact" data-act="form" novalidate>
+        ${d.mode === "book" ? `<label class="field"><span>Your name</span><input name="name" autocomplete="name" maxlength="80" required></label>` : ""}
+        <label class="field"><span>Your email</span><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" required></label>
+        <label class="consent"><input type="checkbox" name="consent"><span>${esc(BOOT.consent)}</span></label>
+        <button class="btn" type="submit" disabled>${d.mode === "book" ? `Book ${esc(fmtSlot(d.slot))}` : "Email me my numbers"}</button>
+        <p class="soft small">Your name and email go only to ${esc(first)}, never into this chat.</p>
+      </form></div>`,
     booked: (d) => `<div class="card booked"><h2>You're booked</h2><p class="when">${esc(fmtSlot(d.slot))}</p>
       <p>${esc({ call: "Phone call", video: "Video call", in_person: "In person" }[d.mode] || "Call")} with ${esc(host)}, ${esc(BOOT.host_label)}.</p>
-      <a class="btn line" href="/sessions/${encodeURIComponent(S.sid)}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
+      <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
   };
   const WIRE = {
-    sixty: (el, d) => {
+    sixty: (el, m) => {
+      const d = m.data;
       el.querySelector("[data-act=stepup]").onclick = () => {
         d.stepUp = !d.stepUp; save();
         const tmp = document.createElement("div"); tmp.innerHTML = CARDS.sixty(d); applyCss(tmp);
@@ -695,16 +329,27 @@
         $$("[data-times]", el).forEach((t) => (t.hidden = t.dataset.times !== b.dataset.day));
       }));
       $$("[data-slot]", el).forEach((b) => (b.onclick = () => {
-        if (busy || S.step !== "book-slot") return;
+        if (busy || S.last?.stage !== "book_slot") return;
         $$("[data-slot]", el).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-        guard(() => slotPicked(b.dataset.slot));
+        me(fmtSlot(b.dataset.slot)); send({ action: "slot", value: b.dataset.slot });
       }));
     },
-    consent: (el, d) => {
-      const box = el.querySelector("[data-act=consent]"), go = el.querySelector("[data-act=go]");
-      if (S.step !== "consent") { box.disabled = true; go.remove(); return; }
-      box.onchange = () => (go.disabled = !box.checked);
-      go.onclick = () => { if (busy) return; go.disabled = true; box.disabled = true; guard(d.mode === "book" ? book : sendEmailOnly); };
+    contact: (el) => {
+      const form = el.querySelector("[data-act=form]");
+      const live = () => ["book_contact", "email_contact"].includes(S.last?.stage) && el === log.lastElementChild;
+      if (!live()) { form.querySelectorAll("input, button").forEach((x) => (x.disabled = true)); return; }
+      const go = form.querySelector("button"), box = form.querySelector("[name=consent]");
+      form.oninput = () => (go.disabled = !box.checked);
+      form.onsubmit = (e) => {
+        e.preventDefault(); if (busy || !box.checked) return;
+        const data = new FormData(form);
+        const contact = { name: data.get("name") || null, email: String(data.get("email") || "").trim(), consent: box.checked };
+        form.querySelectorAll("input, button").forEach((x) => (x.disabled = true));
+        send({ action: "contact", contact }).then(() => {
+          if (S.last?.stage === "book_contact" || S.last?.stage === "email_contact") return form.querySelectorAll("input, button").forEach((x) => (x.disabled = false));
+          form.outerHTML = `<p class="soft">Sent to ${esc(first)}. Your details aren't kept in this chat.</p>`;   // nothing typed stays on screen
+        });
+      };
     },
   };
 
@@ -721,21 +366,15 @@
     if (sheet.hidden) openSheet("Pick a sample person", "");
     fillSheet("Pick a sample person", `<p class="soft">Made-up people with made-up numbers, for trying Hello60.</p>` +
       BOOT.samples.map((p) => `<button class="go" type="button" data-sample="${esc(p.id)}"><b>${esc(p.name)}</b><span>${esc(p.about)}</span></button>`).join(""));
-    $$("[data-sample]", sheet).forEach((b) => (b.onclick = () => { closeSheet(); guard(() => runSample(b.dataset.sample)); }));
+    $$("[data-sample]", sheet).forEach((b) => (b.onclick = () => { closeSheet(); runSample(b.dataset.sample); }));
   }
   async function runSample(id) {
     restart(true);
     try {
       const r = await api("/sessions/demo/" + encodeURIComponent(id), { method: "POST" });
-      const sx = await api(`/sessions/${r.session_id}/confirm`, { method: "POST" });
-      Object.assign(S, { sid: r.session_id, sixty: sx, sample: r.persona, step: "free" }); save();
-      await bot(`Here's a sample person: ${r.persona}. Their numbers are made up.`);
-      card("sixty", { sx, name: r.persona.split(" ")[0], id: S.log.length });
-      await talkBack(sx);
-      me(r.question);
-      await askQuestion(r.question, null);
-      await offerCoach();
-    } catch (e) { await oops(e); }
+      S.sid = r.session_id; save();
+      await send({ action: "sample_start" });
+    } catch (e) { await oops(e, () => runSample(id)); }
   }
   function confirmDelete() {
     fillSheet("Delete your answers?", `<p>This removes your answers and anything you asked from ${esc(first)}'s list. It can't be undone.</p><button class="btn" type="button" id="del-yes">Delete my answers</button>`);
@@ -744,7 +383,7 @@
       closeSheet(); restart(); live.textContent = "Your answers are deleted.";
     };
   }
-  function restart(silent = false) { S = fresh(); save(); log.innerHTML = ""; chips([]); if (!silent) greet(); }
+  function restart(silent = false) { S = fresh(); save(); log.innerHTML = ""; chips([]); composerFor(null); if (!silent) send({ action: "hello" }); }
 
   // ---------- bottom sheet ----------
   let lastFocus = null;
@@ -777,30 +416,13 @@
   addEventListener("offline", () => (offline.hidden = false));
   addEventListener("online", () => (offline.hidden = true));
 
-  // ---------- start or resume ----------
-  const introChips = () => chips([{ label: "Let's start", primary: true, go: () => guard(startIntake) }, { label: "Try a sample person", say: false, go: samplePicker }]);
-  async function greet() {
-    S.step = "intro"; save();
-    await bot(`Hi, I'm Hello60, here for ${host}'s talk. I'll ask you five quick things and show you Sixty: you, at 60. No sign-up.`);
-    await bot(`${BOOT.disclaimers[0]} ${BOOT.disclaimers[1].split(". ")[0]}. I'm an AI tool, and ${first} checks anything emailed to you. ${BOOT.consent} Typing your answers means you agree to that.`, { kind: "quiet" });
-    composerFor("text", "Type here");
-    introChips();
-  }
-  function resume() {
+  // ---------- start, or carry on where they left off ----------
+  if (S.log.length && S.sid) {
     S.log.forEach(draw);
     $$(".strip.draw", log).forEach((x) => x.classList.remove("draw"));
-    const st = S.step.split(":")[0];
-    if (Q[st]) { composerFor(Q[st].kind, Q[st].ph); return chips(quickFor(st)); }
-    if (st === "intro") return introChips();
-    if (st === "readback") return readbackChips();
-    if (st === "coach-offer") return coachOfferChips();
-    if (st === "coach") { composerFor("text", "A sentence or two is plenty"); return chips([{ label: "Skip this one", go: () => guard(() => coachAnswer(null)) }]); }
-    if (st === "mc") { composerFor(MC[S.mcAt].kind === "money" ? "money" : "text", MC[S.mcAt].ph); return mcChips(); }
-    if (st === "book-mode") return modeChips();
-    if (st === "book-name") return composerFor("name", "Your name");
-    if (st === "book-email" || st === "email-only") return composerFor("email", "you@example.com");
-    if (st === "book-slot" || st === "consent") return;
-    return menu(true);
+    show();
+    send({ action: "resume" });          // the server's buttons for where the conversation is now
+  } else {
+    S = fresh(); save(); send({ action: "hello" });
   }
-  if (S.log.length) resume(); else greet();
 })();
