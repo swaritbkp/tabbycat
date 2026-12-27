@@ -31,7 +31,33 @@
   }
   const readAge = (raw) => { const m = String(raw).match(/(?<!\d)(\d{2})(?!\d)/); return m ? Number(m[1]) : null; };
 
-  const api = { readMoney, readAge, QUESTIONY };
+  // "I don't know" in its many forms: the answer stays unknown, nothing is assumed.
+  const SKIP = /^(skip|pass|no idea|not sure|don'?t know|dont know|dunno|idk|pata nahi|nahi pata|maloom nahi|-|\?)[.!]?$/i;
+  // Income, not spending or saving: CTC, salary, "I earn", take-home, LPA, kamata hoon, tankhwah.
+  const INCOME = /\b(ctc|salary|earn|earns|earning|income|package|lpa|take ?home|in hand|in-hand|kamata|kamati|kamate|kamai|tankhwah|tankha|pagaar)\b/i;
+  const isIncome = (raw) => INCOME.test(String(raw || ""));
+  // A correction typed at any point: "actually I spend 60k", "sorry, I'm 32", "I meant 25k saving".
+  const CORRECTION = /\b(actually|sorry|correction|i meant|i mean|no wait|wait,? no|galti|change( my)?)\b/i;
+  const FIELDS = [
+    ["saved", /\b(saved|savings so far|total savings|so far|jama|accumulated)\b/i],
+    ["save", /\b(save|saving|savings|invest|investing|sip|bachat|bachata|bachati)\b/i],
+    ["spend", /\b(spend|spending|spends|expenses?|kharcha|kharch|budget)\b/i],
+    ["stop", /\b(retire|retirement|stop( working)?|optional|quit)\b/i],
+    ["age", /\b(i'?m|i am|age|umar|years old)\b/i],
+  ];
+  /** {field, raw} for a correction, or null. Money fields need an amount, ages need two digits. */
+  function readCorrection(raw) {
+    const t = String(raw || "");
+    if (!CORRECTION.test(t)) return null;
+    for (const [field, re] of FIELDS) {
+      if (!re.test(t)) continue;
+      if ((field === "age" || field === "stop") ? readAge(t) == null : !readMoney(t)) continue;
+      return { field, raw: t };
+    }
+    return null;
+  }
+
+  const api = { readMoney, readAge, QUESTIONY, SKIP, isIncome, readCorrection };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Hello60Parse = api;
 })(typeof window !== "undefined" ? window : globalThis);

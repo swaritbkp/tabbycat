@@ -91,7 +91,11 @@ def build(p: calc.Person) -> list[LookItem]:
           ["SAVINGS_ALONE", "R-ALREADY-FREE"])
     else:
         g = calc.gap_to_goal(p)
-        if g["gap"] > 0:
+        if calc.needs_hand_off(p):
+            ask.append(LookItem(list="ask", cites=["GAP", "R-ADVISER-ONLY"],
+                                text=f"Reaching age {p.stop_age} needs more than saving can do on its own. That's worth a "
+                                     f"calm conversation with {host}, who can go through every option with you."))
+        elif g["gap"] > 0:
             rv(f"At this pace there may be a gap of about {words_inr(g['gap_today'])} in today's rupees at age "
                f"{p.stop_age}; about {words_inr(g['extra_monthly'])} more a month would close it.",
                ["GAP", "R-GAP-METHOD"])

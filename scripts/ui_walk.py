@@ -48,6 +48,8 @@ async def main():
         await bot_says("five quick things")
         await tap("Let's start"); await bot_says("How old are you?")
         await type_("I'm 26"); await bot_says("spend in a month")
+        await type_("my CTC is 18 lakh"); await bot_says("sounds like your income")                 # income is not spend
+        await type_("no idea"); await bot_says("A rough guess is fine")                             # typed skip
         await type_("about 45k a month"); await bot_says("save or invest")
         await type_("what is a good SIP amount?"); await bot_says("right after I show you")      # a question mid-way is kept
         await type_("30"); await bot_says("₹30,000 or")
@@ -62,6 +64,7 @@ async def main():
         await pg.click("[data-act=stepup]")
         await tap("Sure"); await pg.wait_for_selector(".lbl")
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
+        await type_("Should I put my bonus in an FD?"); await bot_says("Back to my question", timeout=10000)  # answered, then asked again
         await type_("I want to retire early and travel"); await bot_says('You said "', timeout=10000)   # follows their words
         await tap("Skip this one"); await pg.wait_for_timeout(1500)
         if await pg.locator(".qr", has_text="Skip this one").count():
@@ -70,7 +73,10 @@ async def main():
         await type_("Should I prepay my home loan?"); await pg.wait_for_selector(".bot.host", timeout=10000)
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
         await shot("c3-answers")
-        await tap("Money check"); await bot_says("Nine quick questions")
+        await type_("actually I spend 50k"); await bot_says("Updated: you spend", timeout=10000)      # a correction
+        await bot_says("Is this right?", timeout=10000); await tap("That's right")
+        await bot_says("Can I ask you up to three", timeout=15000); await tap("Not now")
+        await tap("Money check"); await bot_says("quick questions on cash")
         await type_("2 lakh"); await bot_says("EMIs")
         await tap("None"); await bot_says("take-home")
         await type_("90k"); await bot_says("fixed salary")

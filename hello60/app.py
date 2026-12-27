@@ -205,6 +205,7 @@ def confirm(session_id: str):
                     freedom_step_up_earliest=r["freedom_step_up"]["high"],
                     freedom_step_up_latest=r["freedom_step_up"]["low"], freedom_step_up_mid=r["freedom_step_up"]["mid"],
                     age=s.person.age, stop_age=s.person.stop_age, gap_today=r["gap"]["gap_today"], extra_monthly=r["gap"]["extra_monthly"],
+                    hand_off=calc.needs_hand_off(s.person),
                     sixty_after_tax=rng(calc.sixty_after_tax(s.person)) if settings.AFTER_TAX else None,
                     caveat=CAVEAT + " " + calc.assumptions_summary(s.person))
 
@@ -249,6 +250,20 @@ def discovery(session_id: str, body: DiscoveryIn):
     nq = coach.next_question(s)
     if nq["done"] or nq["question_id"] != body.question_id:
         raise HTTPException(409, "answer the current question; GET next-question for it")
+    if body.answer and not body.skip and coach.is_question(body.answer):
+        # They asked something instead of answering: never "thank you, that helps". Save it for the host,
+        # say so, and ask the same coach question again. (The phone also answers it first where it can.)
+        with step("coach_question_saved"):
+            text = redact_pii(body.answer.strip()[:500])
+            if not looks_like_injection(text):
+                coach.notice(s, text)
+                s.questions.append({"text": text, "topic": None, "yours": None, "during": "coach"})
+                REPO.save(s)
+            host = settings.active_profile()["host_noun"]
+            again = coach.next_question(s)
+            again["reflect"] = (f"Achha sawaal. Maine yeh {host} ke liye save kar liya hai." if s.lang == "hinglish"
+                                else f"Good question. I've saved it for {host}, who will answer it.")
+            return again
     with step("coach_record", question_id=body.question_id, skipped=body.skip):
         coach.record(s, body.question_id, body.answer, body.skip)
         REPO.save(s)

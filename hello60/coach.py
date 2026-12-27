@@ -50,6 +50,17 @@ HINGLISH = frozenset(["hai", "hain", "kya", "kaise", "kitna", "kitne", "kitni", 
 QUOTE_WORDS = 8
 
 
+# A "?" anywhere, or an opening word that only starts a question. "What", "when" and "how" are left out on purpose:
+# answers often start with them ("When I retire, I want...").
+QUESTION = re.compile(r"\?|^(should|can|could|is|are|do|does|will|would|which|kya|kaise|kitna|kitne|kab|kyun|kaun)\b",
+                      re.IGNORECASE)
+
+
+def is_question(text: str) -> bool:
+    """True when they asked something rather than answered."""
+    return bool(QUESTION.search(text.strip()))
+
+
 def is_hinglish(text: str) -> bool:
     words = re.findall(r"[a-z]+", text.lower())
     return sum(w in HINGLISH for w in words) >= 2 and not re.search(r"[\u0900-\u097f]", text)

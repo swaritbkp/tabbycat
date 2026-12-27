@@ -72,7 +72,10 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
 
     if topic == "sip_enough":
         g = calc.gap_to_goal(p)
-        if g["gap"] > 0:
+        if calc.needs_hand_off(p):
+            txt = (f"With {p.stop_age - p.age} years to go, saving more each month can't close the gap on its own. "
+                   f"{settings.active_profile()['host_noun'].capitalize()} can go through every option with you.")
+        elif g["gap"] > 0:
             txt = (f"At middle returns, saving {words_inr(p.monthly_saving)} a month may grow to about "
                    f"{words_inr(g['have'])} by age {p.stop_age}. Stopping then needs about {words_inr(g['need'])}. "
                    f"To close the gap you would save about {words_inr(g['extra_monthly'])} more a month.")

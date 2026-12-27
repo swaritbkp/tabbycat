@@ -52,4 +52,9 @@ topics:
 # Always routed to the adviser, whatever the classifier says:
 adviser_only_keywords: [fund name, which fund, best fund, stock, share price, gold rate, buy gold, crypto,
   lic surrender, surrender, ulip, endowment, prepay, home loan prepayment, old regime, new regime,
-  80c, 80d, tax saving, nri, guaranteed, portfolio review, switch, sell my]
+  80c, 80d, tax saving, nri, guaranteed, portfolio review, switch, sell my,
+  lic, jeevan, insurance plan, money back, child plan, pension plan, annuity,
+  small cap, smallcap, mid cap, midcap, large cap, largecap, flexi cap, flexicap, multi cap, multicap,
+  index fund, elss, debt fund, liquid fund, gilt, nfo, ipo, fd or sip, sip or fd, fd vs sip, sip vs fd,
+  fd ya sip, sip ya fd, fd better, which is better, should i buy, should i invest in, kahan invest,
+  kaunsa fund, smallcase, reit, sgb, gold bond, bonds]

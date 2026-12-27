@@ -60,10 +60,16 @@ def words_inr(amount: float) -> str:
     return format_inr(amount)
 
 
+ZERO = re.compile(r"^(0|zero|nil|none|nothing( yet| so far)?|no( savings| emis?| cover| loans?)?|nahi|nahin|"
+                  r"kuch nahi|not yet|abhi nahi)[.!]?$")
+
+
 def parse_money(text: str) -> Money:
     if text is None or not str(text).strip():
         raise ValueError("empty")
     t = str(text).lower().strip()
+    if ZERO.match(t):
+        return Money(0, None, False, "zero")
     period = "year" if YEARLY.search(t) else ("month" if MONTHLY.search(t) else None)
     t = re.sub(r"(₹|rs\.?|inr|rupees?)", " ", t)
     t = YEARLY.sub(lambda m: " lpa " if m.group(0) == "lpa" else " ", t)

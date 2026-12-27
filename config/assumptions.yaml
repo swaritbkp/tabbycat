@@ -36,7 +36,7 @@ term:
   discount: 0.065               # conservative return on the payout (fixed-income middle)
 
 # Health cover. R-HEALTH-SIZE. Total cover suggested by city tier and family; own base cover kept even with an
-# employer policy, since employer cover ends with the job; the rest can come from a super top-up.
+# employer policy, since employer cover ends with the job.
 health:
   individual: {metro: 1000000, tier2: 750000, tier3: 500000}
   family:     {metro: 3000000, tier2: 2000000, tier3: 1000000}

@@ -293,7 +293,7 @@ rules:
   status: draft
   text: 'Health cover suggested by city and family: about ₹10 lakh for one person in a metro (₹7.5 lakh tier 2,
     ₹5 lakh tier 3) and ₹30 lakh for a family in a metro (₹20 lakh tier 2, ₹10 lakh tier 3), ₹5 lakh more from age
-    45. Keep an own base policy even with employer cover; a super top-up can add the rest.'
+    45. Keep an own base policy even with employer cover, since employer cover ends with the job.'
   source: Hello60 method, based on insurer guidance on sum insured by city tier and family
   source_url: https://www.bajajgeneralinsurance.com/blog/health-insurance-articles/how-much-health-insurance-do-you-need-in-india.html
   evidence: 'Suggestive: individual tier 1 ₹10 lakh+, tier 2 ₹5-10 lakh, tier 3 ₹5 lakh; family floater tier 1 ₹30

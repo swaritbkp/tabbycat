@@ -233,6 +233,18 @@ def sixty(p: Person, step_up: float = 0.0) -> dict:
 
 
 TAX = _A.get("tax", {})
+HAND_OFF_YEARS = 10
+
+
+def needs_hand_off(p: Person) -> bool:
+    """True when "save this much more a month" would be unkind or useless: they would need to save more extra each
+    month than their whole household spends, or they are within 10 years of stopping with almost nothing saved.
+    Then the number goes to the host's brief and the person hears a kind hand-off instead."""
+    g = gap_to_goal(p)
+    if g["gap"] <= 0:
+        return False
+    years = p.stop_age - p.age
+    return g["extra_monthly"] > p.monthly_spend or (years <= HAND_OFF_YEARS and p.savings_so_far < 12 * p.monthly_spend)
 
 
 def paid_in(p: Person, years: int, step_up: float = 0.0) -> float:
@@ -455,7 +467,7 @@ EXPLAIN = {
     "SIXTY_B": "The same, if your monthly saving rises 10% every year, for example with pay rises.",
     "FREEDOM": "The earliest age at which, if you stop working then, your money may last to 90. Living costs rise 6% a year and health costs 10% a year, and the first five years after stopping are assumed to be poor for returns. Earliest uses high returns, latest uses low returns.",
     "GAP": "The money needed at the age you chose, minus what your savings may grow to by then, at middle returns, and the extra monthly saving that closes it.",
-    "IDLE": "Your emergency fund: months of household spend plus EMIs, from 3 for a single salaried person up to 12 for a sole earner with variable or business income. Cash and FDs above it are shown as possibly idle.",
+    "IDLE": "Your emergency fund: months of household spend (EMIs included), from 3 for a single salaried person up to 12 for a sole earner with variable or business income. Cash and FDs above it are shown as possibly idle.",
     "COVER": "Term cover: what your family would need each year until your youngest is 25, less your spouse's income, plus loans, minus cash and non-retirement savings. Health cover: suggested by city and family size, with your own base policy kept separate from employer cover.",
     "SPEND_AT_STOP": "Your monthly spending in the first year after you stop, with child costs dropped if your youngest will be grown up, living costs grown at 6% and health costs at 10% a year.",
     "SAVINGS_ALONE": "What your savings so far may grow to by the age you chose with no new saving, compared with the money needed then.",

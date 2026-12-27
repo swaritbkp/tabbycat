@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { readMoney, readAge, QUESTIONY } = require("../../hello60/static/parse.js");
+const P = require("../../hello60/static/parse.js");
+const { readMoney, readAge, QUESTIONY } = P;
 
 const cases = [
   ["45k", 45000, true, null],
@@ -76,4 +77,27 @@ test("questions are spotted", () => {
 test("a range is marked so the chat can say it took the middle", () => {
   assert.equal(readMoney("20-25k").range, true);
   assert.equal(readMoney("45k").range, undefined);
+});
+
+// Pankaj 2: income is noticed so it is never saved as spending or saving
+test("income is not spending", () => {
+  for (const t of ["CTC 18 lakh", "I earn 30 to 40k", "salary is 1.2 lakh", "take home 85k", "18 LPA", "main 50k kamata hoon"]) assert.ok(P.isIncome(t), t);
+  for (const t of ["45k", "we spend about 60k", "1.5 lakh on everything"]) assert.ok(!P.isIncome(t), t);
+});
+
+// Pankaj 7: typed skip / no idea / nothing, and corrections
+test("skip words stay unknown, nothing is zero", () => {
+  for (const t of ["skip", "no idea", "Not sure", "don't know", "pata nahi", "idk"]) assert.ok(P.SKIP.test(t), t);
+  assert.equal(P.readMoney("nothing").value, 0);
+  assert.equal(P.readMoney("nothing yet").value, 0);
+  assert.ok(!P.SKIP.test("nothing"));
+});
+test("corrections name the answer they change", () => {
+  assert.deepEqual(P.readCorrection("actually I spend 60k"), { field: "spend", raw: "actually I spend 60k" });
+  assert.equal(P.readCorrection("sorry, I save 25k a month").field, "save");
+  assert.equal(P.readCorrection("actually savings so far are 4 lakh").field, "saved");
+  assert.equal(P.readCorrection("sorry I'm 32").field, "age");
+  assert.equal(P.readCorrection("actually I want to retire at 50").field, "stop");
+  assert.equal(P.readCorrection("I spend 60k"), null);          // no correction word: a normal answer
+  assert.equal(P.readCorrection("actually I spend a lot"), null);  // no amount: nothing to change
 });

@@ -62,7 +62,7 @@
   };
 
   // ---------- reading what people type (static/parse.js, unit-tested with node) ----------
-  const { readMoney, readAge, QUESTIONY } = window.Hello60Parse;
+  const { readMoney, readAge, QUESTIONY, SKIP, isIncome, readCorrection } = window.Hello60Parse;
 
   // ---------- API with timeout, one retry and idempotency keys ----------
   async function api(path, { method = "GET", body } = {}) {
@@ -231,11 +231,23 @@
       if (n == null) { await notAnAnswer(text, step === "age" ? "Just your age in years, like 29." : "An age, like 55."); return chips(quickFor(step)); }
       if (n < min || n > max) { await bot(step === "stop" ? `Pick an age between ${min} and 75, please.` : "Hello60 works for ages 18 to 70."); return chips(quickFor(step)); }
       S.a[step] = String(n); save();
-      if (step === "age") await bot(pick([`${n}. Good, plenty of years for money to grow.`, `${n}, noted.`, `Thanks. ${n} it is.`]));
+      if (step === "age") await bot(pick([`${n}, noted.`, `Thanks. ${n} it is.`, `Got it, ${n}.`]));
       else await bot(`${n}. That's ${n - Number(S.a.age)} years from now.`);
       return next(step);
     }
     if (q.kind === "money") {
+      if (SKIP.test(text.trim())) {               // 7: "no idea" is fine, but these five need a rough number
+        await bot(step === "saved" ? "A rough total is fine, and 0 is fine if there's nothing yet. It only sets the range."
+          : "A rough guess is fine, like 40k. It only sets the range, and you can change it later.");
+        return chips(quickFor(step));
+      }
+      if ((step === "spend" || step === "save") && isIncome(text)) {   // 2: income is not spending or saving
+        S.a.incomeNote = text.slice(0, 120); save();
+        await bot(step === "spend"
+          ? `That sounds like your income, thanks. I'll keep it for ${first}. What does your home spend in a month, all in?`
+          : `That sounds like your income, thanks. How much of it do you save or invest each month?`);
+        return chips(quickFor(step));
+      }
       const r = readMoney(text);
       if (!r) { await notAnAnswer(text, "I didn't catch an amount. Try 45k, 1.5 lakh or dedh lakh."); return chips(quickFor(step)); }
       if (!r.sure) {
@@ -329,7 +341,10 @@
     if (e == null) await bot(`At today's saving, work becomes optional only after 75, even if markets do well. Your goal is ${goal}.`);
     else if (e === l) await bot(`Work becomes optional at ${e}, whether markets do well or poorly. Your goal is ${goal}.`);
     else await bot(`If markets do well, work becomes optional at ${e}; if they do poorly, ${ageWord(l)}. Your goal is ${goal}.`);
-    if (sx.gap_today > 0 && sx.extra_monthly > 0) await bot(`To make it ${goal}, you'd need to save about ${words(roundish(sx.extra_monthly))} more a month. That's a planning fact, not a verdict. ${first} can walk you through the choices.`);
+    if (sx.gap_today > 0 && sx.extra_monthly > 0) {
+      if (sx.hand_off) await bot(`With ${goal - sx.age} years to go, saving more each month can't close this on its own. That's worth a calm conversation with ${first}, who can go through every option with you.`);
+      else await bot(`To make it ${goal}, you'd need to save about ${words(roundish(sx.extra_monthly))} more a month. ${first} can walk you through the choices.`);
+    }
     const se = sx.freedom_step_up_earliest, sl = sx.freedom_step_up_latest;
     if (se != null && (e == null || se < e)) await bot(`One lever: if your saving rises 10% a year as your pay grows, that moves to ${se === sl ? se : `${se} to ${ageWord(sl)}`}. Flip the switch on the card to see it.`);
   }
@@ -433,10 +448,11 @@
     { id: "health_employer", q: "And health cover from work?", kind: "money", ph: "Like 5 lakh", quick: [["None", "0"], ["5 lakh", "5 lakh"]] },
     { id: "dependants", q: "How many people depend on your income?", kind: "pick", opts: [["0", "None"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4 or more"]] },
     { id: "household", q: "Which fits your home?", kind: "pick", opts: [["single", "Just me"], ["dual_income", "Two earners"], ["sole_earner", "I earn alone"], ["single_parent", "Single parent"]] },
+    { id: "city", q: "Which city do you live in? It sets the health cover suggestion.", kind: "text", ph: "Like Ludhiana" },
   ];
   async function startCheck() {
     S.mc = {}; S.mcAt = 0; save();
-    await bot("Nine quick questions on cash, cover and family. Skip any; I'll assume the careful case.");
+    await bot(`${MC.length} quick questions on cash, cover and family. Skip any; where I don't know something, I'll say so rather than guess.`);
     return mcAsk();
   }
   function mcChips() {
@@ -456,11 +472,13 @@
   }
   async function mcType(text) {
     const f = MC[S.mcAt];
+    if (SKIP.test(text.trim())) return mcSet(undefined);                      // 7: typed skip stays unknown
+    if (f.kind === "text") return mcSet(text.trim().slice(0, 40));
     if (f.kind === "money") {
       const r = readMoney(text);
       if (!r) { await bot("An amount please, like 2 lakh, or tap Skip."); return mcChips(); }
-      if (!r.sure) await bot(`I'll read that as ${inr(r.value * 1e3)}.`);
-      return mcSet(r.sure ? r.text : `${r.text} thousand`);
+      if (!r.sure) { await bot(`Is that ${inr(r.value * 1e3)} or ${inr(r.value * 1e5)}? Type it with k or lakh, please.`); return mcChips(); }
+      return mcSet(r.text);
     }
     const hit = f.opts.find(([v, t]) => t.toLowerCase() === text.toLowerCase() || v === text.trim());
     if (hit) return mcSet(hit[0]);
@@ -473,14 +491,16 @@
   }
   async function mcSubmit() {
     chips([]);
-    const b = { income_type: S.mc.income_type || "salaried", dependants: Number(S.mc.dependants || 0) };
+    const b = {};                                   // 1: only what they told us; a skipped answer stays unknown
     for (const k of ["liquid_cash", "emis", "monthly_income", "term_cover", "health_own", "health_employer"]) if (S.mc[k] !== undefined) b[k] = String(S.mc[k]);
+    if (S.mc.income_type) b.income_type = S.mc.income_type;
+    if (S.mc.dependants !== undefined) b.dependants = Number(S.mc.dependants);
     if (S.mc.household) b.household = S.mc.household;
-    if (b.household === "single_parent" && !b.dependants) b.dependants = 1;
+    if (S.mc.city) b.city = S.mc.city;
     try {
       const r = await api(`/sessions/${S.sid}/second-look`, { method: "POST", body: b });
       S.checked = true; save(); buzz();
-      await bot(`Here's your ${BOOT.check_name.toLowerCase()}. ${first} sees this list before your call and checks every point.`);
+      await bot(`Here's your ${BOOT.check_name.toLowerCase()}. ${first} sees this list before your call.`);
       card("check", { items: r.items });
       menu(true);
     } catch (e) { await oops(e, mcSubmit); }
@@ -540,10 +560,29 @@
   }
 
   // ---------- what typing means at each step ----------
+  async function correct(c) {
+    const { field } = c;
+    if (field === "age" || field === "stop") {
+      const n = readAge(c.raw);
+      if (field === "stop" && n <= Number(S.a.age)) return bot(`Your stop age needs to be after ${S.a.age}.`);
+      S.a[field] = String(n);
+    } else {
+      const r = readMoney(c.raw);
+      if (!r.sure) { await bot(`Is that ${inr(r.value * 1e3)} or ${inr(r.value * 1e5)}? Type it with k or lakh, please.`); return; }
+      S.a[field] = r.text; if (Q[field].period) S.a[Q[field].period] = r.period || "month";
+    }
+    save();
+    await bot(`Updated: ${LABEL[field].toLowerCase()} ${field === "age" || field === "stop" ? S.a[field] : S.a[field].replace(/^(\d)/, "₹$1")}.`);
+    if (S.sixty) { S.editing = false; return readBack(); }        // after the result: work it out again
+    if (Q[S.step.split(":")[0]]) return ask(S.step.split(":")[0]);
+  }
+
   async function handle(text) {
     me(text); chips([]);
     await guard(async () => {
       const st = S.step;
+      const fix = !st.startsWith("book") && st !== "consent" && st !== "mc" ? readCorrection(text) : null;
+      if (fix && (S.a[fix.field] || S.sixty)) return correct(fix);      // 7: "actually I spend 60k"
       if (st.endsWith(":unit")) { S.step = st.split(":")[0]; save(); return answer(text); }
       if (Q[st]) return answer(text);
       if (st === "intro") return startIntake();
@@ -553,7 +592,14 @@
         return readbackChips();
       }
       if (st === "coach-offer") return /^(no|not now|later|skip|nahi)/i.test(text) ? menu() : coachNext();
-      if (st === "coach") return coachAnswer(text);
+      if (st === "coach") {
+        if (QUESTIONY.test(text) && S.coach) {     // 3: a question, not an answer: answer it, then ask again
+          await askQuestion(text, null, { quiet: true });
+          await bot("Back to my question, if that's all right:");
+          return showCoach({ ...S.coach, reflect: null });
+        }
+        return coachAnswer(text);
+      }
       if (st === "mc") return mcType(text);
       if (st === "book-name") { if (text.length < 2) return bot("Your name, please?"); S.book.name = text.slice(0, 80); save(); return askEmail("book"); }
       if (st === "book-email" || st === "email-only") {
@@ -737,7 +783,7 @@
   async function greet() {
     S.step = "intro"; save();
     await bot(`Hi, I'm Hello60, here for ${host}'s talk. I'll ask you five quick things and show you Sixty: you, at 60. No sign-up.`);
-    await bot(`I'm an AI tool. ${first} checks every answer before anything is sent to you.`, { kind: "quiet" });
+    await bot(`${BOOT.disclaimers[0]} ${BOOT.disclaimers[1].split(". ")[0]}. I'm an AI tool, and ${first} checks anything emailed to you. ${BOOT.consent} Typing your answers means you agree to that.`, { kind: "quiet" });
     composerFor("text", "Type here");
     introChips();
   }

@@ -15,7 +15,7 @@ profiles:
     disclaimers:
       - "AMFI-registered Mutual Fund Distributor. ARN {registration_no}."
       - "This is not investment advice. Numbers are illustrations, not promises. Mutual fund investments are subject to market risks; read all scheme-related documents carefully."
-      - "This tool uses AI. Every answer is checked by {host_name} before it is sent."
+      - "This tool uses AI. {host_name} checks anything emailed to you before it is sent."
     never_say: ["adviser", "advisor", "advice", "financial plan", "portfolio review", "free review"]
   bank_rm:
     enabled: true
@@ -29,7 +29,7 @@ profiles:
     disclaimers:
       - "{host_name}, Relationship Manager. Mutual fund distribution by the bank as an AMFI-registered distributor."
       - "This is not investment advice. Numbers are illustrations, not promises. Mutual fund investments are subject to market risks; read all scheme-related documents carefully."
-      - "This tool uses AI. Every answer is checked by {host_name} before it is sent."
+      - "This tool uses AI. {host_name} checks anything emailed to you before it is sent."
     never_say: ["adviser", "advisor", "advice", "financial plan", "portfolio review", "free review"]
   sebi_ria:
     enabled: true
@@ -43,7 +43,7 @@ profiles:
     disclaimers:
       - "Investment Adviser registered with SEBI. Registration no. {registration_no}."
       - "Numbers are illustrations, not promises. Investments are subject to market risks."
-      - "This tool uses AI. Your adviser checks and approves every answer and remains responsible for it."
+      - "This tool uses AI. Your adviser checks anything emailed to you before it is sent and remains responsible for it."
     never_say: []
 event_modes:
   general: {enabled: true}
