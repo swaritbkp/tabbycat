@@ -44,6 +44,7 @@ class Profile(BaseModel):
     lists: dict[Literal["keep", "review", "ask"], str]
     brief_title: str
     may_show_plan_after_approval: bool
+    deeper_look: bool = False
     disclaimers: list[str] = Field(min_length=1)
     never_say: list[str] = []
 

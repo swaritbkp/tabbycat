@@ -12,6 +12,7 @@ profiles:
     lists: {keep: "Looks fine", review: "Worth discussing", ask: "Ask in your meeting"}
     brief_title: "Needs brief"
     may_show_plan_after_approval: false
+    deeper_look: false                   # risk profile and statement upload read as portfolio advice (decision 3, AMFI)
     disclaimers:
       - "AMFI-registered Mutual Fund Distributor. ARN {registration_no}."
       - "This is not investment advice. Numbers are illustrations, not promises. Mutual fund investments are subject to market risks; read all scheme-related documents carefully."
@@ -26,6 +27,7 @@ profiles:
     lists: {keep: "Looks fine", review: "Worth discussing", ask: "Ask in your meeting"}
     brief_title: "Needs brief"
     may_show_plan_after_approval: false
+    deeper_look: false                   # same reason as the distributor
     disclaimers:
       - "{host_name}, Relationship Manager. Mutual fund distribution by the bank as an AMFI-registered distributor."
       - "This is not investment advice. Numbers are illustrations, not promises. Mutual fund investments are subject to market risks; read all scheme-related documents carefully."
@@ -40,6 +42,7 @@ profiles:
     lists: {keep: "Keep", review: "Worth a review", ask: "Ask your adviser"}
     brief_title: "Brief"
     may_show_plan_after_approval: true
+    deeper_look: true                    # a registered adviser may profile risk and look at holdings
     disclaimers:
       - "Investment Adviser registered with SEBI. Registration no. {registration_no}."
       - "Numbers are illustrations, not promises. Investments are subject to market risks."

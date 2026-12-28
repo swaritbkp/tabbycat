@@ -91,6 +91,15 @@ def read_money(raw: str | None) -> MoneyRead | None:
     if m:
         u = _unit(m.group(2))
         return MoneyRead(f"{SPOKEN[m.group(1)]} {UNIT_WORD.get(u, u)}", SPOKEN[m.group(1)] * UNIT[u], True, period)
+    parts = re.findall(rf"(\d+(?:\.\d+)?)\s*{UNIT_RE}\b", t)
+    joined = re.search(rf"(\d+(?:\.\d+)?)\s*{UNIT_RE}\s*(?:and\s+)?(\d+(?:\.\d+)?)\s*{UNIT_RE}\b", t)
+    if joined and len(parts) >= 2:                      # "2 lakh 50 thousand", "1 crore 20 lakh": add them up
+        (a, ua), (b, ub) = parts[0], parts[1]
+        ua, ub = _unit(ua), _unit(ub)
+        if ua and ub and ua != "lpa" and ub != "lpa" and UNIT[ua] > UNIT[ub]:
+            total = float(a) * UNIT[ua] + float(b) * UNIT[ub]
+            big = UNIT_WORD.get(ua, ua)
+            return MoneyRead(f"{_fmt(round(total / UNIT[ua], 4))} {big}", total, True, period)
     rg = re.search(rf"(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*{UNIT_RE}?\b", t)
     if rg and _unit(rg.group(3)):
         u = _unit(rg.group(3))
@@ -116,6 +125,8 @@ def rupees(r: MoneyRead) -> int:
 def read_age(raw: str | None) -> int | None:
     """Two digits ("I'm 29", "29yrs"), or words ("thirty one", "thirty-one"). "1985" is not an age."""
     t = str(raw or "")
+    if re.search(rf"\d\s*{UNIT_RE}\b", t.lower()):   # "CTC 18 lakh" or "80k" is money, never an age
+        return None
     m = re.search(r"(?<!\d)(\d{2})(?!\d)", t)
     if m:
         return int(m.group(1))
@@ -124,6 +135,15 @@ def read_age(raw: str | None) -> int | None:
     if w:
         return EN_TENS[w.group(1)] + (EN_UNITS[w.group(2)] if w.group(2) else 0)
     return None
+
+
+LOSS = re.compile(r"\b(passed away|passed on|died|death|demise|expired|lost my|no more with us|funeral|widow(?:ed)?|"
+                  r"guzar gay[ea]|nahi rah[ea]|swargwas|chal bas[ea])\b", re.IGNORECASE)
+
+
+def mentions_loss(raw: str | None) -> bool:
+    """Someone has died: "my father passed away", "lost my husband last year". Code decides, before anything else."""
+    return bool(LOSS.search(str(raw or "")))
 
 
 def is_income(raw: str | None) -> bool:

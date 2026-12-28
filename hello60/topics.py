@@ -43,12 +43,21 @@ def classify_keyword(question: str) -> tuple[str | None, float]:
     return (best, score) if score >= KEYWORD_MIN_SCORE else (None, score)
 
 
+# Questions whose topic is plain from the words: code decides, so the model can't send them elsewhere.
+SURE = [("inflation", re.compile(r"\b(inflation|mehngai|mehangai)\b|\b(expenses?|spend(?:ing|s)?|costs?|kharch[ae]?)\b"
+                                 r".{0,40}\b(become|grow|turn into|future|when i (?:stop|retire)|at (?:retirement|\d{2}))",
+                                 re.IGNORECASE))]
+
+
 def classify(question: str, topic_hint: str | None) -> tuple[str | None, str]:
     topic_ids = list(settings.topics()["topics"])
     if adviser_only(question):
         return None, "adviser_rule"
     if topic_hint in topic_ids:
         return topic_hint, "chip"
+    sure = next((tid for tid, rx in SURE if tid in topic_ids and rx.search(question)), None)
+    if sure:
+        return sure, "rule"
     llm = classify_llm(question, topic_ids)
     if llm is not None:
         topic, conf = llm
@@ -73,7 +82,7 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
     if topic == "sip_enough":
         g = calc.gap_to_goal(p)
         if calc.needs_hand_off(p):
-            txt = (f"With {p.stop_age - p.age} years to go, saving more each month can't close the gap on its own. "
+            txt = (f"With {p.stop_age - p.age} years to go, saving more each month may not close the gap on its own. "
                    f"{settings.active_profile()['host_noun'].capitalize()} can go through every option with you.")
         elif g["gap"] > 0:
             txt = (f"At middle returns, saving {words_inr(p.monthly_saving)} a month may grow to about "
@@ -84,8 +93,8 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
         yours = AnswerPart(text=txt, cites=["GAP"])
     elif topic == "when_stop":
         f = calc.freedom_range(p)
-        yours = AnswerPart(text=(f"At your current saving, money may last to 90 if you stop between "
-                                 f"{_age(f['earliest'])} and {_age(f['latest'])}. You said {p.stop_age}."),
+        yours = AnswerPart(text=(f"At your current saving, your money may last to 90 if you stop working between "
+                                 f"{_age(f['earliest'])} and {_age(f['latest'])}. Your goal was to stop at {p.stop_age}."),
                            cites=["FREEDOM"])
     elif topic == "step_up":
         a, b = calc.sixty(p), calc.sixty(p, calc.STEP_UP)
@@ -152,7 +161,9 @@ def answer(session_id: str, question: str, p: calc.Person, topic_hint: str | Non
         return TopicAnswerOut(session_id=session_id, topic=None, general=None, yours=None,
                               adviser=adviser, classifier=how)
     general, checked = compose(topic, p)
-    worded = word_answer(checked.text)
+    # An answer with the person's own numbers goes out exactly as the calculator wrote it: the model once turned
+    # "Your goal was to stop at 55" into "you're 55 now" and "stop working" into "stop saving" (FIX_LOG #1).
+    worded = checked.text if re.search(r"\d", checked.text) else word_answer(checked.text)
     yours = AnswerPart(text=worded, cites=checked.cites)
     return TopicAnswerOut(session_id=session_id, topic=topic, general=general, yours=yours,
                           adviser=adviser, classifier=how, reworded=worded != checked.text, template=checked.text)

@@ -27,9 +27,14 @@ COPY: dict[str, str] = {
     "range.stop": "Pick an age between {lo} and {hi}, please.",
     "skip.saved": "A rough total is fine, and zero is fine if there's nothing yet. It only sets the range.",
     "skip.money": "A rough guess is fine, like {eg}. It only sets the range, and you can change it later.",
+    "loss": "I'm so sorry for your loss. Take this at whatever pace feels right, and skip anything you'd rather not "
+            "answer today.",
     "income.spend": "That sounds like your income, thanks. For this I need what your home spends in a month, all "
                     "in. What's that, roughly?",
     "income.save": "That sounds like your income, thanks. How much of it do you save or invest each month?",
+    "income.saved": "That sounds like your income, thanks. For this I need what you've saved and invested so far, "
+                    "all of it together. Roughly how much?",
+    "income.age": "That sounds like your pay, thanks. I'll ask about money next. First, how old are you?",
     "hint.money": "I didn't catch an amount. Try {a}, {b} or dedh lakh.",
     "unit.ask": "Is that {a} or {b}?",
     "unit.type": "Is that {a} or {b}? Type it with k or lakh, please.",
@@ -56,7 +61,7 @@ COPY: dict[str, str] = {
                   "Your goal is {goal}.",
     "talk.same": "Work becomes optional at {e}, whether markets do well or poorly. Your goal is {goal}.",
     "talk.range": "If markets do well, work becomes optional at {e}; if they do poorly, {l}. Your goal is {goal}.",
-    "talk.handoff": "With {years} years to go, saving more each month can't close this on its own. That's worth a "
+    "talk.handoff": "With {years} years to go, saving more each month may not close this on its own. That's worth a "
                     "calm conversation with {first}, who can go through every option with you.",
     "talk.gap": "To make it {goal}, you'd need to save about {extra} more a month. {first} can walk you through "
                 "the choices.",
@@ -82,6 +87,8 @@ COPY: dict[str, str] = {
                   "about {low} to {high} in today's money. I'd like the choice to stop work at {goal}. Can we look "
                   "at it together?",
     # deeper look (optional): risk profile, what you own, portfolio facts
+    "deep.off": "A risk profile and a look at what you own are for your meeting with {first}, who can go through "
+                "them properly with you.",
     "deep.offer": "Want to go deeper? A short risk profile and a look at what you already own take about four "
                   "minutes. It's optional, and {first} gets a much fuller picture.",
     "deep.intro": "Let's do it. First, {n} quick questions on how you feel about ups and downs. There are no right "
@@ -156,6 +163,12 @@ COPY: dict[str, str] = {
     "mc.label": "{i} of {n}",
     "mc.liquid_cash": "How much cash can you reach within a week? Savings account, FDs and liquid funds.",
     "mc.emis": "What do your EMIs add up to each month?",
+    "mc.emi_ends": "When do those EMIs end? It changes what you'll need after you stop.",
+    "mc.emi_before": "I've taken your EMIs as ending before you stop at {stop}, so they're not in your spending after "
+                     "that. If they run longer, tell me and the numbers will change.",
+    "mc.gap_smaller": "That changes my earlier answer: with these details the gap is smaller, and saving more each "
+                      "month could now close it. Your Sixty card and the what-ifs use the new numbers.",
+    "mc.emi_after": "Your EMIs are counted in your spending after you stop at {stop}, until they end.",
     "mc.monthly_income": "And your take-home pay a month, after tax?",
     "mc.income_type": "Is that a fixed salary, variable pay, or your own work?",
     "mc.term_cover": "How much term life cover do you have? Pure term only, not endowment or ULIP.",

@@ -71,12 +71,12 @@ def coach_record(s, question_id: str, answer: str | None, skip: bool) -> dict:
 
 
 @register("money_check", "Check cash, cover and family; say plainly what is not known yet", writes=True)
-def money_check(s, answers: dict):
+def money_check(s, answers: dict, emi_end_age: int | None = None):
     raw = {k: answers.get(k) for k in service.MONEY_FIELDS}
     dep = answers.get("dependants")
     return service.money_check(s, raw, dependants=int(dep) if dep is not None else None,
                                household=answers.get("household"), income_type=answers.get("income_type"),
-                               city=answers.get("city"))
+                               city=answers.get("city"), emi_end_age=emi_end_age)
 
 
 @register("free_slots", "The host's nearest free meeting times, in India time")

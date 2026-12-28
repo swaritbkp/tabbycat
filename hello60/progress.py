@@ -6,7 +6,7 @@ pushes anyone towards a sale. Confetti is reserved for good moments; a hand-off 
 """
 from __future__ import annotations
 
-from . import calc, coach
+from . import calc, coach, settings
 from .store import Session
 
 FIELDS = ("age", "spend", "save", "saved", "stop")
@@ -37,7 +37,7 @@ def step_done(s: Session) -> dict[str, float]:
     turns = coach.knowledge()["coach_max_turns"]
     coach_done = coach.next_question(s)["done"] if s.answers_confirmed else False
     deep = s.deep or {}
-    return {
+    out = {
         "answers": answered / 5,
         "sixty": 1.0 if s.answers_confirmed else 0.0,
         "coach": 1.0 if coach_done else min(1.0, len(s.discovery) / turns),
@@ -45,6 +45,9 @@ def step_done(s: Session) -> dict[str, float]:
         "risk": 1.0 if deep.get("risk") else 0.0,
         "holdings": 1.0 if deep.get("holdings") is not None else 0.0,
     }
+    if not settings.deeper_look():                  # steps the host can't offer don't count toward 100%
+        out.pop("risk"); out.pop("holdings")
+    return out
 
 
 def earned(s: Session) -> list[str]:
@@ -56,9 +59,9 @@ def earned(s: Session) -> list[str]:
         out.append("honest")
     if d["check"] == 1:
         out.append("safety")
-    if d["risk"] == 1:
+    if d.get("risk") == 1:
         out.append("know")
-    if d["holdings"] == 1:
+    if d.get("holdings") == 1:
         out.append("xray")
     if all(v == 1 for v in d.values()):
         out.append("full")
@@ -73,7 +76,7 @@ def earned(s: Session) -> list[str]:
 
 
 def hard_result(s: Session) -> bool:
-    return bool(s.person) and calc.needs_hand_off(s.person)
+    return s.person is not None and calc.needs_hand_off(s.person)
 
 
 def snapshot(s: Session) -> dict:
@@ -83,12 +86,12 @@ def snapshot(s: Session) -> dict:
     new = [b for b in have if b not in s.badges]
     s.badges.extend(new)
     pct = round(100 * sum(d.values()) / len(d))
-    nxt = next(((sid, label, mins) for sid, label, mins in STEPS if d[sid] < 1), None)
+    nxt = next(((sid, label, mins) for sid, label, mins in STEPS if sid in d and d[sid] < 1), None)
     names = {b: (n, m) for b, n, m in BADGES}
     celebrate = [b for b in new if not (b in QUIET_WHEN_HARD and hard_result(s))]
     return {
         "pct": pct,
-        "steps": [{"id": sid, "label": label, "done": round(d[sid], 2)} for sid, label, _ in STEPS],
+        "steps": [{"id": sid, "label": label, "done": round(d[sid], 2)} for sid, label, _ in STEPS if sid in d],
         "badges": [{"id": b, "name": names[b][0], "means": names[b][1]} for b in s.badges],
         "all_badges": len(BADGES),
         "new": [{"id": b, "name": names[b][0], "means": names[b][1]} for b in new],

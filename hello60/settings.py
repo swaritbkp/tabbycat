@@ -46,6 +46,11 @@ def active_profile() -> dict:
     return prof
 
 
+def deeper_look() -> bool:
+    """The optional risk profile and statement upload: only where the host may advise on a portfolio."""
+    return bool(active_profile().get("deeper_look", False))
+
+
 def disclaimer_lines() -> list[str]:
     return [d.format(registration_no=HOST_REG_NO, host_name=HOST_NAME) for d in active_profile()["disclaimers"]]
 

@@ -38,7 +38,9 @@ EQUITY = [("hardly_any", "Hardly any"), ("about_a_quarter", "About a quarter"), 
 LABEL = {"age": "Your age", "spend": "You spend", "save": "You save", "saved": "Saved so far",
          "stop": "Work optional from", "equity": "In shares or equity funds"}
 MC = [  # id, kind, options or quick answers
-    ("liquid_cash", "money", []), ("emis", "money", [("None", "0")]), ("monthly_income", "money", []),
+    ("liquid_cash", "money", []), ("emis", "money", [("None", "0")]),
+    ("emi_ends", "pick", [("before", "Before I stop work"), ("5", "About 5 years after"), ("10", "10 or more years after")]),
+    ("monthly_income", "money", []),
     ("income_type", "pick", [("salaried", "Fixed salary"), ("variable", "Variable pay"), ("self_employed", "Own work")]),
     ("term_cover", "money", [("None", "0")]), ("health_own", "money", [("None", "0")]),
     ("health_employer", "money", [("None", "0"), ("5 lakh", "5 lakh")]),
@@ -205,7 +207,7 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
         out.append(Chip(id="letter", label="Letter from you at 60"))
     if not s.second_look:
         out.append(Chip(id="check", label=f"{check_name()} (2 min)"))
-    if s.answers_confirmed and not (s.deep.get("risk") and s.deep.get("holdings") is not None):
+    if settings.deeper_look() and s.answers_confirmed and not (s.deep.get("risk") and s.deep.get("holdings") is not None):
         out.append(Chip(id="deep", label="Deeper look (4 min)"))
     out.append(Chip(id="my_booking", label="My booking") if s.booking else
                Chip(id="book", label=f"Book a free call with {first()}", primary=True))
@@ -272,6 +274,10 @@ def model_read(t: Turn, raw: str, expect: str) -> str | None:
 
 def on_age(t: Turn, raw: str) -> None:
     s, field = t.s, t.s.stage
+    if field == "age" and nlu.is_income(raw):
+        t.intent = "income_at_age"
+        t.say("income.age")
+        return
     n = nlu.read_age(raw)
     if n is None:
         got = model_read(t, raw, "an age in years")
@@ -297,7 +303,7 @@ def on_money(t: Turn, raw: str) -> None:
     if nlu.is_skip(raw):
         t.say("skip.saved" if field == "saved" else "skip.money", eg=text("40k", "example"))
         return
-    if field in ("spend", "save") and nlu.is_income(raw):
+    if field in ("spend", "save", "saved") and nlu.is_income(raw):
         t.intent = "income_at_" + field
         t.say(f"income.{field}")
         return
@@ -607,23 +613,39 @@ def mc_set(t: Turn, value: str | None) -> None:
     if value is not None:
         t.s.mc["answers"][fid] = value
     t.s.mc["at"] += 1
+    a = t.s.mc["answers"]
+    if t.s.mc["at"] < len(MC) and MC[t.s.mc["at"]][0] == "emi_ends" and not _has_emis(a.get("emis")):
+        t.s.mc["at"] += 1                                       # no EMIs: nothing to ask about when they end
     if t.s.mc["at"] < len(MC):
         return mc_ask(t)
     mc_submit(t)
 
 
+def _has_emis(v: str | None) -> bool:
+    r = nlu.read_money(v) if v else None
+    return bool(r and r.value > 0)
+
+
 def mc_submit(t: Turn) -> None:
+    a = t.s.mc["answers"]
+    ends = a.get("emi_ends")
+    stop = t.s.person.stop_age if t.s.person else None
+    was_hand_off = bool(t.s.person and calc.needs_hand_off(t.s.person))
     try:
-        items = tools.money_check(t.s, t.s.mc["answers"])
+        items = tools.money_check(t.s, a, emi_end_age=stop + int(ends) if stop and ends in ("5", "10") else None)
     except service.Problem as e:
         t.problem(e)
         t.s.mc = {"at": 0, "answers": {}}
         t.say("mc.intro", n=num(len(MC), "product"))
         return mc_ask(t)
+    if _has_emis(a.get("emis")) and t.s.person:
+        t.say("mc.emi_after" if t.s.person.emi_end_age else "mc.emi_before", stop=age(t.s.person.stop_age, "person"))
+    if was_hand_off and t.s.person and not calc.needs_hand_off(t.s.person):
+        t.say("mc.gap_smaller")                                 # never leave the earlier "may not close" standing
     t.say("mc.done", check=text(check_name().lower(), "host profile"), first=host())
     t.card("check", {"items": [i.model_dump() for i in items]})
     to_menu(t, quiet=True)
-    if not t.s.deep.get("offered") and not t.s.deep.get("risk"):
+    if settings.deeper_look() and not t.s.deep.get("offered") and not t.s.deep.get("risk"):
         t.s.deep["offered"] = True
         t.say("deep.offer", first=host())
 
@@ -661,6 +683,9 @@ def on_mc_text(t: Turn, raw: str) -> None:
 
 def start_deep(t: Turn) -> None:
     t.intent = "deep"
+    if not settings.deeper_look():                              # off for distributors and RMs (decision 3)
+        t.say("deep.off", first=host())
+        return to_menu(t, quiet=True)
     t.s.deep.update({"offered": True})
     if t.s.deep.get("risk"):
         return hold_way(t)
@@ -1425,6 +1450,9 @@ def _run(session_id: str, inp: TurnIn) -> TurnOut:
                 t.intent, t.via = f"stale:{inp.action}", "action"
                 t.say("stale")
             else:
+                if inp.text and nlu.mentions_loss(inp.text) and not s.plans.get("loss_said"):
+                    s.plans["loss_said"] = True                  # said once, kindly, then the turn goes on as usual
+                    t.say("loss")
                 try:
                     handle(t, inp)
                 except state.BadMove:

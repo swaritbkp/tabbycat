@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.1 (Dec 28, 2026): fixes from Pankaj's review (details and the recorded "before": docs/FIX_LOG.md)
+- No model rewording of any answer with personal numbers; plainer stop-age wording; expenses questions go to the
+  inflation answer by rule.
+- EMIs: ask when they end and say the assumption; "2 lakh 50 thousand", "CTC 18 lakh" and "80k in hand" read right.
+- A kind word when someone mentions a death. Deeper look and statement upload off for distributor and RM hosts.
+- Conversation evals can run on the live model (the image now carries evals/) and report how many model calls ran.
+- Quick replies sit inside the chat column on wide screens, with "Type my own" whenever typing is possible.
+- Strict types on core modules, coverage at least 86% in CI, a CycloneDX bill of materials, security.txt, a page-weight
+  budget test, Dependabot, and a load-test script.
+
 
 
 

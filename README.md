@@ -108,7 +108,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 381 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 400 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 44 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push

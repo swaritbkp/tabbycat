@@ -192,7 +192,15 @@ def main() -> None:
     cases += persona_cases()
     per = defaultdict(lambda: [0, 0])
     rows, fi_rows, numbers, traced_total = [], [], 0, 0
+    model_turns = model_ok = 0
+    home_profile = os.environ.get("HELLO60_PROFILE")
     for case in cases:
+        if case.get("profile"):                           # e.g. the deeper look exists only for a registered adviser
+            os.environ["HELLO60_PROFILE"] = case["profile"]
+        elif home_profile is None:
+            os.environ.pop("HELLO60_PROFILE", None)
+        else:
+            os.environ["HELLO60_PROFILE"] = home_profile
         run, bad = Run(case.get("sample")), []
         try:
             for i, st in enumerate(expand(case["steps"])):
@@ -204,6 +212,13 @@ def main() -> None:
             bad += check_final(run, case.get("final", {}))
         except Exception as e:  # noqa: BLE001 - a crash is a failed case, reported with the rest
             bad.append(f"error: {type(e).__name__}: {e}")
+        try:                                              # with a gateway key set, how often the live model ran
+            for turn in REPO.get(run.sid).transcript:
+                for m in turn.get("model") or []:
+                    model_turns += 1
+                    model_ok += m.get("outcome") == "ok"
+        except KeyError:
+            pass
         ok = not bad
         per[case["category"]][0] += ok
         per[case["category"]][1] += 1
@@ -226,6 +241,7 @@ def main() -> None:
     for k, v in summary.items():
         print(f"{k:12s} {v['passed']}/{v['total']}")
     print(f"grounding    {traced_total}/{numbers} replies with numbers name their source")
+    print(f"live model   {model_ok}/{model_turns} model calls ok" if model_turns else "live model   off (no gateway key)")
     print(f"{'TOTAL':12s} {total[0]}/{total[1]}")
     for r in rows:
         if not r["ok"]:

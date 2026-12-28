@@ -18,6 +18,12 @@ LOW = {"fall20": "sell_all", "swings": "steady", "seen": "none", "purpose": "saf
 
 
 @pytest.fixture(autouse=True)
+def _adviser(monkeypatch):
+    """The deeper look exists only for a SEBI-registered adviser; distributors and RMs never see it (decision 3)."""
+    monkeypatch.setenv("HELLO60_PROFILE", "sebi_ria")
+
+
+@pytest.fixture(autouse=True)
 def _limits(monkeypatch):
     monkeypatch.setitem(limits.RULES, "session", (10_000, 60))
     limits.LIMITER.reset()

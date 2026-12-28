@@ -47,7 +47,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.12.0", lifespan=upkeep.lifespan)
+app = FastAPI(title="Hello60", version="0.12.1", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
@@ -314,6 +314,8 @@ def statement(session_id: str, file: Annotated[UploadFile, File()],
     or echoed. Three uploads a session an hour; 5 MB; 40 pages; 20 seconds."""
     from . import deep, metrics
     s = _session(session_id)
+    if not settings.deeper_look():
+        raise HTTPException(403, "statement upload is off for this host")
     if s.stage != "cas":
         raise HTTPException(409, "the statement card isn't open")
     lim = deep.cfg()["statement"]
@@ -419,9 +421,9 @@ def approve(brief_id: str, body: ApproveIn | None = None):
     b["status"] = "approved"
     status = None
     if contact:
-        subject, body = followup.approved_answer_email(text)
+        subject, mail = followup.approved_answer_email(text)
         cal = _booking_ics(s.session_id, s.booking) if s.booking else None
-        status = followup.send_email(contact.email, subject, body, ics=cal)
+        status = followup.send_email(contact.email, subject, mail, ics=cal)
         b["status"] = "sent"
     REPO.save_brief(b)
     return {"status": b["status"], "email": status}

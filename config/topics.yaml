@@ -42,7 +42,8 @@ topics:
     calc: [SPEND_AT_STOP]
     rules: [R-INFLATION-6]
     adviser_when: []
-    examples: ["how much will inflation eat", "future expenses", "mehngai kitni"]
+    examples: ["how much will inflation eat", "future expenses", "mehngai kitni",
+               "what will my expenses become when I stop working", "how much will I spend at retirement"]
   savings_alone:
     title: "Will my savings so far be enough on their own?"
     calc: [SAVINGS_ALONE]

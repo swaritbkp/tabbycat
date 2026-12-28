@@ -1,0 +1,42 @@
+# Fix log: problems found by a trace or an eval, and what changed
+
+Each entry keeps the "before" exactly as it was recorded, so the fix can be shown, not just claimed.
+
+## 1. The model reworded a personal answer into something false (found Dec 28, 2026, 9:00 AM IST)
+
+**How it was found.** Pankaj tested as a 34-year-old with a goal of stopping at 55 and asked "When can I stop
+working?". The turn is in Future AGI tracing (project HELLO60, `agent_turn` spans around 9:00 AM IST on Dec 28) and
+in our own redacted transcript (session `ses_xbKArD5GFpf3f5Z7`, turns 11 and 14; prompt `answer_wording@3`, outcome
+"ok", so the output guard passed it).
+
+**Before.** The calculator wrote: "At your current saving, money may last to 90 if you stop between 68 and after 75.
+You said 55." The model sent: "Your savings might last until you're 90 if you stop saving between 68 and after 75.
+You mentioned you're 55 now."
+
+Two errors the number guard could not catch, because every number in the reply was also in the checked text:
+"you're 55 now" (55 was the goal, the person is 34) and "stop saving" (the question was about stopping work).
+
+**Fix.** An answer that contains the person's own numbers now goes out exactly as the calculator wrote it; the model
+only rewords answers with no numbers. The calculator's own words were made plainer ("if you stop working between ...
+Your goal was to stop at 55."). Pinned by `tests/test_pankaj_fixes.py::test_answers_with_personal_numbers_are_never_reworded`
+and the conversation eval `conv-fix-when-stop`.
+
+**Lesson.** A number guard proves no new numbers; it does not prove the numbers keep their meaning. Wording a
+personal number is a calculation, so code does it.
+
+## 2. "What will my 60k expenses become when I stop working?" got the wrong answer (same session)
+
+**Before.** The classifier model sent it to the stop-age topic, so the person heard the same freedom-age sentence.
+**Fix.** Questions whose topic is plain from the words (expenses, spending or costs, with become, grow, future or
+"when I stop") are classified by code before the model is asked. Eval `conv-fix-inflation`.
+
+## 3. Other fixes from the same review
+
+- **EMIs:** declaring an EMI quietly assumed the loan ends before the stop age, which roughly halved the gap. The
+  money check now asks when the EMIs end, says the assumption on screen, and corrects the earlier "saving more may
+  not close this" if the new details close it.
+- **Reading numbers:** "2 lakh 50 thousand" is 2.5 lakh (was 2 lakh); "CTC 18 lakh" at the age question is pay, not
+  age 18; "80k in hand" at the saved-so-far question is pay, not savings.
+- **A death mentioned:** one kind sentence, once, then the conversation goes on at their pace.
+- **Distributor and RM hosts:** the deeper look (risk profile and statement upload) is off; it reads as portfolio
+  advice (decision 3, AMFI). It stays for a SEBI-registered adviser.
