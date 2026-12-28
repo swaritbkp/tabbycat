@@ -102,7 +102,7 @@ def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None
     """One model answer, or None. Never raises: every caller has a deterministic fallback."""
     if not settings.GATEWAY_KEY:
         return None
-    outcome, started = "no_call", time.monotonic()
+    outcome, started, last = "no_call", time.monotonic(), "none"
     with step("llm_call", prompt_id=p.id if p else "adhoc", prompt_version=p.version if p else 0) as span:
         try:
             if not BREAKER.allow():
@@ -121,16 +121,19 @@ def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None
                         if r.status_code in RETRY_STATUSES and attempt == 0:
                             time.sleep(0.4)
                             continue
+                        last = str(r.status_code)
                         r.raise_for_status()
                         BREAKER.record(True)
                         outcome = f"ok:{model}"
                         return r.json()["choices"][0]["message"]["content"]
-                    except Exception:  # noqa: BLE001 - timeouts, bad JSON, HTTP errors: retry, then next model
+                    except Exception as e:  # noqa: BLE001 - timeouts, bad JSON, HTTP errors: retry, then next model
+                        if last in ("none", "200"):
+                            last = type(e).__name__
                         if attempt == 0:
                             time.sleep(0.4)
                             continue
                 BREAKER.record(False)
-            outcome = "all_failed"
+            outcome = f"all_failed:{last}"        # the HTTP status or error type, never the body or a key
             return None
         finally:
             ms = int(1000 * (time.monotonic() - started))
@@ -138,7 +141,8 @@ def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None
                 span.set_attribute("hello60.outcome", outcome)
                 span.set_attribute("hello60.latency_ms", ms)
             metrics.LLM_CALLS.inc(outcome=outcome.split(":")[0], prompt=p.id if p else "adhoc")
-            note_model_call(f"{p.id}@{p.version}" if p else "adhoc", outcome.split(":")[0], ms)
+            note_model_call(f"{p.id}@{p.version}" if p else "adhoc",
+                            outcome if outcome.startswith("all_failed") else outcome.split(":")[0], ms)
 
 
 def output_ok(template_text: str, model_text: str) -> bool:
