@@ -93,8 +93,21 @@ def _post(model: str, system: str, user: str, max_tokens: int, schema: dict | No
         body["response_format"] = {"type": "json_schema",
                                    "json_schema": {"name": schema.get("title", "out"), "strict": True, "schema": schema}}
     return httpx.post(f"{settings.GATEWAY_URL}/chat/completions",
-                      headers={"Authorization": f"Bearer {settings.GATEWAY_KEY}"}, json=body,
+                      headers={"Authorization": f"Bearer {settings.GATEWAY_KEY}", "Accept": "application/json",
+                               "User-Agent": "hello60/0.10 (OpenAI-compatible client)"}, json=body,
                       timeout=httpx.Timeout(TIMEOUT["read"], connect=TIMEOUT["connect"]))
+
+
+def _error_code(r) -> str:
+    """A short machine code from an error reply (like ':model_not_allowed'), never its message or any key."""
+    if r.status_code < 400:
+        return ""
+    try:
+        e = r.json().get("error", {})
+        code = str(e.get("code") or e.get("type") or "") if isinstance(e, dict) else ""
+    except Exception:  # noqa: BLE001 - HTML error pages from a proxy have no JSON
+        code = "html" if "html" in r.headers.get("content-type", "") else ""
+    return (":" + re.sub(r"[^a-z0-9_]", "", code.lower())[:40]) if code else ""
 
 
 def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None,
@@ -121,7 +134,7 @@ def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None
                         if r.status_code in RETRY_STATUSES and attempt == 0:
                             time.sleep(0.4)
                             continue
-                        last = str(r.status_code)
+                        last = str(r.status_code) + _error_code(r)
                         r.raise_for_status()
                         BREAKER.record(True)
                         outcome = f"ok:{model}"
