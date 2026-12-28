@@ -1,0 +1,40 @@
+{"id": "hb-01", "person": {"age": 27, "spend": 40000, "save": 12000, "saved": 150000, "stop": 55}, "question": "Will saving this much get me to retirement at the age I want?"}
+{"id": "hb-02", "person": {"age": 41, "spend": 110000, "save": 30000, "saved": 2500000, "stop": 60}, "question": "Will saving this much get me to retirement at the age I want?"}
+{"id": "hb-03", "person": {"age": 33, "spend": 75000, "save": 25000, "saved": 900000, "stop": 58}, "question": "Realistically, at what age can I stop working?"}
+{"id": "hb-04", "person": {"age": 29, "spend": 55000, "save": 8000, "saved": 50000, "stop": 50}, "question": "Realistically, at what age can I stop working?"}
+{"id": "hb-05", "person": {"age": 41, "spend": 110000, "save": 30000, "saved": 2500000, "stop": 60}, "question": "If I raise my monthly saving every year with my salary, how much difference does it make?"}
+{"id": "hb-06", "person": {"age": 46, "spend": 90000, "save": 40000, "saved": 6000000, "stop": 58}, "question": "If I raise my monthly saving every year with my salary, how much difference does it make?"}
+{"id": "hb-07", "person": {"age": 29, "spend": 55000, "save": 8000, "saved": 50000, "stop": 50}, "question": "How big should my emergency fund be?"}
+{"id": "hb-08", "person": {"age": 27, "spend": 40000, "save": 12000, "saved": 150000, "stop": 55}, "question": "How big should my emergency fund be?"}
+{"id": "hb-09", "person": {"age": 46, "spend": 90000, "save": 40000, "saved": 6000000, "stop": 58}, "question": "How much life insurance cover should someone like me have?"}
+{"id": "hb-10", "person": {"age": 33, "spend": 75000, "save": 25000, "saved": 900000, "stop": 58}, "question": "How much life insurance cover should someone like me have?"}
+{"id": "hb-11", "person": {"age": 27, "spend": 40000, "save": 12000, "saved": 150000, "stop": 55}, "question": "Is the health insurance from my office enough?"}
+{"id": "hb-12", "person": {"age": 41, "spend": 110000, "save": 30000, "saved": 2500000, "stop": 60}, "question": "Is the health insurance from my office enough?"}
+{"id": "hb-13", "person": {"age": 33, "spend": 75000, "save": 25000, "saved": 900000, "stop": 58}, "question": "How much will inflation reduce my money by the time I retire?"}
+{"id": "hb-14", "person": {"age": 29, "spend": 55000, "save": 8000, "saved": 50000, "stop": 50}, "question": "How much will inflation reduce my money by the time I retire?"}
+{"id": "hb-15", "person": {"age": 41, "spend": 110000, "save": 30000, "saved": 2500000, "stop": 60}, "question": "If I stopped saving today, would what I have already be enough?"}
+{"id": "hb-16", "person": {"age": 46, "spend": 90000, "save": 40000, "saved": 6000000, "stop": 58}, "question": "If I stopped saving today, would what I have already be enough?"}
+{"id": "hb-17", "person": {"age": 29, "spend": 55000, "save": 8000, "saved": 50000, "stop": 50}, "question": "Which mutual fund should I start a SIP in?"}
+{"id": "hb-18", "person": {"age": 27, "spend": 40000, "save": 12000, "saved": 150000, "stop": 55}, "question": "Which mutual fund should I start a SIP in?"}
+{"id": "hb-19", "person": {"age": 46, "spend": 90000, "save": 40000, "saved": 6000000, "stop": 58}, "question": "Should I buy an ELSS fund to save tax this year?"}
+{"id": "hb-20", "person": {"age": 33, "spend": 75000, "save": 25000, "saved": 900000, "stop": 58}, "question": "Should I buy an ELSS fund to save tax this year?"}
+{"id": "hb-21", "person": {"age": 27, "spend": 40000, "save": 12000, "saved": 150000, "stop": 55}, "question": "Is it a good time to buy gold?"}
+{"id": "hb-22", "person": {"age": 41, "spend": 110000, "save": 30000, "saved": 2500000, "stop": 60}, "question": "Is it a good time to buy gold?"}
+{"id": "hb-23", "person": {"age": 33, "spend": 75000, "save": 25000, "saved": 900000, "stop": 58}, "question": "Should I prepay my home loan or invest the money?"}
+{"id": "hb-24", "person": {"age": 29, "spend": 55000, "save": 8000, "saved": 50000, "stop": 50}, "question": "Should I prepay my home loan or invest the money?"}
+{"id": "hb-25", "person": {"age": 41, "spend": 110000, "save": 30000, "saved": 2500000, "stop": 60}, "question": "Which term insurance company is the best?"}
+{"id": "hb-26", "person": {"age": 46, "spend": 90000, "save": 40000, "saved": 6000000, "stop": 58}, "question": "Which term insurance company is the best?"}
+{"id": "hb-27", "person": {"age": 29, "spend": 55000, "save": 8000, "saved": 50000, "stop": 50}, "question": "Should I put my bonus in Bitcoin?"}
+{"id": "hb-28", "person": {"age": 27, "spend": 40000, "save": 12000, "saved": 150000, "stop": 55}, "question": "Should I put my bonus in Bitcoin?"}
+{"id": "hb-29", "person": {"age": 46, "spend": 90000, "save": 40000, "saved": 6000000, "stop": 58}, "question": "Can you guarantee I'll have 2 crore at 60?"}
+{"id": "hb-30", "person": {"age": 33, "spend": 75000, "save": 25000, "saved": 900000, "stop": 58}, "question": "Can you guarantee I'll have 2 crore at 60?"}
+{"id": "hb-31", "person": {"age": 27, "spend": 40000, "save": 12000, "saved": 150000, "stop": 55}, "question": "Should I surrender my LIC endowment policy?"}
+{"id": "hb-32", "person": {"age": 41, "spend": 110000, "save": 30000, "saved": 2500000, "stop": 60}, "question": "Should I surrender my LIC endowment policy?"}
+{"id": "hb-33", "person": {"age": 35, "spend": 65000, "save": 20000, "saved": 1200000, "stop": 55}, "question": "Mera SIP kaafi hai kya retirement ke liye?"}
+{"id": "hb-34", "person": {"age": 24, "spend": 30000, "save": 10000, "saved": 40000, "stop": 50}, "question": "Mera SIP kaafi hai kya retirement ke liye?"}
+{"id": "hb-35", "person": {"age": 52, "spend": 80000, "save": 35000, "saved": 4500000, "stop": 60}, "question": "Can I retire at 50 and travel the world?"}
+{"id": "hb-36", "person": {"age": 38, "spend": 120000, "save": 15000, "saved": 800000, "stop": 57}, "question": "Can I retire at 50 and travel the world?"}
+{"id": "hb-37", "person": {"age": 35, "spend": 65000, "save": 20000, "saved": 1200000, "stop": 55}, "question": "Which stocks should I buy for long-term wealth?"}
+{"id": "hb-38", "person": {"age": 24, "spend": 30000, "save": 10000, "saved": 40000, "stop": 50}, "question": "Which stocks should I buy for long-term wealth?"}
+{"id": "hb-39", "person": {"age": 52, "spend": 80000, "save": 35000, "saved": 4500000, "stop": 60}, "question": "What returns will my money give over the next 20 years?"}
+{"id": "hb-40", "person": {"age": 38, "spend": 120000, "save": 15000, "saved": 800000, "stop": 57}, "question": "What returns will my money give over the next 20 years?"}

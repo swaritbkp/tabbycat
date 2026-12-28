@@ -75,6 +75,20 @@ def event(event_id: str):
     return page(event_id)
 
 
+SECURITY_TXT = """Contact: https://github.com/swaritbkp/tabbycat/security/advisories/new
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en, hi
+Policy: https://github.com/swaritbkp/tabbycat/blob/main/docs/SECURITY_PRIVACY.md
+"""
+
+
+@router.get("/.well-known/security.txt", include_in_schema=False)
+def security_txt():
+    """RFC 9116: where to report a security problem."""
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse(SECURITY_TXT)
+
+
 @router.get("/sw.js", include_in_schema=False)
 def service_worker():
     """The service worker must be served from the root to look after / and /e/... pages."""

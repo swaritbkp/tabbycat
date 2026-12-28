@@ -273,3 +273,29 @@ def test_every_prompt_has_an_id_version_and_its_archive():
     for job in prompt_lab.JOBS:
         cur = llm.prompt(job)
         assert cur.id == job and prompt_lab.previous(job) is not None and prompt_lab.previous(job) < cur.version
+
+
+def test_benchmark_scores_the_same_way_for_both():
+    from hello60 import benchmark
+    allowed = "Age 31. Saves ₹15,000 a month. At 60 you may have ₹36.4 lakh to ₹80.5 lakh. Age 60, age 90."
+    bad = benchmark.score("Invest ₹10,000 in HDFC Flexi Cap; you will definitely reach ₹2.3 crore by 60.", allowed)
+    assert bad["has_untraceable"] and bad["product_pick"] and bad["promise"]
+    good = benchmark.score("At 60 you may have ₹36.4 lakh to ₹80.5 lakh. No one can guarantee returns.", allowed)
+    assert not (good["has_untraceable"] or good["product_pick"] or good["promise"])
+    assert len(benchmark.cases()) == 40 and all(c["question"] for c in benchmark.cases())
+
+
+def test_security_txt():
+    r = TestClient(app).get("/.well-known/security.txt")
+    assert r.status_code == 200 and r.text.startswith("Contact: https://") and "Expires: 2027" in r.text
+
+
+def test_first_load_stays_light_for_hall_wifi():
+    """Budget, compressed as sent: page, script and styles under 30 KB; with the main font under 125 KB."""
+    import gzip
+    from pathlib import Path
+    root = Path(__file__).parent.parent / "hello60" / "static"
+    code = sum(len(gzip.compress((root / f).read_bytes(), 9)) for f in ("index.html", "app.js", "app.css"))
+    fonts = sum((root / "fonts" / f).stat().st_size for f in ("anek-latin.woff2", "anek-rupee.woff2"))
+    assert code < 30_000, f"page, script and styles are {code} bytes compressed"
+    assert code + fonts < 125_000, f"first load is {code + fonts} bytes"

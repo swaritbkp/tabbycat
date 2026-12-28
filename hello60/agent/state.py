@@ -5,6 +5,8 @@ loop and check that no reply ever needs a move outside this table.
 """
 from __future__ import annotations
 
+from typing import Any
+
 INTAKE = ("age", "spend", "save", "saved", "stop", "equity")
 
 TRANSITIONS: dict[str, set[str]] = {
@@ -51,7 +53,7 @@ class BadMove(RuntimeError):
     pass
 
 
-def move(s, to: str) -> None:
+def move(s: Any, to: str) -> None:
     """Change stage, or raise if the table doesn't allow it. Staying put is always allowed."""
     if to == s.stage:
         return

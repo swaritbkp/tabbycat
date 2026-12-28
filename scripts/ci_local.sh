@@ -3,10 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 echo "== lint";        ruff check .
+if python3 -m mypy --version >/dev/null 2>&1; then echo "== types"; python3 -m mypy; fi
 echo "== config";      python3 -m hello60.config_check
 echo "== docs";        python3 scripts/check_docs.py
 echo "== phone js";    node --check hello60/static/app.js
-echo "== tests";       python3 -m pytest -q
+COV=""; if python3 -c "import pytest_cov" 2>/dev/null; then COV="--cov --cov-report=term:skip-covered"; fi
+echo "== tests";       python3 -m pytest -q $COV
 if [ -n "${TEST_DATABASE_URL:-}" ]; then
   echo "== tests on Postgres"; DATABASE_URL="$TEST_DATABASE_URL" python3 -m pytest -q
 fi

@@ -9,30 +9,32 @@ from __future__ import annotations
 
 import functools
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 from pathlib import Path as _Path
-from typing import Literal
+from typing import Any, Literal, TypeVar, cast
 
 import yaml as _yaml
 
+_F = TypeVar("_F", bound=Callable[..., Any])
 _A = _yaml.safe_load((_Path(__file__).resolve().parent.parent / "config" / "assumptions.yaml").read_text())
 
-ASSUMPTIONS_VERSION = _A["version"]
-INFLATION = _A["inflation"]
-MEDICAL_INFLATION = _A["medical_inflation"]
-MEDICAL_SHARE = _A["medical_share"]
-EQUITY = dict(_A["equity"])
-FIXED = dict(_A["fixed"])
+ASSUMPTIONS_VERSION: int = int(_A["version"])
+INFLATION: float = float(_A["inflation"])
+MEDICAL_INFLATION: float = float(_A["medical_inflation"])
+MEDICAL_SHARE: float = float(_A["medical_share"])
+EQUITY: dict[str, float] = {k: float(v) for k, v in _A["equity"].items()}
+FIXED: dict[str, float] = {k: float(v) for k, v in _A["fixed"].items()}
 EQUITY_CHIPS = dict(_A["equity_chips"])
-EQUITY_MIN = _A["equity_fallback_min"]
-EQUITY_MAX = _A["equity_fallback_max"]
-POST_EQUITY_SHARE = _A["post_equity_share"]
-SEQUENCE_YEARS = _A["sequence_years"]
-PLAN_TO_AGE = _A["plan_to_age"]
-SIXTY = _A["sixty_age"]
-STEP_UP = _A["step_up"]
-FREEDOM_MAX_AGE = _A["freedom_max_age"]
-CHILD_COSTS_END_AGE = _A["child_costs_end_age"]
+EQUITY_MIN: float = float(_A["equity_fallback_min"])
+EQUITY_MAX: float = float(_A["equity_fallback_max"])
+POST_EQUITY_SHARE: float = float(_A["post_equity_share"])
+SEQUENCE_YEARS: int = int(_A["sequence_years"])
+PLAN_TO_AGE: int = int(_A["plan_to_age"])
+SIXTY: int = int(_A["sixty_age"])
+STEP_UP: float = float(_A["step_up"])
+FREEDOM_MAX_AGE: int = int(_A["freedom_max_age"])
+CHILD_COSTS_END_AGE: int = int(_A["child_costs_end_age"])
 EMERGENCY = _A["emergency_months"]
 TERM = _A["term"]
 HEALTH = _A["health"]
@@ -83,13 +85,13 @@ def v(x: float | None) -> float:
 _PERSON_FIELDS = tuple(f.name for f in fields(Person))   # cache key: the answers as they are now
 
 
-def _memo(fn):
+def _memo(fn: _F) -> _F:
     """Cache a pure calculator by the person's current values and its other arguments (bounded, newest kept).
     A person whose answers change gets a new key, so a cached value is never stale."""
-    cache: OrderedDict = OrderedDict()
+    cache: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
 
     @functools.wraps(fn)
-    def wrapper(p, *args, **kwargs):
+    def wrapper(p: Person, *args: Any, **kwargs: Any) -> Any:
         key = (tuple(getattr(p, f) for f in _PERSON_FIELDS), args, tuple(sorted(kwargs.items())))
         if key in cache:
             cache.move_to_end(key)
@@ -99,8 +101,8 @@ def _memo(fn):
         if len(cache) > 4096:
             cache.popitem(last=False)
         return value
-    wrapper.cache_clear = cache.clear
-    return wrapper
+    wrapper.cache_clear = cache.clear  # type: ignore[attr-defined]
+    return cast(_F, wrapper)
 
 
 def city_tier(city: str | None) -> CityTier | None:
@@ -131,7 +133,7 @@ def default_equity_share(age: int) -> float:
 
 
 def equity_share_from_chip(chip: str) -> float:
-    return EQUITY_CHIPS[chip]
+    return float(EQUITY_CHIPS[chip])
 
 
 def equity_share_from_holdings(equity: float, fixed: float, nps: float = 0.0, age: int = 35) -> float:
@@ -151,7 +153,7 @@ def blended(band: str, equity_share: float) -> float:
 
 
 def monthly_rate(r: float) -> float:
-    return (1 + r) ** (1 / 12) - 1
+    return float((1 + r) ** (1 / 12) - 1)
 
 
 def fv_lump(amount: float, r: float, years: int) -> float:
@@ -183,7 +185,7 @@ def child_costs_end_by(p: Person, age: int) -> bool:
     """Child-specific costs stop once the youngest dependant reaches CHILD_COSTS_END_AGE."""
     if p.child_costs <= 0 or p.youngest_dependant_age is None:
         return False
-    return p.youngest_dependant_age + (age - p.age) >= CHILD_COSTS_END_AGE
+    return bool(p.youngest_dependant_age + (age - p.age) >= CHILD_COSTS_END_AGE)
 
 
 def retirement_base_today(p: Person, stop_age: int) -> tuple[float, float]:
@@ -217,7 +219,7 @@ def corpus_needed(p: Person, stop_age: int, band: str) -> float:
         at_age = stop_age + t
         y = at_age - p.age
         spend = 12 * (living * (1 + INFLATION) ** y + medical * (1 + MEDICAL_INFLATION) ** y)
-        if emi and at_age < p.emi_end_age:
+        if emi and p.emi_end_age is not None and at_age < p.emi_end_age:
             spend += emi
         total += spend / factor
         factor *= 1 + (r_low if t < SEQUENCE_YEARS else r_band)
@@ -316,7 +318,7 @@ def savings_alone(p: Person, band: str = "mid") -> dict:
 
 def already_free(p: Person) -> bool:
     """Savings today already pay for life to 90 if work stopped now, at low returns."""
-    return p.age < PLAN_TO_AGE and p.savings_so_far >= corpus_needed(p, p.age, "low")
+    return bool(p.age < PLAN_TO_AGE and p.savings_so_far >= corpus_needed(p, p.age, "low"))
 
 
 # ---------- cash (R-EMERGENCY-MONTHS) ----------
@@ -518,7 +520,7 @@ def cost_of_waiting(p: Person, extra: float, step_up: float, wait: int = 3) -> d
 def goal_equity(p: Person, years: int) -> float:
     for band in _G["horizon_mix"]:
         if years < band["under_years"]:
-            return band["equity"]
+            return float(band["equity"])
     return eq(p)
 
 

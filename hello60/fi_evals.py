@@ -83,7 +83,7 @@ def _budget() -> bool:
         return True
 
 
-def verdict(output) -> bool | None:
+def verdict(output: object) -> bool | None:
     """Future AGI returns Passed/Failed for these checks; some return a bool or a score from 0 to 1."""
     if isinstance(output, bool):
         return output
@@ -122,7 +122,7 @@ def registry(client: httpx.Client | None = None) -> dict[str, dict]:
     if not (api and secret):
         return {}
     if _registry["by_name"] and time.monotonic() - _registry["at"] < REGISTRY_TTL:
-        return _registry["by_name"]
+        return dict(_registry["by_name"])
     try:
         c = client or httpx.Client(timeout=8.0)
         try:
@@ -137,7 +137,7 @@ def registry(client: httpx.Client | None = None) -> dict[str, dict]:
     except Exception:  # noqa: BLE001 - fall back to sending our own keys
         return {}
     _registry.update(at=time.monotonic(), by_name=by_name)
-    return by_name
+    return dict(by_name)
 
 
 def required_keys(eval_name: str, client: httpx.Client | None = None) -> list[str]:

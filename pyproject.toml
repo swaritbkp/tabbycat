@@ -27,3 +27,23 @@ filterwarnings = ["ignore:Using `httpx`"]
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+
+[tool.mypy]
+# Strict on the parts where a wrong type is a wrong number or a privacy slip; CI fails on any error here.
+files = ["hello60/calc.py", "hello60/money.py", "hello60/guard.py", "hello60/vault.py", "hello60/audit.py",
+         "hello60/agent/policy.py", "hello60/agent/state.py", "hello60/fi_evals.py", "hello60/progress.py",
+         "hello60/ics.py"]
+ignore_missing_imports = true
+follow_imports = "silent"
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_return_any = true
+no_implicit_optional = true
+warn_unused_ignores = true
+
+[tool.coverage.run]
+source = ["hello60"]
+omit = ["hello60/benchmark.py", "hello60/prompt_lab.py"]   # run on the server against the live model
+
+[tool.coverage.report]
+fail_under = 86

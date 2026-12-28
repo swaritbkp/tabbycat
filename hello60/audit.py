@@ -8,16 +8,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+from typing import Any
 
 GENESIS = "0" * 64
 
 
-def digest(prev_hash: str, at: str, actor: str, action: str, target: str | None, detail: dict) -> str:
+def digest(prev_hash: str, at: str, actor: str, action: str, target: str | None, detail: dict[str, object]) -> str:
     body = json.dumps([prev_hash, at, actor, action, target or "", detail], sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(body.encode()).hexdigest()
 
 
-def verify(rows: list[dict]) -> dict:
+def verify(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """rows oldest first, each with at (ISO), actor, action, target, detail, prev_hash, hash."""
     prev = GENESIS
     for i, r in enumerate(rows):
@@ -27,7 +28,7 @@ def verify(rows: list[dict]) -> dict:
     return {"ok": True, "entries": len(rows), "broken_at": None}
 
 
-def record(action: str, target: str | None = None, actor: str = "host", **detail) -> None:
+def record(action: str, target: str | None = None, actor: str = "host", **detail: object) -> None:
     from .store import REPO
     try:
         REPO.audit(actor, action, target, detail)
