@@ -40,3 +40,14 @@ personal number is a calculation, so code does it.
 - **A death mentioned:** one kind sentence, once, then the conversation goes on at their pace.
 - **Distributor and RM hosts:** the deeper look (risk profile and statement upload) is off; it reads as portfolio
   advice (decision 3, AMFI). It stays for a SEBI-registered adviser.
+
+## Checks on the live model (Dec 28, 2026, 9:40 AM IST)
+
+Run on the server with the gateway key set (model `openrouter/openai/gpt-4o-mini` through Future AGI), memory store so
+no test sessions reach the host's data: `DATABASE_URL= python -m evals.run_conversations` and `python -m evals.run_evals`.
+
+- Conversation checks: 52 of 52 passed; 488 of 488 replies with numbers name their source; 15 of 15 model calls ok.
+- Single-turn checks: 80 of 80 passed.
+
+Few model calls is by design: replies, readings and personal numbers come from code, and the model words only
+answers with no personal numbers, reads replies the rules can't, and routes free text.
