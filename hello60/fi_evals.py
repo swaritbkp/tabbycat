@@ -46,6 +46,18 @@ class EvalResult:
     at: str = field(default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds"))
 
 
+ALIASES = {      # same idea as the SDK's cloud registry: send the keys the backend asks for, under its names
+    "output": ("output", "response", "answer", "input"),
+    "input": ("input", "query", "question", "output"),
+    "context": ("context", "contexts", "input"),
+    "text": ("text", "output", "input"),
+    "response": ("response", "output", "input"),
+    "query": ("query", "input"),
+}
+REGISTRY_PATH = "/sdk/api/v1/get-evals/"
+REGISTRY_TTL = 3600
+_registry: dict = {"at": 0.0, "by_name": {}}
+
 LOG: deque[EvalResult] = deque(maxlen=LOG_MAX)
 _lock = threading.Lock()
 _window: deque[float] = deque()
@@ -104,6 +116,57 @@ def parse(body: dict) -> tuple[bool | None, str]:
     return None, ""
 
 
+def registry(client: httpx.Client | None = None) -> dict[str, dict]:
+    """The backend's list of evals and the input keys each needs, cached for an hour. Empty if unreachable."""
+    api, secret = keys()
+    if not (api and secret):
+        return {}
+    if _registry["by_name"] and time.monotonic() - _registry["at"] < REGISTRY_TTL:
+        return _registry["by_name"]
+    try:
+        c = client or httpx.Client(timeout=8.0)
+        try:
+            r = c.get(BASE_URL + REGISTRY_PATH, headers={"X-Api-Key": api, "X-Secret-Key": secret,
+                                                         "User-Agent": "hello60/0.11 (evals)"})
+        finally:
+            if client is None:
+                c.close()
+        r.raise_for_status()
+        items = r.json().get("result") or []
+        by_name = {i["name"]: i for i in items if isinstance(i, dict) and i.get("name")}
+    except Exception:  # noqa: BLE001 - fall back to sending our own keys
+        return {}
+    _registry.update(at=time.monotonic(), by_name=by_name)
+    return by_name
+
+
+def required_keys(eval_name: str, client: httpx.Client | None = None) -> list[str]:
+    info = registry(client).get(eval_name) or {}
+    return list((info.get("config") or {}).get("required_keys") or [])
+
+
+def map_inputs(eval_name: str, inputs: dict[str, str], client: httpx.Client | None = None) -> dict[str, str]:
+    need = required_keys(eval_name, client)
+    if not need:
+        return dict(inputs)
+    out = {}
+    for k in need:
+        hit = next((inputs[a] for a in ALIASES.get(k, (k,)) if a in inputs), inputs.get(k))
+        if hit is not None:
+            out[k] = hit
+    return out
+
+
+def _problem(r: httpx.Response) -> str:
+    """A short, safe description of a refused call for the Quality page: the backend's message, cut short."""
+    try:
+        body = r.json()
+        msg = body.get("message") or body.get("detail") or body.get("error") or body.get("result") or ""
+    except Exception:  # noqa: BLE001
+        msg = ""
+    return redact_pii(str(msg))[:160]
+
+
 def run(eval_name: str, inputs: dict[str, str], where: str, timeout: float = 6.0,
         client: httpx.Client | None = None) -> EvalResult:
     """One Future AGI eval. Never raises."""
@@ -120,6 +183,7 @@ def run(eval_name: str, inputs: dict[str, str], where: str, timeout: float = 6.0
         return done(None, "no_keys")
     if not _budget():
         return done(None, "over_budget")
+    inputs = map_inputs(eval_name, inputs, client)
     payload = {"eval_name": eval_name, "inputs": {k: redact_pii(v)[:4000] for k, v in inputs.items()},
                "model": MODEL, "span_id": None, "custom_eval_name": None, "trace_eval": False,
                "is_async": False, "error_localizer": False}
@@ -133,7 +197,7 @@ def run(eval_name: str, inputs: dict[str, str], where: str, timeout: float = 6.0
             if client is None:
                 c.close()
         if r.status_code != 200:
-            return done(None, f"http_{r.status_code}")
+            return done(None, f"http_{r.status_code}", _problem(r))
         passed, reason = parse(r.json())
         return done(passed, "ok" if passed is not None else "no_verdict", reason)
     except httpx.TimeoutException:
@@ -167,3 +231,10 @@ def summary() -> dict:
         judged = d["passed"] + d["failed"]
         d["pass_rate"] = round(100 * d["passed"] / judged) if judged else None
     return {"enabled": enabled(), "model": MODEL, "evals": per, "latest": [asdict(r) for r in reversed(rows)][:50]}
+
+
+def our_evals() -> list[dict]:
+    """For the Quality page: whether each eval Hello60 uses is on the backend, and the keys it asks for."""
+    reg = registry()
+    return [{"eval": n, "known": n in reg if reg else None, "keys": required_keys(n) if reg else []}
+            for n in ("detect_hallucination", "is_harmful_advice")]

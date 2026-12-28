@@ -218,7 +218,11 @@ def quality(hello60_host: str | None = Cookie(default=None)):
     latest = "".join(f"<tr><td>{html.escape(r['at'][11:19])}</td><td>{html.escape(r['where'])}</td>"
                      f"<td>{html.escape(NAMES.get(r['eval'], r['eval']))}</td><td>"
                      f"{'passed' if r['passed'] else 'failed' if r['passed'] is False else html.escape(r['status'])}"
-                     f"</td><td>{r['ms']} ms</td></tr>" for r in d["latest"][:20])
+                     f"</td><td>{r['ms']} ms</td><td class=s>{html.escape(r['reason'][:120])}</td></tr>"
+                     for r in d["latest"][:20])
+    reg = "".join(f"<li>{html.escape(e['eval'])}: {'unknown' if e['known'] is None else 'available' if e['known'] else 'not on the backend'}"
+                  f"{(', needs ' + html.escape(', '.join(e['keys']))) if e['keys'] else ''}</li>"
+                  for e in fi_evals.our_evals()) if d["enabled"] else ""
     return _page("Quality", f"<div class=b><h2>Future AGI checks on the model's wording</h2><p>Evals: {state}. Every "
                  "polished letter is checked before it shows; a sample of reworded answers is checked afterwards. "
                  "Numbers never come from the model.</p><table><tr><th>Check</th><th>Passed</th><th>Failed</th>"
@@ -227,7 +231,9 @@ def quality(hello60_host: str | None = Cookie(default=None)):
                  "<span class=s>One honest rewording and one with a made-up promise. The second should fail.</span>"
                  "</p></form></div>"
                  f"<div class=b><h2>Latest</h2><table><tr><th>Time (UTC)</th><th>What</th><th>Check</th><th>Result"
-                 f"</th><th>Took</th></tr>{latest}</table></div><p><a href=/host>Back</a></p>")
+                 f"</th><th>Took</th><th>Note</th></tr>{latest}</table>"
+                 f"{('<p class=s>Evals on Future AGI:</p><ul class=s>' + reg + '</ul>') if reg else ''}</div>"
+                 "<p><a href=/host>Back</a></p>")
 
 
 @router.post("/host/quality/test")

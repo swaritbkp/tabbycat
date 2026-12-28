@@ -282,3 +282,13 @@ def test_budget_caps_calls(monkeypatch):
     monkeypatch.setenv("FI_SECRET_KEY", "s")
     monkeypatch.setattr(fi_evals, "PER_HOUR", 0)
     assert fi_evals.run("pii", {"input": "x"}, "test").status == "over_budget"
+
+
+def test_inputs_follow_the_backend_registry(monkeypatch):
+    reg = {"detect_hallucination": {"config": {"required_keys": ["context", "output"]}},
+           "is_harmful_advice": {"config": {"required_keys": ["response"]}}}
+    monkeypatch.setattr(fi_evals, "registry", lambda client=None: reg)
+    assert fi_evals.map_inputs("detect_hallucination", {"input": "checked", "output": "worded"}) == \
+        {"context": "checked", "output": "worded"}
+    assert fi_evals.map_inputs("is_harmful_advice", {"input": "worded"}) == {"response": "worded"}
+    assert fi_evals.map_inputs("pii", {"input": "x"}) == {"input": "x"}       # not listed: sent as given
