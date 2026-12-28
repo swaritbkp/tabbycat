@@ -121,6 +121,12 @@ async def main():
         await pg.locator(".receipt").last.click(); await pg.wait_for_selector(".sheet .sheet-h")      # how I got this
         await shot("c3g-receipt"); await pg.click("[data-close]")
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
+        await type_("what if I save 10k more and stop at 55?"); await bot_says("I read that as")        # a what-if in words
+        await pg.click("#menu"); await pg.click("[data-m=big]")                                       # larger text
+        await pg.wait_for_function("() => document.documentElement.classList.contains('big-text')"); await shot("c3h-big")
+        await pg.click("#menu"); await pg.click("[data-m=big]")
+        await pg.wait_for_function("() => !document.documentElement.classList.contains('big-text')")
+        await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
         await tap("Book a free call"); await pg.wait_for_selector("[data-slot]", timeout=10000)
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
         await pg.locator("[data-slot]").nth(1).click(); await bot_says("Phone, video or in person?")
