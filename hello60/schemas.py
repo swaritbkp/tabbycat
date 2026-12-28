@@ -182,3 +182,11 @@ class BriefOut(BaseModel):
     status: Literal["draft", "approved", "sent"]
     markdown: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class WhatIfIn(BaseModel):
+    """The what-if levers. Bounded so a crafted request can't make the calculators run long."""
+    extra: int = Field(default=0, ge=0, le=10_00_000)          # extra a month, rupees
+    step_up: float = Field(default=0.0, ge=0.0, le=0.15)       # yearly rise in monthly saving
+    stop_age: int | None = Field(default=None, ge=18, le=75)
+    delay: int = Field(default=0, ge=0, le=10)                 # years before the change starts

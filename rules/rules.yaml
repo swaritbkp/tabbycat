@@ -422,3 +422,45 @@ rules:
   evidence: Collect only what the stated purpose needs, with consent, and keep it no longer than needed.
   checked_on: '2026-12-28'
   check_next: Review with the DPDP Rules once in force.
+- id: R-EDU-INFLATION
+  type: official_data
+  status: draft
+  text: 'Education costs in India rise faster than prices in general. The official CPI education index has risen
+    about 5% a year since 2013, and studies of private fees put it at 10% to 12%. Hello60 uses 10% a year for
+    education goals.'
+  source: Down To Earth, "Rising education cost is a quieter and more consequential form of inflation" (May 27, 2026)
+  source_url: https://www.downtoearth.org.in/governance/rising-education-cost-is-a-quieter-and-more-consequential-form-of-inflation-that-india-is-overlooking
+  evidence: CPI education index up about 89% from 2013 to 2025, about 5% a year; studies put real education inflation at 10-12%.
+  checked_on: '2026-12-28'
+  valid_until: '2027-12-31'
+  check_next: Replace with a primary fee survey once one is chosen.
+- id: R-GOAL-HORIZON-MIX
+  type: method
+  status: draft
+  text: 'Money for a goal is grown at a mix that gets safer as the goal nears: no shares under 3 years, a fifth
+    from 3 to 4 years, two fifths from 5 to 7, and their own mix beyond that. The monthly saving needed is shown
+    as a range from high to low returns.'
+  source: Hello60 method; SEBI investor education asks investors to match an investment to the time they have
+  evidence: Shares can fall sharply over short periods, so money needed soon is usually kept in fixed income.
+  checked_on: '2026-12-28'
+  check_next: Link the host's own goal-planning guide.
+- id: R-SAVE-MORE-TOMORROW
+  type: method
+  status: draft
+  text: 'Promise future me follows Save More Tomorrow: people commit now to raise their saving at their next pay
+    rise, when it hurts least. It is opt-in, the person picks the size, and it names no product.'
+  source: Thaler and Benartzi, Save More Tomorrow, Journal of Political Economy 112(S1), 2004
+  source_url: https://doi.org/10.1086/380085
+  evidence: Saving rates of participants rose from 3.5% to 13.6% over 40 months.
+  checked_on: '2026-12-28'
+  check_next: Confirm the host is comfortable sending a yearly calendar reminder.
+- id: R-FUTURE-SELF
+  type: method
+  status: draft
+  text: 'The letter from you at 60 uses future-self continuity: people who feel closer to their older self save
+    more. Every number in it comes from Hello60''s calculators; it makes no promise and names no product.'
+  source: Hershfield et al., Increasing saving behavior through age-progressed renderings of the future self, Journal of Marketing Research 48, 2011
+  source_url: https://doi.org/10.1509/jmkr.48.SPL.S23
+  evidence: People shown their future self put more into retirement saving than a control group.
+  checked_on: '2026-12-28'
+  check_next: None.

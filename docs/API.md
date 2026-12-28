@@ -42,6 +42,8 @@ The step endpoints below stay for integrations and tests; the agent's tools call
 | POST /sessions/{id}/second-look | all optional: liquid_cash, emis, loans_outstanding, term_cover, health_own, health_employer, dependants, monthly_income, household, income_type, city, youngest_dependant_age, spouse_income, retirement_savings, child_costs, emi_end_age, nri_returned | items (keep, review, ask) with cites | Left out, empty, "skip" or "no idea" stays unknown and is said as unknown (never assumed); "0" or "nothing" is zero; 422 on unreadable amounts or impossible combinations (retirement savings above savings, child costs or EMIs above spend, single parent with no dependants) |
 | POST /sessions/{id}/booking | slot_iso, mode, name, email, consent | booked, brief_id | Slot must come from /slots; 409 if taken |
 | GET /sessions/{id}/booking.ics | - | calendar file | After booking |
+| POST /sessions/{id}/whatif | extra (0 to 10 lakh), step_up (0 to 0.15), stop_age?, delay (0 to 10) | freedom range, Sixty range, share of the money needed, cost of waiting three years | The what-if levers; read only, after Sixty (calc ids WHATIF, DELAY) |
+| GET /sessions/{id}/promise.ics | - | yearly calendar reminder | After a promise to future me (R-SAVE-MORE-TOMORROW) |
 | POST /sessions/{id}/email | email, consent | saved, brief_id | Answer by email without booking |
 | DELETE /sessions/{id} | - | deleted | Deletes the person's data and frees their slot (DPDP) |
 

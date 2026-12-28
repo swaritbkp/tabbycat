@@ -82,3 +82,4 @@ ERRORS = Counter("hello60_turn_errors_total", "Turns that hit an unexpected erro
 TURN_MS = Histogram("hello60_turn_ms", "Time to answer one agent turn, in milliseconds",
                     (25, 50, 100, 250, 500, 1000, 2500, 5000, 10000))
 STATEMENTS = Counter("hello60_statements_total", "CAS statements uploaded, by result (read or failed)")
+FI_EVALS = Counter("hello60_fi_evals_total", "Future AGI eval runs, by eval and result (passed, failed, error)")

@@ -460,6 +460,91 @@ def debt_check(p: Person) -> dict:
             "negative_surplus": surplus is not None and surplus < 0}
 
 
+# ---------- what-if levers, cost of waiting, goals, promise (WHATIF, DELAY, GOAL, PROMISE) ----------
+
+_G = _yaml.safe_load((_Path(__file__).resolve().parent.parent / "config" / "goals.yaml").read_text(encoding="utf-8"))
+GOALS: dict = _G["goals"]
+GOAL_MAX_YEARS: int = _G["max_years"]
+STEP_UPS = (0.0, 0.05, 0.10, 0.15)
+
+
+def _schedule_wealth(p: Person, age: int, band: str, extra: float, step_up: float, delay: int) -> float:
+    """Savings so far plus today's saving, plus a change that starts after `delay` years: from then the monthly
+    saving is (saving + extra) and it rises by step_up a year. Same monthly compounding as fv_monthly."""
+    years = age - p.age
+    if years <= 0:
+        return p.savings_so_far
+    r = blended(band, eq(p))
+    rm = monthly_rate(r)
+    one_year = ((1 + rm) ** 12 - 1) / rm if rm else 12.0
+    total = fv_lump(p.savings_so_far, r, years)
+    for y in range(years):
+        m = p.monthly_saving if y < delay else (p.monthly_saving + extra) * (1 + step_up) ** (y - delay)
+        total += m * one_year * (1 + r) ** (years - 1 - y)
+    return total
+
+
+def _freedom_with(p: Person, band: str, extra: float, step_up: float, delay: int) -> int | None:
+    for a in range(p.age + 1, FREEDOM_MAX_AGE + 1):
+        if _schedule_wealth(p, a, band, extra, step_up, delay) >= corpus_needed(p, a, band):
+            return a
+    return None
+
+
+def whatif(p: Person, extra: float = 0.0, step_up: float = 0.0, stop_age: int | None = None, delay: int = 0) -> dict:
+    """The levers on the Sixty card (calc id WHATIF): freedom range, Sixty range and the gap at the chosen stop age,
+    for a change of `extra` a month and a yearly rise of `step_up`, starting in `delay` years."""
+    extra, delay = max(0.0, extra), max(0, min(delay, 10))
+    stop = max(p.age + 1, min(stop_age or p.stop_age, FREEDOM_MAX_AGE))
+    target = max(SIXTY, p.age)
+    sx = {b: todays_rupees(_schedule_wealth(p, target, b, extra, step_up, delay), target - p.age) for b in BANDS}
+    years = stop - p.age
+    need = corpus_needed(p, stop, "mid")
+    have = _schedule_wealth(p, stop, "mid", extra, step_up, delay)
+    return {"id": "WHATIF", "earliest": _freedom_with(p, "high", extra, step_up, delay),
+            "latest": _freedom_with(p, "low", extra, step_up, delay),
+            "mid": _freedom_with(p, "mid", extra, step_up, delay),
+            "sixty_low": sx["low"], "sixty_high": sx["high"], "stop_age": stop,
+            "gap_today": todays_rupees(max(0.0, need - have), years), "covered": min(1.0, have / need) if need else 1.0}
+
+
+def cost_of_waiting(p: Person, extra: float, step_up: float, wait: int = 3) -> dict:
+    """Freedom age (middle returns) if the change starts now and if it starts in `wait` years (calc id DELAY)."""
+    now, later = _freedom_with(p, "mid", extra, step_up, 0), _freedom_with(p, "mid", extra, step_up, wait)
+    years = (later - now) if now is not None and later is not None else None
+    return {"id": "DELAY", "now": now, "later": later, "wait": wait, "years_lost": years}
+
+
+def goal_equity(p: Person, years: int) -> float:
+    for band in _G["horizon_mix"]:
+        if years < band["under_years"]:
+            return band["equity"]
+    return eq(p)
+
+
+def goal_plan(p: Person, kind: str, cost_today: float, years: int) -> dict:
+    """A goal (calc id GOAL): its cost when it falls due, and the monthly saving that reaches it, from high returns
+    (least) to low returns (most). Money already saved is not assumed to go to the goal."""
+    g = GOALS[kind]
+    years = max(1, min(years, GOAL_MAX_YEARS))
+    future = cost_today * (1 + g["inflation"]) ** years
+    e = goal_equity(p, years)
+    need = {b: future / fv_monthly(1.0, e * EQUITY[b] + (1 - e) * FIXED[b], years) for b in BANDS}
+    share = need["mid"] / p.monthly_saving if p.monthly_saving > 0 else None
+    return {"id": "GOAL", "kind": kind, "label": g["label"], "rule": g["rule"], "inflation": g["inflation"],
+            "years": years, "cost_today": cost_today, "cost_then": future, "equity": e,
+            "monthly_low": need["high"], "monthly_high": need["low"], "monthly_mid": need["mid"],
+            "share_of_saving": share}
+
+
+def promise(p: Person, step_up: float) -> dict:
+    """A yearly rise in monthly saving from the next pay rise (calc id PROMISE): freedom range before and after."""
+    base, after = freedom_range(p), {b: freedom_age(p, b, step_up) for b in BANDS}
+    return {"id": "PROMISE", "step_up": step_up, "before": {"earliest": base["earliest"], "latest": base["latest"]},
+            "after": {"earliest": after["high"], "latest": after["low"]},
+            "sixty_after": sixty(p, step_up) if step_up else sixty(p)}
+
+
 # Plain-words explanation behind the "explain this number" tap (calc id -> text). No personal data.
 EXPLAIN = {
     "SIXTY_TAX": "Sixty less a cautious estimate of tax if everything were withdrawn at 60: equity gains above one year's exemption at 12.5%, other gains at an assumed 20% slab. Draft until the tax rules are checked.",
@@ -471,6 +556,10 @@ EXPLAIN = {
     "COVER": "Term cover: what your family would need each year until your youngest is 25, less your spouse's income, plus loans, minus cash and non-retirement savings. Health cover: suggested by city and family size, with your own base policy kept separate from employer cover.",
     "SPEND_AT_STOP": "Your monthly spending in the first year after you stop, with child costs dropped if your youngest will be grown up, living costs grown at 6% and health costs at 10% a year.",
     "SAVINGS_ALONE": "What your savings so far may grow to by the age you chose with no new saving, compared with the money needed then.",
+    "WHATIF": "Your freedom age and Sixty again, if you save a little more a month, raise your saving each year or stop at another age. The change starts when you say; everything else is worked out the same way as before.",
+    "DELAY": "Your freedom age at middle returns if the change starts now, and if it starts in three years. The difference is what waiting costs.",
+    "GOAL": "What the goal may cost when it falls due (education costs rise 10% a year, others 6%), and the monthly saving that reaches it. Money needed within 3 years earns fixed-income returns only; the mix takes more shares the further away the goal is. The range runs from high returns (least) to low returns (most).",
+    "PROMISE": "Your freedom age if your monthly saving rises by the share you chose every year, starting at your next pay rise.",
     "DEBT": "Your EMIs as a share of take-home pay: up to 30% is comfortable, 30 to 40% worth watching, 40 to 50% heavy, above 50% a strain.",
 }
 

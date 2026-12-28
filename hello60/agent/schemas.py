@@ -31,7 +31,7 @@ class Chip(BaseModel):
     value: str | None = None
     primary: bool = False
     echo: bool = True                   # show the label as the person's message when tapped
-    client: Literal["share", "samples"] | None = None
+    client: Literal["share", "samples", "whatif"] | None = None
 
 
 class Input(BaseModel):

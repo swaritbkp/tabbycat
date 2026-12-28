@@ -26,6 +26,8 @@ BADGES = [  # id, name, what it means
     ("xray", "Portfolio x-ray", "You've seen what you own in one place."),
     ("full", "Full picture", "Everything a planner would ask first, done."),
     ("pro", "Planned with a pro", "A real person will go through it with you."),
+    ("goal", "Goal mapped", "You know what one goal costs and what it takes each month."),
+    ("promise", "Promise to future me", "You'll raise your saving a little at every pay rise."),
 ]
 QUIET_WHEN_HARD = {"sixty"}
 
@@ -62,6 +64,11 @@ def earned(s: Session) -> list[str]:
         out.append("full")
     if s.booking:
         out.append("pro")
+    plans = s.plans or {}
+    if plans.get("goals"):
+        out.append("goal")
+    if plans.get("promise"):
+        out.append("promise")
     return out
 
 

@@ -145,6 +145,7 @@ def draft(s: Session) -> dict:
         for item in s.second_look:
             lines.append(f"- {item['list'].upper()}: {item['text']} [{', '.join(item['cites'])}]")
     lines += _deep_lines(s)
+    lines += _plan_lines(s)
     lines += ["", "## 4 to 6. Your meeting"]
     if s.booking:
         lines.append(f"- Booked: {s.booking['slot_iso']} ({s.booking['mode']}).")
@@ -158,6 +159,22 @@ def draft(s: Session) -> dict:
     lines += ["", (f"_Knowledge library v{lib['version']} ({lib['updated']}). Draft rules are marked in "
                    "rules/rules.yaml until verified._")]
     return {"brief_id": new_id("brf"), "session_id": s.session_id, "status": "draft", "markdown": "\n".join(lines)}
+
+
+def _plan_lines(s) -> list[str]:
+    """Goals they mapped and the promise they made to future them, in their words and choices."""
+    p = s.plans or {}
+    if not (p.get("goals") or p.get("promise")):
+        return []
+    out = ["", "### What they planned themselves"]
+    for g in p.get("goals", []):
+        out.append(f"- Goal: {g['label']} in {g['years']} years, {words_inr(g['cost_today'])} today; about "
+                   f"{words_inr(g['monthly_low'])} to {words_inr(g['monthly_high'])} a month. [GOAL]")
+    if p.get("promise"):
+        pr = p["promise"]
+        out.append(f"- Promise to future me: raise saving {round(100 * pr['step_up'])}% a year from {pr['month']}. "
+                   "Their own commitment; help them keep it, don't sell against it. [PROMISE, R-SAVE-MORE-TOMORROW]")
+    return out
 
 
 def _deep_lines(s) -> list[str]:

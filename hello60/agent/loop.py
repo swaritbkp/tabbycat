@@ -52,7 +52,8 @@ SECOND_LOOK_FIELDS = ("liquid_cash", "emis", "loans_outstanding", "term_cover", 
                       "monthly_income", "spouse_income", "retirement_savings", "child_costs", "dependants",
                       "household", "income_type", "nri_returned", "youngest_dependant_age", "emi_end_age", "city_tier")
 CARD_ACTIONS = {"book_slot": {"slot"}, "book_contact": {"contact"}, "email_contact": {"contact"},
-                "sample": {"sample_start"}, "hold_pick": {"hold_pick"}, "cas": {"cas_read", "cas_fail"}}
+                "sample": {"sample_start"}, "hold_pick": {"hold_pick"}, "cas": {"cas_read", "cas_fail"},
+                "free": {"promise", "promise_off"}, "topics": {"promise", "promise_off"}}
 ALWAYS = {"resume", "hello"}
 EMAIL = __import__("re").compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 SEEN_KEEP = 5
@@ -178,8 +179,30 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
     if st == "deep_use":
         return [Chip(id="use_yes", label="Use the statement", primary=True), Chip(id="use_no", label="Keep mine")], \
             Input(placeholder=PLACEHOLDER["text"])
-    # free: questions, the money check, booking, sharing
+    if st == "goal_kind":
+        return ([Chip(id="goal_kind", label=g["label"], value=k) for k, g in calc.GOALS.items()] +
+                [Chip(id="menu", label="Not now", echo=False)], Input(placeholder=PLACEHOLDER["text"]))
+    if st == "goal_amt":
+        k = s.plans.get("goal_draft", {}).get("kind", "car")
+        return [Chip(id="menu", label="Not now", echo=False)], \
+            Input(kind="money", placeholder=calc.GOALS[k]["example"])
+    if st == "goal_years":
+        return ([Chip(id="say", label=str(y), value=str(y)) for y in (2, 5, 10, 15)] +
+                [Chip(id="menu", label="Not now", echo=False)], Input(kind="age", placeholder="Like 8"))
+    if st == "promise_size":
+        return ([Chip(id="promise_size", label=f"{round(100 * x)}% a year", value=str(x)) for x in calc.STEP_UPS[1:]] +
+                [Chip(id="menu", label="Not now", echo=False)], Input(placeholder=PLACEHOLDER["text"]))
+    if st == "promise_month":
+        return ([Chip(id="promise_month", label=m[:3], value=m) for m in next_months()] +
+                [Chip(id="menu", label="Not now", echo=False)], Input(placeholder=PLACEHOLDER["text"]))
+    # free: questions, the money check, booking, sharing, and planning tools
     out = [Chip(id="topics", label="Common questions", echo=False)]
+    if s.answers_confirmed and s.person:
+        out.append(Chip(id="whatif", label="Try what-ifs", echo=False, client="whatif"))
+        out.append(Chip(id="goal", label="Plan a goal"))
+        if not s.plans.get("promise"):
+            out.append(Chip(id="promise_start", label="Promise future me"))
+        out.append(Chip(id="letter", label="Letter from you at 60"))
     if not s.second_look:
         out.append(Chip(id="check", label=f"{check_name()} (2 min)"))
     if s.answers_confirmed and not (s.deep.get("risk") and s.deep.get("holdings") is not None):
@@ -816,6 +839,126 @@ def deep_done(t: Turn) -> None:
     t.say("deep.done", first=host())
 
 
+# ---------------------------------------------------------------- goals, promise, letter
+
+def next_months() -> list[str]:
+    """The twelve months from next month on, for the pay-rise chips."""
+    from ..ics import MONTHS
+    m = datetime.now(UTC).month                     # this month's index is m - 1, so next month is index m
+    return [MONTHS[(m + i) % 12] for i in range(12)]
+
+
+def start_goal(t: Turn) -> None:
+    t.intent = "goal"
+    state.move(t.s, "goal_kind")
+    t.say("goal.ask")
+
+
+def goal_kind(t: Turn, kind: str | None) -> None:
+    if kind not in calc.GOALS:
+        return t.say("goal.ask")
+    t.s.plans["goal_draft"] = {"kind": kind}
+    state.move(t.s, "goal_amt")
+    t.say("goal.amt", goal=text(calc.GOALS[kind]["label"].lower(), "copy"))
+
+
+def on_goal_amt(t: Turn, raw: str) -> None:
+    eg = text(calc.GOALS[t.s.plans["goal_draft"]["kind"]]["example"].removeprefix("Like "), "example")
+    r = nlu.read_money(raw)
+    if r is None:
+        got = model_read(t, raw, "an amount of money in rupees")
+        r = nlu.read_money(got) if got else None
+    if r is None or nlu.rupees(r) <= 0:
+        return t.say("goal.amt.hint", eg=eg)
+    if not r.sure:
+        return t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
+    t.s.plans["goal_draft"]["cost"] = float(nlu.rupees(r))
+    state.move(t.s, "goal_years")
+    t.say("goal.years")
+
+
+def on_goal_years(t: Turn, raw: str) -> None:
+    y = nlu.read_age(raw)
+    if y is None or not 1 <= y <= calc.GOAL_MAX_YEARS:
+        return t.say("goal.years.hint", eg=num(8, "example"))
+    d = t.s.plans.pop("goal_draft")
+    g = tools.goal_plan(t.s, d["kind"], d["cost"], y)
+    t.s.plans.setdefault("goals", [])
+    t.s.plans["goals"] = ([x for x in t.s.plans["goals"] if x["kind"] != g["kind"]] + [
+        {"kind": g["kind"], "label": g["label"], "years": g["years"], "cost_today": g["cost_today"],
+         "monthly_low": round(g["monthly_low"]), "monthly_high": round(g["monthly_high"])}])[-3:]
+    state.move(t.s, "free")
+    t.say("goal.result", goal=text(g["label"], "copy"), then=money(g["cost_then"], "goal_plan"),
+          today=money(g["cost_today"], "person"), rate=pct(g["inflation"], "goal_plan"))
+    t.card("goal", {"label": g["label"], "years": g["years"], "then": money(g["cost_then"], "goal_plan").shown,
+                    "today": money(g["cost_today"], "person").shown, "low": money(g["monthly_low"], "goal_plan").shown,
+                    "high": money(g["monthly_high"], "goal_plan").shown, "rule": g["rule"],
+                    "safe": g["equity"] == 0})
+    t.say("goal.monthly", low=money(g["monthly_low"], "goal_plan"), high=money(g["monthly_high"], "goal_plan"))
+    if g["equity"] == 0:
+        t.say("goal.safe")
+    if g["share_of_saving"] is None:
+        t.say("goal.nosaving")
+    elif g["share_of_saving"] > 1:
+        t.say("goal.share.over", first=host())
+    else:
+        t.say("goal.share", pct=pct(g["share_of_saving"], "goal_plan"))
+
+
+def start_promise(t: Turn, size: str | None = None) -> None:
+    t.intent = "promise"
+    if size is not None:
+        return promise_size(t, size)
+    state.move(t.s, "promise_size")
+    t.say("promise.ask")
+
+
+def promise_size(t: Turn, size: str | None) -> None:
+    try:
+        x = float(size or "")
+    except ValueError:
+        x = -1.0
+    if x not in calc.STEP_UPS[1:]:
+        state.move(t.s, "promise_size")
+        return t.say("promise.ask")
+    t.s.plans["promise_draft"] = x
+    state.move(t.s, "promise_month")
+    t.say("promise.month")
+
+
+def promise_month(t: Turn, month: str | None) -> None:
+    from ..ics import MONTHS
+    hit = next((m for m in MONTHS if month and m.lower().startswith(month.strip().lower()[:3])), None)
+    if hit is None or len((month or "").strip()) < 3:
+        return t.say("promise.month")
+    x = t.s.plans.pop("promise_draft", calc.STEP_UPS[2])
+    r = tools.promise(t.s, x, hit)
+    state.move(t.s, "free")
+    b, a = r["before"], r["after"]
+    t.say("promise.result", month=text(hit, "person"), pct=pct(x, "promise"),
+          after=text(tools.freedom_text(a["earliest"], a["latest"]), "promise"),
+          before=text(tools.freedom_text(b["earliest"], b["latest"]), "promise"))
+    t.card("promise", {"pct": round(100 * x), "month": hit,
+                       "before": tools.freedom_text(b["earliest"], b["latest"]),
+                       "after": tools.freedom_text(a["earliest"], a["latest"]),
+                       "low": money(r["sixty_after"]["low"], "promise").shown,
+                       "high": money(r["sixty_after"]["high"], "promise").shown})
+    t.say("promise.note")
+
+
+def promise_off(t: Turn) -> None:
+    t.s.plans.pop("promise", None)
+    t.say("promise.off")
+
+
+def show_letter(t: Turn) -> None:
+    t.intent = "letter"
+    out = tools.write_letter(t.s)
+    t.say("letter.intro", sixty=num(60, "product"))
+    t.card("letter", {"text": out["text"], "origin": out["origin"], "checks": out["checks"],
+                      "why": out.get("why")})
+
+
 # ---------------------------------------------------------------- booking
 
 def start_booking(t: Turn) -> None:
@@ -1099,6 +1242,27 @@ def handle(t: Turn, inp: TurnIn) -> None:
         return on_mode(t, hit)
     if st in ("book_contact", "email_contact") and a == "menu":
         return to_menu(t, quiet=True)
+    if st in ("goal_kind", "goal_amt", "goal_years", "promise_size", "promise_month"):
+        if a == "menu":
+            t.s.plans.pop("goal_draft", None)
+            t.s.plans.pop("promise_draft", None)
+            return to_menu(t, quiet=True)
+        if st == "goal_kind":
+            if a == "goal_kind":
+                return goal_kind(t, inp.value)
+            hit = next((k for k, g in calc.GOALS.items() if raw and (k in raw.lower() or
+                        g["label"].lower().split()[-1] in raw.lower())), None)
+            return goal_kind(t, hit)
+        if st == "goal_amt":
+            return on_goal_amt(t, raw) if raw else t.say("goal.amt.hint", eg=text("10 lakh", "example"))
+        if st == "goal_years":
+            return on_goal_years(t, raw)
+        if st == "promise_size":
+            if a == "promise_size":
+                return promise_size(t, inp.value)
+            pick = nlu.read_age(raw)
+            return promise_size(t, str(pick / 100) if pick else None)
+        return promise_month(t, inp.value if a == "promise_month" else raw)
     # free and topics
     if a == "topics":
         return show_topics(t)
@@ -1122,6 +1286,16 @@ def handle(t: Turn, inp: TurnIn) -> None:
         return to_menu(t, quiet=True)
     if a == "share":
         return share(t)
+    if a == "goal":
+        return start_goal(t)
+    if a == "promise_start":
+        return start_promise(t)
+    if a == "promise":
+        return start_promise(t, inp.value)
+    if a == "promise_off":
+        return promise_off(t)
+    if a == "letter":
+        return show_letter(t)
     if raw:
         if st == "topics":
             state.move(s, "free")

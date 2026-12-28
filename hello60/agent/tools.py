@@ -9,8 +9,9 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .. import coach, deep, market, metrics, service
+from .. import calc, coach, deep, market, metrics, service
 from ..tracing import note_tool, tool
+from .render import money
 
 
 @dataclass(frozen=True)
@@ -106,3 +107,48 @@ def risk_profile(s, answers: dict):
 @register("portfolio_facts", "Facts about what the person owns: mix, concentration, same-category funds, plan types")
 def portfolio_facts(holdings: list, equity_tapped):
     return deep.facts(holdings, equity_tapped)
+
+
+def freedom_text(e: int | None, l: int | None) -> str:
+    if e is None:
+        return "after 75"
+    return str(e) if e == l else f"{e} to {'after 75' if l is None else l}"
+
+
+@register("what_if", "Freedom age, Sixty and the gap again for a change in saving, yearly rise, stop age or start")
+def what_if(s, extra: int, step_up: float, stop_age: int | None, delay: int) -> dict:
+    p = s.person
+    step_up = min(calc.STEP_UPS, key=lambda x: abs(x - step_up))       # only the four offered rises
+    w = calc.whatif(p, extra, step_up, stop_age, delay)
+    base = calc.whatif(p)
+    wait = calc.cost_of_waiting(p, extra, step_up) if (extra or step_up) and delay == 0 else None
+    sooner = (base["earliest"] or 76) - (w["earliest"] or 76)          # 76 stands for "after 75"
+    return {"calc_ids": ["WHATIF", "DELAY"], "freedom": freedom_text(w["earliest"], w["latest"]),
+            "earliest": w["earliest"], "latest": w["latest"], "stop_age": w["stop_age"],
+            "sixty": f"{money(w['sixty_low'], 'what_if').shown} to {money(w['sixty_high'], 'what_if').shown}",
+            "covered_pct": round(100 * w["covered"]), "gap": money(w["gap_today"], "what_if").shown if w["gap_today"] > 0
+            else None, "sooner_years": sooner if w["earliest"] is not None else None,
+            "wait": {"years": wait["years_lost"], "wait": wait["wait"]} if wait and wait["years_lost"] else None,
+            "step_up": step_up, "extra": extra, "delay": delay, "age": p.age, "base_stop": p.stop_age,
+            "extra_max": max(20_000, int(round(2 * p.monthly_saving, -3)))}
+
+
+@register("goal_plan", "A goal's cost when it falls due and the monthly saving that reaches it, as a range")
+def goal_plan(s, kind: str, cost_today: float, years: int) -> dict:
+    return calc.goal_plan(s.person, kind, cost_today, years)
+
+
+@register("promise", "Freedom age before and after a yearly rise in saving from the next pay rise", writes=True)
+def promise(s, step_up: float, month: str) -> dict:
+    out = calc.promise(s.person, step_up)
+    s.plans["promise"] = {"step_up": step_up, "month": month}
+    return out
+
+
+@register("write_letter", "A letter from the person at 60, from calculators; reworded only if every check passes",
+          writes=True)
+def write_letter(s) -> dict:
+    from .. import letter
+    out = letter.write(s)
+    s.plans["letter"] = {"origin": out["origin"], "checks": out["checks"]}
+    return out

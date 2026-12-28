@@ -1,0 +1,14 @@
+# Goals for the goal planner. Each goal's yearly cost rise names its rule in rules/rules.yaml.
+# Saving for a goal is grown at a mix that gets safer the nearer the goal is (R-GOAL-HORIZON-MIX).
+goals:
+  education: {label: "Child's education", inflation: 0.10, rule: R-EDU-INFLATION, example: "Like 25 lakh"}
+  home:      {label: "Home down payment", inflation: 0.06, rule: R-INFLATION-6, example: "Like 20 lakh"}
+  car:       {label: "A car",             inflation: 0.06, rule: R-INFLATION-6, example: "Like 10 lakh"}
+  wedding:   {label: "A wedding",         inflation: 0.06, rule: R-INFLATION-6, example: "Like 15 lakh"}
+  travel:    {label: "A big trip",        inflation: 0.06, rule: R-INFLATION-6, example: "Like 3 lakh"}
+# Equity share by years to the goal: under 3 years none, 3 to 4 a fifth, 5 to 7 two fifths, more than 7 their own mix.
+horizon_mix:
+  - {under_years: 3, equity: 0.0}
+  - {under_years: 5, equity: 0.2}
+  - {under_years: 8, equity: 0.4}
+max_years: 30

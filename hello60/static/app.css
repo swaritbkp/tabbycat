@@ -254,3 +254,41 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 .picks .chip { padding: 8px 14px; }
 @media (prefers-reduced-motion: reduce) { .stamp { animation: none; } .ring .fill { transition: none; } }
+
+/* Planning tools: what-ifs, goals, the promise, the letter */
+.card-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.goal .pair { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.goal .pair > div { flex: 1; }
+.goal .pair .k { display: block; color: var(--ink-soft); font-size: 14px; line-height: 19px; }
+.goal .pair b { font-size: 22px; line-height: 28px; font-weight: 700; font-stretch: 115%; white-space: nowrap; }
+.goal .pair > i { flex: none; width: 28px; height: 2px; background: var(--marigold); position: relative; }
+.goal .pair > i::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--marigold); border-right: 0; }
+.goal > p.small { margin-top: 10px; }
+.promise .vow { margin: 4px 0 6px; font-size: 19px; line-height: 27px; }
+.promise .row dd.up { color: var(--leaf); }
+.promise .btn { margin-top: 12px; }
+.letter { padding: 0; overflow: hidden; }
+.letter .paper {
+  padding: 20px 18px 14px 30px; font-size: 17px; line-height: 28px;
+  background: linear-gradient(90deg, transparent 20px, var(--marigold) 20px, var(--marigold) 21.5px, transparent 21.5px),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(183, 205, 217, .55) 27px 28px), var(--letter);
+  background-position: 0 0, 0 19px, 0 0;
+}
+.letter .paper p + p { margin-top: 28px; }
+.letter .paper p:last-child { text-align: right; font-weight: 620; }
+.letter .card-links { padding: 0 18px 12px; border-top: 1px dashed var(--rule); }
+.checks { margin: 10px 0 0; padding-left: 20px; }
+.wi .lever { display: block; margin-top: 14px; }
+.wi .lever span { display: flex; justify-content: space-between; font-weight: 600; }
+.wi .lever output { font-weight: 700; color: var(--ink); }
+.wi input[type=range] { width: 100%; margin-top: 6px; accent-color: var(--ink); height: 32px; }
+.wi .seg { border: 0; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wi .seg legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.wi-out { margin-top: 6px; padding: 4px 14px 14px; border-radius: 16px; background: var(--inland); }
+.wi-out .gain { margin-top: 2px; color: var(--leaf); font-weight: 640; }
+.wi-out .meter { margin-top: 12px; font-size: 14px; color: var(--ink-soft); }
+.wi-out .bar { height: 10px; margin: 4px 0 2px; border-radius: 5px; background: var(--letter); overflow: hidden; }
+.wi-out .bar i { display: block; height: 100%; border-radius: 5px; background: var(--ink); transition: width .3s var(--ease); }
+.wi-out .wait { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--marigold-wash); }
+.wi .btn { margin-top: 12px; }
+.wi > p.small { margin-top: 10px; }

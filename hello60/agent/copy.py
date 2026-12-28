@@ -117,6 +117,28 @@ COPY: dict[str, str] = {
                     "the statement's figure for your Sixty?",
     "deep.used": "Done. Here's your Sixty with the figures from your statement.",
     "deep.kept": "Sure, I'll keep your own figures.",
+    # goal planner, promise to future me, letter from you at sixty
+    "goal.ask": "Which goal shall we plan for?",
+    "goal.amt": "What would {goal} cost if you paid for it today? A rough figure is fine.",
+    "goal.amt.hint": "I didn't catch an amount. Try {eg}.",
+    "goal.years": "And in how many years will you need it?",
+    "goal.years.hint": "A number of years, like {eg}.",
+    "goal.result": "{goal} may cost {then} by then, up from {today} today, because these costs rise about {rate} a year.",
+    "goal.monthly": "Saving about {low} to {high} a month gets you there. The lower figure is if returns go well.",
+    "goal.share": "That's roughly {pct} of what you save each month now.",
+    "goal.share.over": "That's more than you save each month now, so it's worth weighing against your other goals "
+                       "with {first}.",
+    "goal.nosaving": "You aren't saving monthly yet, so this is a good first goal to start with.",
+    "goal.safe": "Because it's close, I've assumed fixed income only. Shares can fall just when you need the money.",
+    "promise.ask": "Here's a small promise you can make to future you: raise your monthly saving a little at every "
+                   "pay rise, when it hurts least. How much?",
+    "promise.month": "When does your pay usually go up?",
+    "promise.result": "Promise made. From {month}, your saving rises {pct} every year. Work could become optional "
+                      "at {after}, instead of {before}.",
+    "promise.note": "It's your promise, not a product. Add the reminder to your calendar, and change or drop it "
+                    "any time.",
+    "promise.off": "Your promise is off. No harm done; you can make one again any time.",
+    "letter.intro": "Here's a letter from you at {sixty}, written only from your own numbers.",
     "deep.done": "That's the deeper look done. {first} will see your profile and holdings before your call.",
     # market facts
     "market.note": "These are facts about the markets, not a forecast, and they don't change your Sixty. {first} "

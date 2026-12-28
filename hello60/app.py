@@ -37,6 +37,7 @@ from .schemas import (
     SecondLookOut,
     SixtyOut,
     TopicAnswerOut,
+    WhatIfIn,
 )
 from .security import SecurityHeaders, host_token, token_problem
 from .store import REPO, StaleSession
@@ -270,6 +271,17 @@ def booking_ics(session_id: str):
                     headers={"Content-Disposition": 'attachment; filename="meeting.ics"'})
 
 
+@app.get("/sessions/{session_id}/promise.ics")
+def promise_ics(session_id: str):
+    """The yearly reminder for the promise to future me (R-SAVE-MORE-TOMORROW)."""
+    s = _session(session_id)
+    pr = (s.plans or {}).get("promise")
+    if not pr:
+        raise HTTPException(404, "no promise")
+    return Response(ics.promise_ics(session_id, pr["month"], round(100 * pr["step_up"])), media_type="text/calendar",
+                    headers={"Content-Disposition": 'attachment; filename="promise-to-future-me.ics"'})
+
+
 @app.post("/sessions/{session_id}/email")
 def email_only(session_id: str, body: EmailOptIn):
     if not body.consent:
@@ -318,6 +330,17 @@ def statement(session_id: str, file: Annotated[UploadFile, File()],
         del data, password
     REPO.save(s)
     return agent.turn(session_id, TurnIn(action=action, turn=turn))
+
+
+@app.post("/sessions/{session_id}/whatif")
+def what_if(session_id: str, body: WhatIfIn):
+    """The what-if levers on the Sixty card: save more a month, raise saving each year, stop at another age, start
+    later. Read only; every number comes from calc.whatif and calc.cost_of_waiting (calc ids WHATIF, DELAY)."""
+    from .agent import tools
+    s = _session(session_id)
+    if not (s.answers_confirmed and s.person):
+        raise HTTPException(409, "see your Sixty first")
+    return tools.what_if(s, body.extra, body.step_up, body.stop_age, body.delay)
 
 
 @app.get("/sessions/{session_id}/transcript")

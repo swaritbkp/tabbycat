@@ -15,7 +15,11 @@ After a money talk, people come up with their own questions and already hold mon
 6. An optional deeper look: a risk profile (capacity from their answers, willingness from six questions; the lower one wins) and what they own, tapped in or read from their CAS statement, shown back as plain facts.
 7. A progress ring, badges and a little confetti mark the way; booking a call earns a badge but isn't part of 100%.
 8. They can ask where the Nifty is or what the repo rate is and get the figure with its source and time; forecasts go to the host.
-9. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
+9. **What-if levers:** save more, raise saving each year, stop at another age or start later, and see the age move, including what three years of waiting costs.
+10. **Plan a goal:** education, a home, a car, a wedding or a trip: its cost then (education at 10% a year, others at 6%, each sourced) and the saving a month that gets there.
+11. **Promise future me:** a Save More Tomorrow pledge to raise saving at every pay rise, with its effect on the freedom age and a yearly calendar reminder. Opt-in, no product.
+12. **A letter from you at 60,** written only from their numbers. A model may polish it only if our number check and Future AGI's hallucination and harmful-advice checks all pass; otherwise the checked letter shows.
+13. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
 
 **Phone side: a conversation with the agent.** Open http://localhost:8000/ (or `/e/<event-id>` from the talk's QR code). Hello60 asks in chat; people type the way they speak ("about 45k a month", "dedh lakh") or tap quick replies. It reads answers back, keeps a question asked mid-way and answers it after the result, shows Sixty as a card with the life strip, talks the result through, runs the discovery coach's follow-up questions, answers their own questions, and runs the money check and booking, all in one chat. No sign-up, under 300 KB, plain JS with no build step. Design and research: [docs/SCREENS.md](docs/SCREENS.md).
 
@@ -76,6 +80,8 @@ Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema i
 | `FI_API_KEY`, `FI_SECRET_KEY` | Future AGI tracing | empty: tracing off |
 | `HELLO60_TRACE_PROJECT` | Future AGI project name | `HELLO60` |
 | `FI_GATEWAY_URL`, `FI_GATEWAY_KEY` | Future AGI model gateway | empty: deterministic wording |
+| `FI_BASE_URL`, `HELLO60_EVAL_MODEL` | Future AGI evals API and eval model (uses the tracing keys) | `https://api.futureagi.com`, `turing_flash` |
+| `HELLO60_EVAL_SAMPLE`, `HELLO60_EVAL_PER_HOUR` | Share of model rewordings Future AGI checks afterwards; cap on eval calls an hour | 1, 300 |
 | `HELLO60_MODEL`, `HELLO60_MODEL_FALLBACKS` | Main model and backups, tried in order | `gpt-4o-mini`, none |
 | `DATABASE_URL` | Postgres | empty: in memory |
 | `HELLO60_DB_POOL_MAX` | Postgres connections per server | 10 |
@@ -96,7 +102,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 332 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 352 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 44 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -105,7 +111,7 @@ make ui          # optional: walk every phone screen in a browser and save scree
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), both eval sets, pip-audit on pinned versions, bandit and a secret scan.
 
 ## By the numbers
-31 endpoints, 46 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+33 endpoints, 50 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Future AGI
 - **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).

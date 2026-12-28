@@ -227,7 +227,7 @@
     const p = S.progress; if (!p) return;
     const steps = p.steps.map((x) => `<li class="${x.done >= 1 ? "done" : x.done > 0 ? "part" : ""}"><i aria-hidden="true"></i><span>${esc(x.label)}</span><small>${x.done >= 1 ? "Done" : x.done > 0 ? Math.round(x.done * 100) + "%" : ""}</small></li>`).join("");
     const got = new Set(p.badges.map((b) => b.id));
-    const all = [["sixty", "Sixty unlocked"], ["honest", "Honest answers"], ["safety", "Safety net checked"], ["know", "Know yourself"], ["xray", "Portfolio x-ray"], ["full", "Full picture"], ["pro", "Planned with a pro"]];
+    const all = [["sixty", "Sixty unlocked"], ["honest", "Honest answers"], ["safety", "Safety net checked"], ["know", "Know yourself"], ["xray", "Portfolio x-ray"], ["full", "Full picture"], ["pro", "Planned with a pro"], ["goal", "Goal mapped"], ["promise", "Promise to future me"]];
     openSheet(`${p.pct}% done`, `<ol class="steps">${steps}</ol>
       <h3 class="sheet-h">Badges, ${p.badges.length} of ${p.all_badges}</h3>
       <div class="stamps">${all.map(([id, name]) => `<div class="stamp mini${got.has(id) ? "" : " locked"}"><div class="in"><b>${esc(name)}</b><span class="sr">${got.has(id) ? "earned" : "not yet"}</span></div></div>`).join("")}</div>
@@ -277,6 +277,40 @@
       }
     });
   }
+  // ---------- what-if levers: the server recomputes with the calculators; nothing is saved ----------
+  function whatIf() {
+    const lever = (name, label, min, max, step, value) => `<label class="lever"><span>${label} <output data-out="${name}"></output></span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+    const seg = (name, legend, opts) => `<fieldset class="seg"><legend>${legend}</legend>${opts.map(([v, t], i) => `<button type="button" class="chip" data-seg="${name}" data-v="${v}" aria-pressed="${i === 0}">${t}</button>`).join("")}</fieldset>`;
+    openSheet("What if…", '<p class="soft">Loading…</p>');
+    api(`/sessions/${S.sid}/whatif`, { method: "POST", body: {} }).then((base) => {
+      const v = { extra: 0, step_up: 0, stop_age: base.base_stop, delay: 0 };
+      fillSheet("What if…", `<div class="wi">
+        ${lever("extra", "Save more a month", 0, base.extra_max, 1000, 0)}
+        ${seg("step_up", "Raise my saving every year", [[0, "No"], [0.05, "5%"], [0.1, "10%"], [0.15, "15%"]])}
+        ${lever("stop_age", "Stop working at", Math.min(75, base.age + 1), 75, 1, base.base_stop)}
+        ${seg("delay", "Start", [[0, "Now"], [1, "In 1 year"], [3, "In 3 years"], [5, "In 5 years"]])}
+        <div class="wi-out" aria-live="polite"></div>
+        <button class="btn" type="button" data-act="keep" hidden>Make the yearly rise a promise</button>
+        <p class="soft small">Same calculators as your Sixty. Illustrations, not promises.</p></div>`);
+      const box = sheet.querySelector(".wi"), out = box.querySelector(".wi-out"), keep = box.querySelector("[data-act=keep]");
+      const label = () => { box.querySelector('[data-out=extra]').textContent = v.extra ? "+" + words(v.extra) : "no change"; box.querySelector('[data-out=stop_age]').textContent = v.stop_age; };
+      const draw = (r) => {
+        out.innerHTML = `<div class="figure"><div class="k">Work becomes optional at</div><div class="v">${esc(r.freedom)}</div></div>
+          ${r.sooner_years > 0 ? `<p class="gain">${r.sooner_years} year${r.sooner_years > 1 ? "s" : ""} sooner than now</p>` : ""}
+          <div class="figure"><div class="k">At 60, in today's money</div><div class="v sm">${esc(r.sixty)}</div></div>
+          <div class="meter"><span>Money needed at ${r.stop_age} that you'd have</span><div class="bar"><i data-css="width:${Math.max(3, r.covered_pct)}%"></i></div><small>${r.covered_pct}%${r.gap ? `, short by ${esc(r.gap)} in today's money` : ""}</small></div>
+          ${r.wait ? `<p class="wait">Waiting ${r.wait.wait} years to start this costs about <b>${r.wait.years} year${r.wait.years > 1 ? "s" : ""}</b> of freedom.</p>` : ""}`;
+        applyCss(out);
+        keep.hidden = !(v.step_up > 0 && v.delay === 0 && S.last?.chips?.some((c) => c.id === "promise_start"));
+      };
+      let timer = null, seq = 0;
+      const run = () => { label(); clearTimeout(timer); timer = setTimeout(async () => { const n = ++seq; try { const r = await api(`/sessions/${S.sid}/whatif`, { method: "POST", body: v }); if (n === seq) draw(r); } catch (e) { out.innerHTML = `<p>${esc(e.message)}</p>`; } }, 180); };
+      box.querySelectorAll("input[type=range]").forEach((x) => (x.oninput = () => { v[x.name] = Number(x.value); run(); }));
+      box.querySelectorAll("[data-seg]").forEach((b) => (b.onclick = () => { box.querySelectorAll(`[data-seg=${b.dataset.seg}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); v[b.dataset.seg] = Number(b.dataset.v); run(); }));
+      keep.onclick = () => { if (busy) return; closeSheet(); me(`Promise future me: ${Math.round(v.step_up * 100)}% a year`); send({ action: "promise", value: String(v.step_up) }); };
+      label(); draw(base);
+    }).catch((e) => fillSheet("What if…", `<p>${esc(e.message)}</p>`));
+  }
   function show() {
     const L = S.last; if (!L) return;
     composerFor(L.input);
@@ -285,6 +319,7 @@
   }
   function tap(c) {
     if (c.client === "samples") return samplePicker();
+    if (c.client === "whatif") return whatIf();
     if (c.echo !== false) me(c.label);
     if (c.client === "share") return shareFamily(c);
     send({ action: c.id, value: c.value ?? null });
@@ -353,7 +388,7 @@
         <div class="figure"><div class="k">At 60 you'd have, in today's money</div><div class="v sm">${amt(r.low)} <small>to</small> ${amt(r.high)}</div></div>
         <div class="switch"><span id="su-${d.id || 0}"><b>Raise my saving 10% a year</b><br><span class="soft small">As your pay grows</span></span>
           <button class="toggle" type="button" role="switch" aria-checked="${st}" aria-labelledby="su-${d.id || 0}" data-act="stepup"></button></div>
-        <button class="link small" type="button" data-act="how">How is this worked out?</button>
+        <div class="card-links">${d.name ? "" : `<button class="link small" type="button" data-act="whatif">Try what-ifs</button>`}<button class="link small" type="button" data-act="how">How is this worked out?</button></div>
         <p class="caveat">${esc(sx.caveat)}</p></div>`;
     },
     check: (d) => {
@@ -400,11 +435,40 @@
         <button class="btn" type="submit" disabled>Read my statement</button>
         <p class="soft small">CAMS and KFintech: the password you chose when asking for it. NSDL and CDSL: your PAN in capitals, then your birth date as DDMMYYYY.</p>
       </form></div>`,
+    goal: (d) => `<div class="card goal"><h2>${esc(d.label)}</h2>
+      <div class="pair"><div><span class="k">Today</span><b>${esc(d.today)}</b></div><i aria-hidden="true"></i><div><span class="k">In ${d.years} years</span><b>${esc(d.then)}</b></div></div>
+      <div class="figure"><div class="k">Saving a month to get there</div><div class="v sm">${esc(d.low)} <small>to</small> ${esc(d.high)}</div></div>
+      <p class="soft small">${d.safe ? "Close goals assume fixed income only. " : ""}The lower figure is if returns go well. Illustration, not a promise.</p></div>`,
+    promise: (d) => `<div class="card promise"><h2>My promise to future me</h2>
+      <p class="vow">From <b>${esc(d.month)}</b>, I raise my monthly saving <b>${d.pct}%</b> at every pay rise.</p>
+      <dl class="rows"><div class="row"><dt>Work optional, before</dt><dd>${esc(d.before)}</dd></div><div class="row"><dt>With the promise</dt><dd class="up">${esc(d.after)}</dd></div>
+      <div class="row"><dt>At 60, in today's money</dt><dd>${esc(d.low)} to ${esc(d.high)}</dd></div></dl>
+      <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/promise.ics" download="promise-to-future-me.ics">Add yearly reminder</a>
+      <button class="link small" type="button" data-act="drop">Drop my promise</button></div>`,
+    letter: (d) => `<div class="card letter"><div class="paper">${d.text.split(/\n\n/).map((para) => `<p>${para.split("\n").map(esc).join("<br>")}</p>`).join("")}</div>
+      <div class="card-links"><button class="link small" type="button" data-act="share">Share my letter</button><button class="link small" type="button" data-act="checked">How this was checked</button></div></div>`,
     booked: (d) => `<div class="card booked"><h2>You're booked</h2><p class="when">${esc(fmtSlot(d.slot))}</p>
       <p>${esc({ call: "Phone call", video: "Video call", in_person: "In person" }[d.mode] || "Call")} with ${esc(host)}, ${esc(BOOT.host_label)}.</p>
       <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
   };
   const WIRE = {
+    promise: (el) => {
+      el.querySelector("[data-act=drop]").onclick = () => { if (busy) return; me("Drop my promise"); send({ action: "promise_off" }); };
+    },
+    letter: (el, m) => {
+      const d = m.data;
+      el.querySelector("[data-act=share]").onclick = () => {
+        const text = d.text + "\n\nMade with Hello60.";
+        if (navigator.share) navigator.share({ text }).catch(() => {});
+        else navigator.clipboard?.writeText(text).then(() => local("Copied. Paste it wherever you like."), () => {});
+      };
+      el.querySelector("[data-act=checked]").onclick = () => {
+        const names = { detect_hallucination: "Nothing made up (Future AGI)", is_harmful_advice: "No harmful advice (Future AGI)" };
+        const rows = (d.checks || []).map((c) => `<li>${esc(names[c.eval] || c.eval)}: <b>${c.passed === true ? "passed" : c.passed === false ? "failed" : "no answer"}</b></li>`).join("");
+        openSheet("How this letter was checked", `<p>Every number in it comes from the same calculators as your Sixty. It makes no promise and names no product.</p>
+          <p>${d.origin === "model" ? "An AI model polished the wording. It was kept because it added no new numbers and passed these checks:" : `You're reading the checked version${d.why ? `, because of ${esc(d.why)}` : ""}.`}</p>${rows ? `<ul class="checks">${rows}</ul>` : ""}`);
+      };
+    },
     holdings_pick: (el) => {
       const done = el.querySelector("[data-act=done]");
       const live = () => S.last?.stage === "hold_pick" && el === log.lastElementChild;
@@ -439,6 +503,7 @@
         el.querySelector("[data-act=stepup]").setAttribute("aria-checked", String(d.stepUp));
         live.textContent = tmp.querySelector(".strip").getAttribute("aria-label");
       };
+      el.querySelector("[data-act=whatif]")?.addEventListener("click", whatIf);
       el.querySelector("[data-act=how]").onclick = async () => {
         openSheet("How this is worked out", '<p class="soft">Loading…</p>');
         try {

@@ -26,3 +26,27 @@ def meeting_ics(uid: str, start: datetime, minutes: int, host: str, mode: str) -
         "END:VEVENT", "END:VCALENDAR",
     ]
     return "\r\n".join(lines) + "\r\n"
+
+
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")
+
+
+def promise_ics(uid: str, month: str, pct: int, now: datetime | None = None) -> str:
+    """A yearly all-day reminder on the 1st of the month of the next pay rise: the promise to future me."""
+    now = now or datetime.now(UTC)
+    m = MONTHS.index(month) + 1
+    year = now.year if m > now.month else now.year + 1
+    day = f"{year:04d}{m:02d}01"
+    nxt = (datetime(year, m, 1, tzinfo=UTC) + timedelta(days=1)).strftime("%Y%m%d")
+    desc = (f"Your Hello60 promise to future you: raise your monthly saving by {pct}% this year, as your pay rises. "
+            "It's your promise, not a product. Change or drop it any time.")
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Hello60//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+        "BEGIN:VEVENT", f"UID:{uid}-promise@hello60", f"DTSTAMP:{_utc(now)}",
+        f"DTSTART;VALUE=DATE:{day}", f"DTEND;VALUE=DATE:{nxt}", "RRULE:FREQ=YEARLY",
+        f"SUMMARY:{_esc(f'Raise my saving {pct}% (promise to future me)')}", f"DESCRIPTION:{_esc(desc)}",
+        "BEGIN:VALARM", "TRIGGER:PT10H", "ACTION:DISPLAY", f"DESCRIPTION:{_esc('Your promise to future you')}",
+        "END:VALARM", "END:VEVENT", "END:VCALENDAR",
+    ]
+    return "\r\n".join(lines) + "\r\n"
