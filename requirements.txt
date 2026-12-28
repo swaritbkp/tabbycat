@@ -10,4 +10,4 @@ casparser>=1.5,<2   # optional CAS statement reading (MIT); uses pypdfium2
 psycopg[binary]>=3.2
 psycopg-pool>=3.2
 pytest>=8
-# optional: fi-instrumentation-otel (tracing), psycopg[binary] (Postgres)
+fi-instrumentation-otel>=1.5,<2   # Future AGI tracing (only active when FI_API_KEY and FI_SECRET_KEY are set)
