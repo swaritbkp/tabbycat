@@ -47,7 +47,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.12.1", lifespan=upkeep.lifespan)
+app = FastAPI(title="Hello60", version="0.13.0", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
@@ -383,6 +383,8 @@ def metrics_text():
 def delete(session_id: str):
     """DPDP delete. The random session id is the person's key; no account needed."""
     REPO.delete_person(session_id)
+    from . import webhook
+    webhook.enqueue("lead.deleted", session_id)            # the host's CRM is told to delete too (DPDP)
     return {"deleted": True}
 
 
@@ -436,6 +438,10 @@ app.include_router(dashboard_router)
 from .host_live import router as host_live_router
 
 app.include_router(host_live_router)
+
+from .host_tools import router as host_tools_router
+
+app.include_router(host_tools_router)
 
 from .takehome import router as takehome_router
 

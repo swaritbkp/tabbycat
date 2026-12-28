@@ -16,12 +16,13 @@ enter the transcript, the logs or a model.
 """
 from __future__ import annotations
 
+import re
 import time
 from datetime import UTC, datetime
 
 from pydantic import ValidationError
 
-from .. import calc, coach, deep, llm, market, metrics, progress, service, settings
+from .. import calc, coach, deep, llm, market, metrics, progress, service, settings, webhook
 from ..guard import looks_like_injection, redact_pii
 from ..obs import event
 from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
@@ -57,7 +58,7 @@ CARD_ACTIONS = {"book_slot": {"slot"}, "book_contact": {"contact"}, "email_conta
                 "sample": {"sample_start"}, "hold_pick": {"hold_pick"}, "cas": {"cas_read", "cas_fail"},
                 "free": {"promise", "promise_off"}, "topics": {"promise", "promise_off"}}
 ALWAYS = {"resume", "hello"}
-EMAIL = __import__("re").compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
+EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 SEEN_KEEP = 5
 AGENT_VERSION = "1.0"
 
@@ -1067,10 +1068,24 @@ def on_mode(t: Turn, mode: str | None) -> None:
     t.card("contact", {"mode": "book", "slot": t.s.book["slot"]})
 
 
+MOBILE = re.compile(r"^[6-9]\d{9}$")
+
+
+def indian_mobile(raw: str | None) -> str | None:
+    """10 digits starting 6 to 9, after dropping spaces, dashes, a leading 0 or +91. None if it isn't one."""
+    d = re.sub(r"[\s\-()]", "", raw or "")
+    d = re.sub(r"^(\+?91|0)(?=\d{10}$)", "", d)
+    return d if MOBILE.match(d) else None
+
+
 def on_contact(t: Turn, c: ContactIn) -> None:
+    mobile = indian_mobile(c.phone) if c.whatsapp else None
     why = ("please tick the consent box." if not c.consent else
            "please add your name." if t.s.stage == "book_contact" and (not c.name or len(c.name.strip()) < 2) else
-           "that email doesn't look right." if not EMAIL.match(c.email.strip()) else None)
+           "that email doesn't look right." if not EMAIL.match(c.email.strip()) else
+           "that mobile number doesn't look right: it needs 10 digits." if c.whatsapp and c.phone and not mobile
+           else "please add the mobile number for WhatsApp, or untick that box." if c.whatsapp and not c.phone
+           else None)
     if why:
         t.say("contact.bad", why=text(why, "copy"))
         return
@@ -1084,6 +1099,7 @@ def on_contact(t: Turn, c: ContactIn) -> None:
             t.problem(e)
             return
         metrics.BOOKINGS.inc(kind="meeting")
+        webhook.enqueue("lead.booked", t.s.session_id)
         t.intent = "booked"
         t.card("booked", {"slot": t.s.booking["slot_iso"], "mode": t.s.booking["mode"]})
         t.say("book.done")
@@ -1093,8 +1109,11 @@ def on_contact(t: Turn, c: ContactIn) -> None:
             t.s.plans["followup_ok"] = datetime.now(UTC).isoformat(timespec="seconds")
             REPO.log_consent(t.s.session_id, "one follow-up email", "given")
         metrics.BOOKINGS.inc(kind="email")
+        webhook.enqueue("lead.emailed", t.s.session_id)
         t.intent = "emailed"
         t.say("email.done", first=host())
+    if mobile:                                          # its own purpose and consent; a number without the box is dropped
+        REPO.save_phone(t.s.session_id, mobile)
     to_menu(t, quiet=True)
 
 

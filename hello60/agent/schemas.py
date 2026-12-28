@@ -46,6 +46,8 @@ class ContactIn(BaseModel):
     email: str = Field(max_length=254)
     consent: bool = False
     followup: bool = False              # a separate, unticked box: one follow-up email from the host is fine
+    phone: str | None = Field(default=None, max_length=20)   # optional; kept only with the WhatsApp box ticked
+    whatsapp: bool = False              # its own unticked box: the host may WhatsApp about this meeting
 
 
 class TurnIn(BaseModel):

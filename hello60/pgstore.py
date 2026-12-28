@@ -134,7 +134,15 @@ class PostgresRepo:
             r = c.execute("select * from contacts where session_id = %s", (session_id,)).fetchone()
         if not r:
             return None
-        return Contact(**{**r, "name": vault.open_(r["name"]), "email": vault.open_(r["email"])})
+        return Contact(**{**r, "name": vault.open_(r["name"]), "email": vault.open_(r["email"]),
+                          "phone": vault.open_(r.get("phone"))})
+
+    def save_phone(self, session_id: str, phone: str) -> None:
+        """Only after a contact exists, and only with its own WhatsApp consent."""
+        with self._conn() as c:
+            cur = c.execute("update contacts set phone = %s where session_id = %s", (vault.seal(phone), session_id))
+            if cur.rowcount:
+                self.log_consent(session_id, "WhatsApp about this meeting", "given", c)
 
     def raw_contact(self, session_id: str) -> Contact | None:
         with self._conn() as c:
@@ -143,10 +151,10 @@ class PostgresRepo:
 
     def reseal_contacts(self) -> int:
         with self._conn() as c:
-            rows = c.execute("select session_id, name, email from contacts for update").fetchall()
+            rows = c.execute("select session_id, name, email, phone from contacts for update").fetchall()
             for r in rows:
-                c.execute("update contacts set name = %s, email = %s where session_id = %s",
-                          (vault.reseal(r["name"]), vault.reseal(r["email"]), r["session_id"]))
+                c.execute("update contacts set name = %s, email = %s, phone = %s where session_id = %s",
+                          (vault.reseal(r["name"]), vault.reseal(r["email"]), vault.reseal(r["phone"]), r["session_id"]))
         return len(rows)
 
     # audit log, events, single runner for background jobs
@@ -239,6 +247,34 @@ class PostgresRepo:
             return False
 
     # DPDP delete
+    # webhook outbox: event and session id only; the payload is built when it is sent
+    def webhook_enqueue(self, event: str, session_id: str) -> None:
+        with self._conn() as c:
+            c.execute("insert into webhook_outbox (event, session_id) values (%s, %s)", (event, session_id))
+
+    def webhook_purge(self, session_id: str) -> None:
+        with self._conn() as c:
+            c.execute("delete from webhook_outbox where session_id = %s and state = 'queued'", (session_id,))
+
+    def webhook_due(self, now: datetime, limit: int = 50) -> list[dict]:
+        with self._conn() as c:
+            return c.execute("select id, event, session_id, tries from webhook_outbox where state = 'queued' and "
+                             "next_at <= %s order by id limit %s", (now, limit)).fetchall()
+
+    def webhook_result(self, row_id: int, ok: bool, note: str, retry_at: datetime | None) -> None:
+        state = "sent" if ok else ("queued" if retry_at else "failed")
+        with self._conn() as c:
+            c.execute("update webhook_outbox set tries = tries + 1, note = %s, state = %s, "
+                      "next_at = coalesce(%s, next_at) where id = %s", (note[:200], state, retry_at, row_id))
+
+    def webhook_stats(self) -> dict:
+        with self._conn() as c:
+            rows = c.execute("select state, count(*) as n from webhook_outbox group by state").fetchall()
+            last = c.execute("select note from webhook_outbox where tries > 0 order by id desc limit 1").fetchone()
+        n = {r["state"]: r["n"] for r in rows}
+        return {"queued": n.get("queued", 0), "sent": n.get("sent", 0), "failed": n.get("failed", 0),
+                "last": last["note"] if last else None}
+
     def delete_person(self, session_id: str) -> None:
         with self._conn() as c:
             c.execute("delete from sessions where session_id = %s", (session_id,))   # cascades

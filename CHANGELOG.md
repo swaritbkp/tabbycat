@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 (Dec 28, 2026): five must-buy features (plan and review: docs/MUST_BUY.md)
+- WhatsApp hand-off: optional mobile with its own consent, sealed like the email; an audited one-tap link for the host
+  with a message about the meeting only.
+- Signed CRM webhook (lead.booked, lead.emailed, lead.deleted) with an outbox, five retries, SSRF protection and DPDP
+  delete propagation.
+- Compliance record per conversation (page, JSON, event export), event report with defined rates and the
+  five-person rule, and the Today call sheet with 60-second prep.
+
 ## 0.12.1 (Dec 28, 2026): fixes from Pankaj's review (details and the recorded "before": docs/FIX_LOG.md)
 - No model rewording of any answer with personal numbers; plainer stop-age wording; expenses questions go to the
   inflation answer by rule.

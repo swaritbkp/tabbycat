@@ -128,6 +128,9 @@ async def loop() -> None:
     while True:
         try:
             await asyncio.to_thread(run_job, "reminders", send_due)
+            from . import webhook
+            if webhook.enabled():
+                await asyncio.to_thread(run_job, "webhooks", webhook.deliver_due)
             if ticks % 60 == 0:
                 await asyncio.to_thread(run_job, "purge", purge)
         except Exception:

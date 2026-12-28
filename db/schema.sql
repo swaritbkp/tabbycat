@@ -85,3 +85,18 @@ do $$ begin
       check (action in ('given', 'withdrawn', 'deleted', 'used'));
   end if;
 end $$;
+
+-- 0.13: an optional mobile for WhatsApp, kept only with its own consent and sealed like the email
+alter table contacts add column if not exists phone text;
+create table if not exists webhook_outbox (  -- event and session id only: the payload is built when it is sent
+  id         bigserial primary key,
+  event      text not null,
+  session_id text not null,                  -- no foreign key: lead.deleted outlives the session
+  state      text not null default 'queued' check (state in ('queued','sent','failed')),
+  tries      integer not null default 0,
+  next_at    timestamptz not null default now(),
+  note       text not null default '',
+  created_at timestamptz not null default now());
+create index if not exists webhook_due on webhook_outbox(state, next_at);
+
+insert into schema_migrations (version) values ('0.13-whatsapp-webhook') on conflict do nothing;

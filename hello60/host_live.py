@@ -367,8 +367,16 @@ def ops() -> dict:
         "eval_pass_rate": round(100 * sum(v["passed"] for v in ev.values()) / judged) if judged else None,
         "policy_blocks": int(metrics.total(metrics.POLICY, result="blocked")),
         "replays": int(metrics.total(metrics.REPLAYS)), "stale": int(metrics.total(metrics.STALE)),
-        "jobs": upkeep.JOBS, "store": type(REPO).__name__,
+        "jobs": upkeep.JOBS, "store": type(REPO).__name__, "webhook": _webhook_line(),
     }
+
+
+def _webhook_line() -> str:
+    from . import webhook
+    if not webhook.enabled():
+        return "off (set HELLO60_WEBHOOK_URL and HELLO60_WEBHOOK_SECRET)"
+    st = REPO.webhook_stats()
+    return f"{st['sent']} sent, {st['queued']} waiting, {st['failed']} failed; last: {st['last'] or '-'}"
 
 
 @router.get("/host/ops", response_class=HTMLResponse)
@@ -384,7 +392,7 @@ def ops_page(hello60_host: str | None = Cookie(default=None)):
             ("Future AGI checks passed", f(d["eval_pass_rate"], "%")),
             ("Replies fixed by the policy check", f(d["policy_blocks"])),
             ("Double taps answered once", f(d["replays"])), ("Old buttons pressed", f(d["stale"])),
-            ("Storage", d["store"])]
+            ("Storage", d["store"]), ("CRM webhook", d["webhook"])]
     jobs = "".join(f"<tr><td>{html.escape(k)}</td><td>{html.escape(v.get('at', '-'))}</td>"
                    f"<td>{html.escape(v.get('result', 'skipped: another server ran it'))}</td>"
                    f"<td>{v.get('ms', '')}</td></tr>" for k, v in d["jobs"].items()) or \

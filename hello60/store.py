@@ -8,6 +8,7 @@ import contextlib
 import copy
 import secrets
 import threading
+from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Protocol
@@ -88,6 +89,7 @@ class Contact:
     email: str
     consent_purpose: str
     consent_at: datetime
+    phone: str | None = None            # Indian mobile, 10 digits; only with its own WhatsApp consent
 
 
 class Repo(Protocol):
@@ -96,6 +98,8 @@ class Repo(Protocol):
     def save(self, s: Session) -> None: ...
     def save_contact(self, c: Contact) -> None: ...
     def contact(self, session_id: str) -> Contact | None: ...
+    def raw_contact(self, session_id: str) -> Contact | None: ...
+    def save_phone(self, session_id: str, phone: str) -> None: ...
     def save_brief(self, brief: dict) -> None: ...
     def log_consent(self, session_id: str, purpose: str, action: str) -> None: ...
     def taken_slots(self) -> set[str]: ...
@@ -118,6 +122,11 @@ class Repo(Protocol):
     def claim_reminder(self, session_id: str, kind: str) -> bool: ...
     def book(self, s: Session, slot_iso: str | None, contact: Contact, brief: dict) -> bool: ...
     def purge_served(self, older_than: datetime) -> int: ...
+    def webhook_enqueue(self, event: str, session_id: str) -> None: ...
+    def webhook_purge(self, session_id: str) -> None: ...
+    def webhook_due(self, now: datetime, limit: int = 50) -> list[dict]: ...
+    def webhook_result(self, row_id: int, ok: bool, note: str, retry_at: datetime | None) -> None: ...
+    def webhook_stats(self) -> dict: ...
 
 
 class MemoryRepo:
@@ -130,6 +139,7 @@ class MemoryRepo:
         self._c: dict[str, Contact] = {}
         self._b: dict[str, dict] = {}
         self.consent_log: list[dict] = []     # session id, purpose, action, time; no personal data
+        self._hooks: list[dict] = []          # webhook outbox: event, session id and delivery state only
         self._slots: dict[str, str] = {}      # slot iso -> session id
         self._reminders: set[tuple[str, str]] = set()
         self._audit: list[dict] = []
@@ -184,7 +194,14 @@ class MemoryRepo:
 
     def contact(self, session_id: str) -> Contact | None:
         c = self._c.get(session_id)
-        return replace(c, name=vault.open_(c.name), email=vault.open_(c.email)) if c else None
+        return replace(c, name=vault.open_(c.name), email=vault.open_(c.email), phone=vault.open_(c.phone)) if c else None
+
+    def save_phone(self, session_id: str, phone: str) -> None:
+        """Only after a contact exists, and only with its own WhatsApp consent."""
+        c = self._c.get(session_id)
+        if c is not None:
+            self._c[session_id] = replace(c, phone=vault.seal(phone))
+            self.log_consent(session_id, "WhatsApp about this meeting", "given")
 
     def raw_contact(self, session_id: str) -> Contact | None:
         """As stored, for tests: sealed when encryption is on."""
@@ -192,7 +209,7 @@ class MemoryRepo:
 
     def reseal_contacts(self) -> int:
         for k, c in list(self._c.items()):
-            self._c[k] = replace(c, name=vault.reseal(c.name), email=vault.reseal(c.email))
+            self._c[k] = replace(c, name=vault.reseal(c.name), email=vault.reseal(c.email), phone=vault.reseal(c.phone))
         return len(self._c)
 
     # audit log, events, single runner for background jobs
@@ -287,6 +304,33 @@ class MemoryRepo:
             for bid in [b for b, v in self._b.items() if v["session_id"] == k]:
                 self._b.pop(bid)
         return len(old)
+
+    # webhook outbox: event and session id only; the payload is built when it is sent
+    def webhook_enqueue(self, event: str, session_id: str) -> None:
+        with self._lock:
+            self._hooks.append({"id": len(self._hooks) + 1, "event": event, "session_id": session_id, "tries": 0,
+                                "next_at": datetime.now(UTC), "state": "queued", "note": ""})
+
+    def webhook_purge(self, session_id: str) -> None:
+        with self._lock:
+            self._hooks = [h for h in self._hooks if not (h["session_id"] == session_id and h["state"] == "queued")]
+
+    def webhook_due(self, now: datetime, limit: int = 50) -> list[dict]:
+        return [dict(h) for h in self._hooks if h["state"] == "queued" and h["next_at"] <= now][:limit]
+
+    def webhook_result(self, row_id: int, ok: bool, note: str, retry_at: datetime | None) -> None:
+        with self._lock:
+            for h in self._hooks:
+                if h["id"] == row_id:
+                    h["tries"] += 1
+                    h["note"] = note
+                    h["state"] = "sent" if ok else ("queued" if retry_at else "failed")
+                    h["next_at"] = retry_at or h["next_at"]
+
+    def webhook_stats(self) -> dict:
+        c = Counter(h["state"] for h in self._hooks)
+        last = self._hooks[-1]["note"] if self._hooks else None
+        return {"queued": c.get("queued", 0), "sent": c.get("sent", 0), "failed": c.get("failed", 0), "last": last}
 
     def purge_served(self, older_than: datetime) -> int:
         """Purpose served: meetings held, or email requests made, before the cut-off. Delete them like a DPDP delete."""

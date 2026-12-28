@@ -162,7 +162,8 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
         return _page("Sign in", "<form method=post action=/host/login class=b><p>Host token</p>"
                      "<input type=password name=token required> <button>Sign in</button></form>")
     briefs = REPO.briefs(status)
-    nav = ("<p class=s><a href=/host/quality>Quality: Future AGI checks</a> · <a href=/host/ops>Ops</a> · "
+    nav = ("<p class=s><a href=/host/today>Today's meetings</a> · <a href=/host/report>Event reports</a> · "
+           "<a href=/host/quality>Quality: Future AGI checks</a> · <a href=/host/ops>Ops</a> · "
            "<a href=/host/followups>Follow-ups</a> · <a href=/host/audit>Audit log</a> · "
            "<a href=/host/leads.csv>Download leads (CSV)</a></p>")
     from .host_live import event_form
@@ -189,8 +190,11 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
                     f"<span class=s>(your disclaimers are added automatically)</span></p>"
                     f"<textarea name=answer_text>{ans}</textarea><p><button>Approve and send</button></p></form>")
         reason = (f"<p class=why>Why now: {html.escape('; '.join(why))}.</p>" if why else "")
+        from .host_tools import wa_link
+        sid = html.escape(b["session_id"])
+        links = f"<p>{wa_link(b['session_id'])} <a href='/host/record/{sid}'>Compliance record</a></p>"
         cards.append(f"<div class=b><span class=tag>{html.escape(b['status'])}</span>{reason}"
-                     f"<pre>{html.escape(b['markdown'])}</pre>{form}</div>")
+                     f"<pre>{html.escape(b['markdown'])}</pre>{links}{form}</div>")
     return _page("Briefs", top + "".join(cards))
 
 

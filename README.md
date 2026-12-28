@@ -85,7 +85,8 @@ Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema i
 | `FI_API_KEY`, `FI_SECRET_KEY` | Future AGI tracing | empty: tracing off |
 | `HELLO60_TRACE_PROJECT` | Future AGI project name | `HELLO60` |
 | `FI_GATEWAY_URL`, `FI_GATEWAY_KEY` | Future AGI model gateway | empty: deterministic wording |
-| `HELLO60_DATA_KEYS` | Keys that encrypt names and emails at rest, newest first; make one with the command in hello60/vault.py | empty: stored as given, /ready says so |
+| `HELLO60_DATA_KEYS` | Keys that encrypt names, emails and mobiles at rest, newest first; make one with the command in hello60/vault.py | empty: stored as given, /ready says so |
+| `HELLO60_WEBHOOK_URL`, `HELLO60_WEBHOOK_SECRET` | The host's CRM gets `lead.booked`, `lead.emailed` and `lead.deleted`, signed (HMAC-SHA256), retried five times; https only, never an internal address | empty: off |
 | `FI_BASE_URL`, `HELLO60_EVAL_MODEL` | Future AGI evals API and eval model (uses the tracing keys) | `https://api.futureagi.com`, `turing_flash` |
 | `HELLO60_EVAL_SAMPLE`, `HELLO60_EVAL_PER_HOUR` | Share of model rewordings Future AGI checks afterwards; cap on eval calls an hour | 1, 300 |
 | `HELLO60_MODEL`, `HELLO60_MODEL_FALLBACKS` | Main model and backups, tried in order | `gpt-4o-mini`, none |
@@ -108,7 +109,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 400 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 422 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -140,10 +141,17 @@ back to the person before it is used, so a misread (one case tried "say 10 crore
 
 **Evals on the live model:** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
-the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 400 tests.
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 422 tests.
 
 ## By the numbers
-50 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+57 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+
+## Why an MFD or a wealthtech would buy it ([plan and review](docs/MUST_BUY.md))
+- **WhatsApp, one tap:** people can leave a mobile with its own consent; the host opens WhatsApp with a short message about the meeting and presses Send on their own phone.
+- **Straight into the CRM:** a signed webhook on every booking and email request, retried, and a delete passed on when a person asks (DPDP).
+- **A record for the regulator:** each conversation as shown, with the source of every number, the disclaimers, consent history and the versions in force; one event exports as JSON lines.
+- **Proof it pays:** an event report with the funnel, booking and contact rates, and minutes to book, with small rooms kept anonymous.
+- **Today's call sheet:** meetings in order with 60-second prep: their numbers, their own questions, what they raised, two openers and the "don't say" list.
 
 ## For the host, and under the hood
 - **Talk day:** set up each talk (title, city, date, theme) for the poster, the room pulse and which question shows first; a big-screen pulse; a question wall with numbers hidden; a lead CSV for the CRM.

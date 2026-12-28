@@ -72,6 +72,13 @@ The step endpoints below stay for integrations and tests; the agent's tools call
 | GET /host/followups | - | people who ticked the follow-up box, with drafts | Signed in |
 | POST /host/followups/{id}/draft | - | drafts one follow-up (checked like the letter) | Signed in; only with its own consent |
 | POST /host/followups/{id}/send | text | sends it once, after the number check | Signed in; marks the consent used |
+| GET /host/today | - | today's and tomorrow's meetings in India time, each with 60-second prep | Signed in; audited |
+| GET /host/wa/{id} | - | opens WhatsApp on the host's phone with a short message about the meeting | Signed in; only with the person's WhatsApp consent; no amounts in the message; audited |
+| GET /host/record/{id} | - | compliance record: what was shown, the source of every number, disclaimers, consent, versions | Signed in; no contact details; audited |
+| GET /host/record/{id}.json | - | the same record as JSON | Signed in; audited |
+| GET /host/records/{id}.jsonl | - | every compliance record for one event, one per line | Signed in; audited |
+| GET /host/report | - | all events: joined, finished, booked, booking and contact rates | Signed in |
+| GET /host/report/{id} | - | one event's report, each rate defined | Signed in; spread and topics only for 5 or more |
 | POST /host/logout | - | redirect | Clears the host cookie |
 | POST /host/login | token (form) | redirect | Sets an HttpOnly, SameSite=Strict cookie for 12 hours; 10 tries per 10 minutes |
 | POST /host/briefs/{id}/send | answer_text, confirm? (form) | redirect or a warning page | Warns on new numbers or forbidden words; tick "Send anyway" to override |

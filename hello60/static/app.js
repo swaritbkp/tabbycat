@@ -429,8 +429,10 @@
         <label class="field"><span>Your email</span><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" required></label>
         <label class="consent"><input type="checkbox" name="consent"><span>${esc(BOOT.consent)}</span></label>
         ${d.mode === "book" ? "" : `<label class="consent"><input type="checkbox" name="followup"><span>One follow-up email from ${esc(first)} later is fine. Optional.</span></label>`}
+        <label class="field"><span>Mobile for WhatsApp (optional)</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98765 43210"></label>
+        <label class="consent"><input type="checkbox" name="whatsapp"><span>${esc(first)} may WhatsApp me about this. Optional.</span></label>
         <button class="btn" type="submit" disabled>${d.mode === "book" ? `Book ${esc(fmtSlot(d.slot))}` : "Email me my numbers"}</button>
-        <p class="soft small">Your name and email go only to ${esc(first)}, never into this chat.</p>
+        <p class="soft small">Your name, email and mobile go only to ${esc(first)}, never into this chat.</p>
       </form></div>`,
     badge: (d) => `<div class="stamp" role="status"><div class="in"><span class="pct">${d.pct}%</span><b>${esc(d.name)}</b><p>${esc(d.means)}</p>${d.next ? `<p class="next">Next: ${esc(d.next.label)}${d.next.minutes ? `, about ${d.next.minutes} min` : ""}</p>` : ""}</div></div>`,
     risk: (d) => `<div class="card risk"><h2>${esc(d.name)}</h2><p class="soft">${esc(d.means)}</p>
@@ -568,7 +570,8 @@
       form.onsubmit = (e) => {
         e.preventDefault(); if (busy || !box.checked) return;
         const data = new FormData(form);
-        const contact = { name: data.get("name") || null, email: String(data.get("email") || "").trim(), consent: box.checked, followup: data.get("followup") === "on" };
+        const contact = { name: data.get("name") || null, email: String(data.get("email") || "").trim(), consent: box.checked, followup: data.get("followup") === "on",
+          phone: String(data.get("phone") || "").trim() || null, whatsapp: data.get("whatsapp") === "on" };
         form.querySelectorAll("input, button").forEach((x) => (x.disabled = true));
         send({ action: "contact", contact }).then(() => {
           if (S.last?.stage === "book_contact" || S.last?.stage === "email_contact") return form.querySelectorAll("input, button").forEach((x) => (x.disabled = false));
