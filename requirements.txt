@@ -11,4 +11,4 @@ psycopg[binary]>=3.2
 psycopg-pool>=3.2
 pytest>=8
 fi-instrumentation-otel>=1.5,<2   # Future AGI tracing (only active when FI_API_KEY and FI_SECRET_KEY are set)
-cryptography>=46,<52
+cryptography>=51.0.1,<52
