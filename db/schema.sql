@@ -77,6 +77,11 @@ insert into schema_migrations (version) values ('0.9-optimistic-lock'), ('0.12-e
   on conflict do nothing;
 
 -- 0.12: a one-time follow-up consent is marked 'used' once the host sends it
-alter table consent_log drop constraint if exists consent_log_action_check;
-alter table consent_log add constraint consent_log_action_check
-  check (action in ('given', 'withdrawn', 'deleted', 'used'));
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'consent_log_action_check'
+                 and pg_get_constraintdef(oid) like '%used%') then
+    alter table consent_log drop constraint if exists consent_log_action_check;
+    alter table consent_log add constraint consent_log_action_check
+      check (action in ('given', 'withdrawn', 'deleted', 'used'));
+  end if;
+end $$;

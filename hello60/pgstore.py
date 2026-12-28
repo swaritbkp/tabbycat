@@ -37,7 +37,8 @@ class PostgresRepo:
         self.pool = ConnectionPool(url, min_size=1, max_size=int(os.getenv("HELLO60_DB_POOL_MAX", "10")),
                                    timeout=5, kwargs={"row_factory": dict_row, "connect_timeout": 3},
                                    open=True, name="hello60")
-        with self._conn() as c:
+        with self._conn() as c:                   # one server at a time applies the schema: no deadlocks at boot
+            c.execute("select pg_advisory_xact_lock(hashtext('hello60:schema'))")
             c.execute(SCHEMA.read_text())
 
     def _conn(self):
