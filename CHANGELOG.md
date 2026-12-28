@@ -3,6 +3,24 @@
 
 
 
+## 0.11.0 (Dec 28, 2026): ten features for the final (plan and review: docs/TEN_FEATURES.md)
+- Model live: the gateway key allows `openrouter/openai/gpt-4o-mini`; HELLO60_MODEL now uses that name.
+- What-if levers on the Sixty card (save more, yearly rise, stop age, start later) with the cost of waiting three
+  years; read only, calc ids WHATIF and DELAY.
+- Goal planner (education 10% a year, others 6%, each sourced) with a mix that gets safer as the goal nears (GOAL).
+- Promise future me: a Save More Tomorrow pledge with its effect on the freedom age and a yearly .ics reminder
+  (PROMISE). Opt-in, no product, can be dropped.
+- A letter from you at 60, from calculators. A model may polish it only if our number guard and Future AGI's
+  detect_hallucination and is_harmful_advice checks pass; otherwise the checked letter shows.
+- Future AGI evals live (slim client for the eval API, keys from the registry); a sample of reworded answers is
+  checked afterwards; host Quality page with pass rates and a planted-error test.
+- "How I got this" receipt under every turn that ran a tool, built from the turn's own record.
+- Host tools: room pulse for the big screen (counts only; spread after five people), a question wall with numbers
+  and emails masked, and a lead CSV for CRMs (contacts only with consent; formula cells escaped).
+- Venue-proof chat: a turn that can't go waits in an outbox and resends with the same id when back online; service
+  worker and manifest so the chat reopens without a connection and installs to the home screen.
+- Two new badges: Goal mapped and Promise to future me.
+
 ## 0.10.0 (Dec 28, 2026): deeper look, progress and badges
 - Optional deeper look (offered once after the money check, or from the menu): a risk profile from capacity (scored
   from answers already given) and willingness (six questions adapted from Grable and Lytton), the lower one wins;
