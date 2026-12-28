@@ -1,7 +1,7 @@
 """The prompt lab: score each model job's current prompt against its previous version on the same cases, on the
 live model, so a prompt change is measured, not assumed.
 
-Cases: evals/data/prompt_cases.jsonl. Scoring is strict and done by code, never by a model:
+Cases: prompts/lab_cases.jsonl. Scoring is strict and done by code, never by a model:
 - read_reply: the value must parse to the expected age or rupees (null means it must decline).
 - route_message and classify_question: exact label (null means no topic).
 - answer_wording: kept only if it passes the output guard (no new numbers, licence or product words) and stays
@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from . import llm, settings
 from .agent import nlu
 
-CASES = settings.ROOT / "evals" / "data" / "prompt_cases.jsonl"
+CASES = settings.ROOT / "prompts" / "lab_cases.jsonl"     # shipped with the prompts, so the server has it
 JOBS = ("read_reply", "route_message", "classify_question", "answer_wording")
 STATE: dict = {"running": False, "result": None}
 _lock = threading.Lock()
