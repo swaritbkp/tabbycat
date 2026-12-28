@@ -97,14 +97,39 @@ def purge(now: datetime | None = None) -> int:
     return n
 
 
+JOBS: dict[str, dict] = {}       # job -> last run: when, result, how long, whether this server held the lock
+
+
+def run_job(name: str, fn) -> bool:
+    """Run a background job on one server only: whoever holds the job's lock runs it, the others skip this tick.
+    Reminders are also guarded per message (claim_reminder), so even a lost lock can't send one twice."""
+    from . import metrics
+    started = datetime.now(UTC)
+    with REPO.leader(name) as lead:
+        if not lead:
+            JOBS[name] = {**JOBS.get(name, {}), "skipped_at": started.isoformat(timespec="seconds")}
+            metrics.JOB_RUNS.inc(job=name, result="skipped")
+            return False
+        try:
+            fn()
+            result = "ok"
+        except Exception:
+            log.exception("job failed", extra={"job": name})
+            result = "failed"
+    ms = int((datetime.now(UTC) - started).total_seconds() * 1000)
+    JOBS[name] = {"at": started.isoformat(timespec="seconds"), "result": result, "ms": ms}
+    metrics.JOB_RUNS.inc(job=name, result=result)
+    return result == "ok"
+
+
 async def loop() -> None:
-    """Runs for the life of the app. Purge once an hour, reminders every minute."""
+    """Runs for the life of the app. Purge once an hour, reminders every minute; each job on one server only."""
     ticks = 0
     while True:
         try:
-            await asyncio.to_thread(send_due)
+            await asyncio.to_thread(run_job, "reminders", send_due)
             if ticks % 60 == 0:
-                await asyncio.to_thread(purge)
+                await asyncio.to_thread(run_job, "purge", purge)
         except Exception:
             log.exception("upkeep tick failed")
         ticks += 1

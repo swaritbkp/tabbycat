@@ -83,3 +83,24 @@ TURN_MS = Histogram("hello60_turn_ms", "Time to answer one agent turn, in millis
                     (25, 50, 100, 250, 500, 1000, 2500, 5000, 10000))
 STATEMENTS = Counter("hello60_statements_total", "CAS statements uploaded, by result (read or failed)")
 FI_EVALS = Counter("hello60_fi_evals_total", "Future AGI eval runs, by eval and result (passed, failed, error)")
+JOB_RUNS = Counter("hello60_job_runs_total", "Background job runs, by job and result (ok, failed, skipped: another server holds the lock)")
+
+
+def quantile(h: Histogram, q: float) -> float | None:
+    """Upper bound of the bucket holding the q-th observation (an estimate, as Prometheus does)."""
+    with _lock:
+        if not h.n:
+            return None
+        target, running = q * h.n, 0
+        for b, c in zip(h.buckets, h.counts, strict=False):
+            running += c
+            if running >= target:
+                return b
+    return float("inf")
+
+
+def total(c: Counter, **match: str) -> float:
+    """Sum of a counter over every label set that includes these labels."""
+    want = {(k, str(v)) for k, v in match.items()}
+    with _lock:
+        return sum(v for key, v in c.values.items() if want <= set(key))

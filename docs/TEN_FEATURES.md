@@ -51,4 +51,4 @@ Every feature ships with tests, keeps CI green, and is checked on the live link 
 
 ## Status (Dec 28, 2026)
 
-All ten are built, tested (361 tests, CI green) and live at version 0.11.0. Checked on the live link: the what-if levers, the goal and promise flows, the yearly reminder file, the receipt, the service worker, and the letter, which came back in the model's words after Future AGI's `detect_hallucination` and `is_harmful_advice` both passed on Railway.
+All ten are built, tested with CI green and live at version 0.11.0. Checked on the live link: the what-if levers, the goal and promise flows, the yearly reminder file, the receipt, the service worker, and the letter, which came back in the model's words after Future AGI's `detect_hallucination` and `is_harmful_advice` both passed on Railway.

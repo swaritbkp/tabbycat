@@ -47,3 +47,36 @@ create index if not exists sessions_created on sessions(created_at);
 -- Optimistic lock (0.9): every save bumps the version and must name the version it read, so two taps or two
 -- tabs can never silently overwrite each other's answers.
 alter table sessions add column if not exists version integer not null default 0;
+
+-- 0.12: events, a tamper-evident audit log of host actions, faster event views, recorded migrations
+create table if not exists schema_migrations (
+  version    text primary key,
+  applied_at timestamptz not null default now());
+
+create index if not exists sessions_event on sessions(event_id, created_at desc);
+
+create table if not exists events (       -- set up by the host; no personal data
+  event_id   text primary key,
+  title      text not null,
+  starts_on  date,
+  city       text,
+  theme      text,
+  created_at timestamptz not null default now());
+
+create table if not exists audit_log (    -- append only; each row carries the hash of the row before it
+  id        bigserial primary key,
+  at        text not null,                 -- ISO time exactly as hashed
+  actor     text not null,
+  action    text not null,
+  target    text,
+  detail    jsonb not null default '{}',
+  prev_hash text not null,
+  hash      text not null unique);
+
+insert into schema_migrations (version) values ('0.9-optimistic-lock'), ('0.12-events-audit-encryption')
+  on conflict do nothing;
+
+-- 0.12: a one-time follow-up consent is marked 'used' once the host sends it
+alter table consent_log drop constraint if exists consent_log_action_check;
+alter table consent_log add constraint consent_log_action_check
+  check (action in ('given', 'withdrawn', 'deleted', 'used'));

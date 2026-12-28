@@ -12,6 +12,7 @@ With no gateway key, both jobs fall back to deterministic code, so the app alway
 """
 from __future__ import annotations
 
+import contextvars
 import re
 import threading
 import time
@@ -40,9 +41,19 @@ class Prompt:
     text: str
 
 
-@lru_cache
+# The prompt lab (hello60/prompt_lab.py) can pin an older version for a run, to measure a new one against it.
+pinned: contextvars.ContextVar[dict[str, int] | None] = contextvars.ContextVar("hello60_pinned", default=None)
+
+
 def prompt(name: str) -> Prompt:
-    raw = (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
+    pin = (pinned.get() or {}).get(name)
+    return _load(name, pin)
+
+
+@lru_cache
+def _load(name: str, version: int | None) -> Prompt:
+    path = PROMPTS / f"{name}.md" if version is None else PROMPTS / "archive" / f"{name}@{version}.md"
+    raw = path.read_text(encoding="utf-8")
     m = re.match(r"^---\nid: (\S+)\nversion: (\d+)\n---\n(.*)$", raw, re.DOTALL)
     if not m:
         raise ValueError(f"prompt {name} needs an id and version header")
@@ -176,7 +187,9 @@ class ClassifyOut(BaseModel):
 @tool("classify_question", "Pick one of eight topics or route to the host")
 def classify_llm(question: str, topic_ids: list[str]) -> tuple[str | None, float] | None:
     p = prompt("classify_question")
-    system = (p.text.replace("{{TOPICS}}", ", ".join(topic_ids))
+    titles = {k: t["title"] for k, t in settings.topics()["topics"].items()}
+    listing = "\n".join(f"- {t}: {titles.get(t, t)}" for t in topic_ids) if p.version >= 3 else ", ".join(topic_ids)
+    system = (p.text.replace("{{TOPICS}}", listing)
               .replace("{{HOST_LABEL}}", settings.active_profile()["label"]))
     out = _json_out(_chat(system, f"<question>{question.replace('<', ' ')}</question>", 60, p, _schema(ClassifyOut)),
                     ClassifyOut)

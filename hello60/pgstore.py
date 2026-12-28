@@ -7,6 +7,7 @@ with several app servers.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from datetime import UTC, datetime
@@ -17,6 +18,8 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from . import audit as audit_mod
+from . import vault
 from .store import Contact, Session, StaleSession, from_state, new_id, to_state
 
 SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
@@ -122,13 +125,76 @@ class PostgresRepo:
                   "values (%s, %s, %s, %s, %s) on conflict (session_id) do update set name = excluded.name, "
                   "email = excluded.email, consent_purpose = excluded.consent_purpose, "
                   "consent_at = excluded.consent_at",
-                  (ct.session_id, ct.name, ct.email, ct.consent_purpose, ct.consent_at))
+                  (ct.session_id, vault.seal(ct.name), vault.seal(ct.email), ct.consent_purpose, ct.consent_at))
         self.log_consent(ct.session_id, ct.consent_purpose, "given", c)
 
     def contact(self, session_id: str) -> Contact | None:
         with self._conn() as c:
             r = c.execute("select * from contacts where session_id = %s", (session_id,)).fetchone()
+        if not r:
+            return None
+        return Contact(**{**r, "name": vault.open_(r["name"]), "email": vault.open_(r["email"])})
+
+    def raw_contact(self, session_id: str) -> Contact | None:
+        with self._conn() as c:
+            r = c.execute("select * from contacts where session_id = %s", (session_id,)).fetchone()
         return Contact(**r) if r else None
+
+    def reseal_contacts(self) -> int:
+        with self._conn() as c:
+            rows = c.execute("select session_id, name, email from contacts for update").fetchall()
+            for r in rows:
+                c.execute("update contacts set name = %s, email = %s where session_id = %s",
+                          (vault.reseal(r["name"]), vault.reseal(r["email"]), r["session_id"]))
+        return len(rows)
+
+    # audit log, events, single runner for background jobs
+    def audit(self, actor: str, action: str, target: str | None, detail: dict) -> None:
+        with self._conn() as c:
+            c.execute("select pg_advisory_xact_lock(hashtext('hello60:audit'))")     # one writer at a time
+            last = c.execute("select hash from audit_log order by id desc limit 1").fetchone()
+            prev = last["hash"] if last else audit_mod.GENESIS
+            at = datetime.now(UTC).isoformat()
+            c.execute("insert into audit_log (at, actor, action, target, detail, prev_hash, hash) "
+                      "values (%s, %s, %s, %s, %s, %s, %s)",
+                      (at, actor, action, target, _jsonb(detail), prev,
+                       audit_mod.digest(prev, at, actor, action, target, detail)))
+
+    def audit_rows(self) -> list[dict]:
+        with self._conn() as c:
+            rows = c.execute("select id, at, actor, action, target, detail, prev_hash, hash from audit_log "
+                             "order by id").fetchall()
+        return [dict(r) for r in rows]
+
+    @contextlib.contextmanager
+    def leader(self, name: str):
+        """Only one server runs a background job at a time: a session-level advisory lock on its own connection."""
+        with self.pool.connection() as c:
+            got = c.execute("select pg_try_advisory_lock(hashtext(%s)) as ok", (f"hello60:{name}",)).fetchone()["ok"]
+            try:
+                yield got
+            finally:
+                if got:
+                    c.execute("select pg_advisory_unlock(hashtext(%s))", (f"hello60:{name}",))
+
+    def save_event(self, ev: dict) -> None:
+        with self._conn() as c:
+            c.execute("insert into events (event_id, title, starts_on, city, theme) values (%s, %s, %s, %s, %s) "
+                      "on conflict (event_id) do update set title = excluded.title, starts_on = excluded.starts_on, "
+                      "city = excluded.city, theme = excluded.theme",
+                      (ev["event_id"], ev["title"], ev.get("starts_on"), ev.get("city"), ev.get("theme")))
+
+    def event(self, event_id: str) -> dict | None:
+        with self._conn() as c:
+            r = c.execute("select event_id, title, starts_on, city, theme from events where event_id = %s",
+                          (event_id,)).fetchone()
+        return {**r, "starts_on": r["starts_on"].isoformat() if r["starts_on"] else None} if r else None
+
+    def events(self) -> list[dict]:
+        with self._conn() as c:
+            rows = c.execute("select event_id, title, starts_on, city, theme from events order by created_at desc"
+                             ).fetchall()
+        return [{**r, "starts_on": r["starts_on"].isoformat() if r["starts_on"] else None} for r in rows]
 
     # briefs
     def save_brief(self, brief: dict) -> None:

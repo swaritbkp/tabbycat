@@ -47,7 +47,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.11.0", lifespan=upkeep.lifespan)
+app = FastAPI(title="Hello60", version="0.12.0", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
@@ -101,6 +101,9 @@ def ready():
         degraded.append("email: printed to console")
     if token_problem():
         degraded.append(token_problem())
+    from . import vault
+    if vault.problem():
+        degraded.append(vault.problem())
     ok = all(v == "ok" for v in checks.values())
     body = {"ready": ok, "checks": checks, "degraded": degraded, "store": type(REPO).__name__,
             "knowledge_version": coach.library()["version"]}
@@ -431,6 +434,10 @@ app.include_router(dashboard_router)
 from .host_live import router as host_live_router
 
 app.include_router(host_live_router)
+
+from .takehome import router as takehome_router
+
+app.include_router(takehome_router)
 
 from . import web
 

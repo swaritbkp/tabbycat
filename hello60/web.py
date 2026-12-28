@@ -29,11 +29,17 @@ HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff",
 
 
 def _boot(event_id: str) -> dict:
+    from .store import REPO
     prof = settings.active_profile()
+    try:
+        ev = REPO.event(event_id) or {}
+    except Exception:  # noqa: BLE001 - the page must open even if storage is slow
+        ev = {}
     people = json.loads((settings.ROOT / "demo" / "personas.json").read_text(encoding="utf-8"))["attendees"]
     topics = settings.topics()["topics"]
     return {
         "event_id": event_id,
+        "event_title": ev.get("title"),
         "host": settings.HOST_NAME,
         "host_label": prof["label"],
         "host_noun": prof["host_noun"],

@@ -3,6 +3,15 @@
 
 
 
+## 0.12.0 (Dec 28, 2026): gold-standard round (plan and review: docs/GOLD_STANDARD.md)
+- What-ifs asked in words, read back before answering; take-home page with a check-up reminder and data export;
+  read aloud and larger text with the phone's own voice.
+- Follow-up drafts only with their own consent (R-FOLLOWUP-CONSENT), checked like the letter, sent once by the host.
+- Event setup (title, city, date, theme), ops page, tamper-evident audit log, contact encryption at rest with key
+  rotation, single-runner background jobs (advisory locks), events table, event index, schema_migrations.
+- Prompts upgraded (read_reply v2, route_message v2, classify_question v3 with topic titles, answer_wording v3,
+  letter_wording v2) with the old versions archived, and a prompt lab that measures new against old on the model.
+
 ## 0.11.0 (Dec 28, 2026): ten features for the final (plan and review: docs/TEN_FEATURES.md)
 - Model live: the gateway key allows `openrouter/openai/gpt-4o-mini`; HELLO60_MODEL now uses that name.
 - What-if levers on the Sixty card (save more, yearly rise, stop age, start later) with the cost of waiting three

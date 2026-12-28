@@ -464,3 +464,13 @@ rules:
   evidence: People shown their future self put more into retirement saving than a control group.
   checked_on: '2026-12-28'
   check_next: None.
+- id: R-FOLLOWUP-CONSENT
+  type: method
+  status: draft
+  text: 'A follow-up email is a purpose of its own, so it needs its own consent: a separate, unticked box on the
+    email form. Only people who ticked it are offered to the host, the host writes or approves every word, and only
+    one follow-up is sent.'
+  source: Hello60 method, following purpose limitation and consent in the Digital Personal Data Protection Act, 2023
+  evidence: Consent must be specific to a purpose; using data for a new purpose needs fresh consent.
+  checked_on: '2026-12-28'
+  check_next: Review with the DPDP Rules once in force.

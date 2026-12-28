@@ -92,7 +92,7 @@
 
   // ---------- the page: header, the conversation, quick replies and the composer ----------
   app.innerHTML = `
-    <header class="head"><span class="mark" aria-hidden="true"><i></i></span><div class="who"><h1>Hello60</h1><span>${esc(first)}'s money talk</span></div>
+    <header class="head"><span class="mark" aria-hidden="true"><i></i></span><div class="who"><h1>Hello60</h1><span>${esc(BOOT.event_title || first + "'s money talk")}</span></div>
       <button class="ring" type="button" id="ring" aria-label="Your progress" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16" pathLength="100"/></svg><b id="ring-pct">0</b></button>
       <button class="menu" type="button" id="menu" aria-label="Menu">${ICON.menu}</button></header>
     <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -211,6 +211,7 @@
     for (const m of out.messages) {
       if (m.kind === "say") await typing(Math.min(850, 260 + (m.text || "").length * 5));
       push(m);
+      if (m.kind === "say") speak(m.text);
     }
     if (out.receipt) push({ kind: "card", card: "receipt", data: out.receipt });
     if (out.messages.some((m) => ["sixty", "booked", "check", "risk", "portfolio"].includes(m.card))) buzz();
@@ -422,6 +423,7 @@
         ${d.mode === "book" ? `<label class="field"><span>Your name</span><input name="name" autocomplete="name" maxlength="80" required></label>` : ""}
         <label class="field"><span>Your email</span><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" required></label>
         <label class="consent"><input type="checkbox" name="consent"><span>${esc(BOOT.consent)}</span></label>
+        ${d.mode === "book" ? "" : `<label class="consent"><input type="checkbox" name="followup"><span>One follow-up email from ${esc(first)} later is fine. Optional.</span></label>`}
         <button class="btn" type="submit" disabled>${d.mode === "book" ? `Book ${esc(fmtSlot(d.slot))}` : "Email me my numbers"}</button>
         <p class="soft small">Your name and email go only to ${esc(first)}, never into this chat.</p>
       </form></div>`,
@@ -461,7 +463,7 @@
       <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/promise.ics" download="promise-to-future-me.ics">Add yearly reminder</a>
       <button class="link small" type="button" data-act="drop">Drop my promise</button></div>`,
     letter: (d) => `<div class="card letter"><div class="paper">${d.text.split(/\n\n/).map((para) => `<p>${para.split("\n").map(esc).join("<br>")}</p>`).join("")}</div>
-      <div class="card-links"><button class="link small" type="button" data-act="share">Share my letter</button><button class="link small" type="button" data-act="checked">How this was checked</button></div></div>`,
+      <div class="card-links"><a class="link small" href="/sessions/${encodeURIComponent(S.sid || "")}/summary" target="_blank" rel="noopener">My take-home page</a><button class="link small" type="button" data-act="share">Share my letter</button><button class="link small" type="button" data-act="checked">How this was checked</button></div></div>`,
     booked: (d) => `<div class="card booked"><h2>You're booked</h2><p class="when">${esc(fmtSlot(d.slot))}</p>
       <p>${esc({ call: "Phone call", video: "Video call", in_person: "In person" }[d.mode] || "Call")} with ${esc(host)}, ${esc(BOOT.host_label)}.</p>
       <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
@@ -561,7 +563,7 @@
       form.onsubmit = (e) => {
         e.preventDefault(); if (busy || !box.checked) return;
         const data = new FormData(form);
-        const contact = { name: data.get("name") || null, email: String(data.get("email") || "").trim(), consent: box.checked };
+        const contact = { name: data.get("name") || null, email: String(data.get("email") || "").trim(), consent: box.checked, followup: data.get("followup") === "on" };
         form.querySelectorAll("input, button").forEach((x) => (x.disabled = true));
         send({ action: "contact", contact }).then(() => {
           if (S.last?.stage === "book_contact" || S.last?.stage === "email_contact") return form.querySelectorAll("input, button").forEach((x) => (x.disabled = false));
@@ -575,10 +577,28 @@
   $("#menu").onclick = () => openSheet("Hello60", `
     <button class="go" type="button" data-m="about"><b>About this tool</b><span>Who runs it and what it can and can't do</span></button>
     <button class="go" type="button" data-m="sample"><b>Try a sample person</b><span>Made-up people with made-up numbers</span></button>
+    ${S.last?.chips?.some((c) => c.id === "letter") ? `<a class="go" href="/sessions/${encodeURIComponent(S.sid)}/summary" target="_blank" rel="noopener"><b>My take-home page</b><span>Your numbers, choices and questions on one page to keep or print</span></a>
+    <a class="go" href="/sessions/${encodeURIComponent(S.sid)}/export" download="my-hello60-data.json"><b>Download my data</b><span>Everything Hello60 holds about you</span></a>` : ""}
+    <button class="go" type="button" data-m="aloud" aria-pressed="${!!S.prefs?.aloud}"><b>Read replies aloud: ${S.prefs?.aloud ? "on" : "off"}</b><span>Uses your phone's own voice; nothing leaves the phone</span></button>
+    <button class="go" type="button" data-m="big" aria-pressed="${!!S.prefs?.big}"><b>Larger text: ${S.prefs?.big ? "on" : "off"}</b><span>Easier to read</span></button>
     <button class="go" type="button" data-m="restart"><b>Start over</b><span>Clear this chat on this phone</span></button>
     ${S.sid ? `<button class="go" type="button" data-m="delete"><b>Delete my answers</b><span>Removes them from ${esc(first)}'s list too</span></button>` : ""}`, (panel) => {
-    $$("[data-m]", panel).forEach((b) => (b.onclick = () => ({ about, sample: samplePicker, restart: () => { closeSheet(); restart(); }, delete: confirmDelete })[b.dataset.m]()));
+    $$("[data-m]", panel).forEach((b) => (b.onclick = () => ({ about, sample: samplePicker, restart: () => { closeSheet(); restart(); }, delete: confirmDelete, aloud: () => pref("aloud"), big: () => pref("big") })[b.dataset.m]()));
   });
+  // ---------- read aloud and larger text: browser voices only, so nothing typed or shown leaves the phone ----------
+  function pref(k) {
+    S.prefs = { ...(S.prefs || {}), [k]: !S.prefs?.[k] }; save(); applyPrefs(); closeSheet();
+    if (k === "aloud") { if (S.prefs.aloud) speak("I'll read my replies aloud."); else window.speechSynthesis?.cancel(); }
+  }
+  function applyPrefs() { document.documentElement.classList.toggle("big-text", !!S.prefs?.big); }
+  function speak(text) {
+    if (!S.prefs?.aloud || !("speechSynthesis" in window) || !text) return;
+    const u = new SpeechSynthesisUtterance(text.replace(/₹/g, "rupees "));
+    const voices = speechSynthesis.getVoices();
+    u.lang = "en-IN"; u.voice = voices.find((v) => v.lang === "en-IN") || voices.find((v) => v.lang?.startsWith("en")) || null;
+    u.rate = 0.98; speechSynthesis.speak(u);
+  }
+  applyPrefs();
   function about() { fillSheet("About this tool", BOOT.disclaimers.map((d) => `<p>${esc(d)}</p>`).join("") + `<p class="soft small">${esc(BOOT.consent)}</p>`); }
   function samplePicker() {
     if (sheet.hidden) openSheet("Pick a sample person", "");

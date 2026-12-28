@@ -4,13 +4,16 @@ Personal data (name, email) lives only in the contacts record, never in traces o
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import secrets
 import threading
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Protocol
 
+from . import audit as audit_mod
+from . import vault
 from .calc import Person
 
 
@@ -103,6 +106,13 @@ class Repo(Protocol):
     def ping(self) -> None: ...
     def funnel(self) -> list[dict]: ...
     def event_sessions(self, event_id: str, limit: int = 500) -> list[Session]: ...
+    def audit(self, actor: str, action: str, target: str | None, detail: dict) -> None: ...
+    def audit_rows(self) -> list[dict]: ...
+    def leader(self, name: str): ...
+    def save_event(self, ev: dict) -> None: ...
+    def event(self, event_id: str) -> dict | None: ...
+    def events(self) -> list[dict]: ...
+    def reseal_contacts(self) -> int: ...
     def purge_unbooked(self, older_than: datetime) -> int: ...
     def bookings(self) -> list[tuple[str, str]]: ...
     def claim_reminder(self, session_id: str, kind: str) -> bool: ...
@@ -122,6 +132,9 @@ class MemoryRepo:
         self.consent_log: list[dict] = []     # session id, purpose, action, time; no personal data
         self._slots: dict[str, str] = {}      # slot iso -> session id
         self._reminders: set[tuple[str, str]] = set()
+        self._audit: list[dict] = []
+        self._leaders: dict[str, threading.Lock] = {}
+        self._events: dict[str, dict] = {}
 
     def ping(self) -> None:
         return None
@@ -166,11 +179,53 @@ class MemoryRepo:
         return True
 
     def save_contact(self, c: Contact) -> None:
-        self._c[c.session_id] = c
+        self._c[c.session_id] = replace(c, name=vault.seal(c.name), email=vault.seal(c.email))   # as stored in Postgres
         self.log_consent(c.session_id, c.consent_purpose, "given")
 
     def contact(self, session_id: str) -> Contact | None:
+        c = self._c.get(session_id)
+        return replace(c, name=vault.open_(c.name), email=vault.open_(c.email)) if c else None
+
+    def raw_contact(self, session_id: str) -> Contact | None:
+        """As stored, for tests: sealed when encryption is on."""
         return self._c.get(session_id)
+
+    def reseal_contacts(self) -> int:
+        for k, c in list(self._c.items()):
+            self._c[k] = replace(c, name=vault.reseal(c.name), email=vault.reseal(c.email))
+        return len(self._c)
+
+    # audit log, events, single runner for background jobs
+    def audit(self, actor: str, action: str, target: str | None, detail: dict) -> None:
+        with self._lock:
+            prev = self._audit[-1]["hash"] if self._audit else audit_mod.GENESIS
+            at = datetime.now(UTC).isoformat()
+            self._audit.append({"id": len(self._audit) + 1, "at": at, "actor": actor, "action": action,
+                                "target": target, "detail": detail, "prev_hash": prev,
+                                "hash": audit_mod.digest(prev, at, actor, action, target, detail)})
+
+    def audit_rows(self) -> list[dict]:
+        return [dict(r) for r in self._audit]
+
+    @contextlib.contextmanager
+    def leader(self, name: str):
+        lock = self._leaders.setdefault(name, threading.Lock())
+        got = lock.acquire(blocking=False)
+        try:
+            yield got
+        finally:
+            if got:
+                lock.release()
+
+    def save_event(self, ev: dict) -> None:
+        self._events[ev["event_id"]] = dict(ev)
+
+    def event(self, event_id: str) -> dict | None:
+        e = self._events.get(event_id)
+        return dict(e) if e else None
+
+    def events(self) -> list[dict]:
+        return [dict(e) for e in self._events.values()]
 
     def save_brief(self, brief: dict) -> None:
         self._b[brief["brief_id"]] = brief

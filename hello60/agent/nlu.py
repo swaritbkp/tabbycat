@@ -182,3 +182,40 @@ def digits_from(source: str, candidate: str) -> bool:
     got = set(re.findall(r"\d+(?:\.\d+)?", candidate.replace(",", "")))
     have = set(re.findall(r"\d+(?:\.\d+)?", source.replace(",", "")))
     return got <= have or has_number_words(source)
+
+
+# ---------- what-if in words: "what if I save 10k more and stop at 55?" ----------
+
+WHATIF_CUE = re.compile(r"\b(what if|what happens if|suppose|agar|if i (?:save|invest|put|stop|retire|start|raise|"
+                        r"increase|wait)|kya hoga)\b", re.IGNORECASE)
+NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+             "ten": 10, "a": 1, "an": 1}
+
+
+def read_whatif(raw: str | None) -> dict | None:
+    """The levers a what-if names, or None if it isn't a what-if. Each lever is read on its own, so "save 10k more
+    and retire at 55" gives both. Amounts go through the same reader as the five answers."""
+    t = str(raw or "").lower().replace(",", "")
+    if not WHATIF_CUE.search(t):
+        return None
+    out: dict = {}
+    m = re.search(r"(?:retire|stop(?:\s+working)?|quit)\s+(?:work(?:ing)?\s+)?(?:at|by)\s+(?:age\s+)?(\d{2})\b", t)
+    if m:
+        out["stop_age"] = int(m.group(1))
+    m = re.search(r"(\d{1,2})\s*(?:%|percent|per cent)", t)
+    if m and re.search(r"\b(raise|increase|step|grow|hike|every year|each year|a year|yearly|annual)", t):
+        out["step_up"] = int(m.group(1)) / 100
+    m = re.search(r"\b(?:start|begin|wait|delay|after|in)\s+(?:for\s+)?(\d{1,2}|one|two|three|four|five|six|seven|"
+                  r"eight|nine|ten|a|an)\s+years?\b", t)
+    if m:
+        out["delay"] = int(m.group(1)) if m.group(1).isdigit() else NUM_WORDS[m.group(1)]
+    m = (re.search(rf"(?:save|invest|put|sip|add|extra|more)\D{{0,20}}?(\d+(?:\.\d+)?\s*{UNIT_RE}?)", t) or
+         re.search(rf"(\d+(?:\.\d+)?\s*{UNIT_RE}?)\s*(?:more|extra|additional)\b", t))
+    if m and re.search(r"\b(more|extra|additional|another|add|increase)\b", t):
+        r = read_money(m.group(1))
+        yearly = bool(re.search(r"\b(a year|per year|yearly|annually|every year|each year)\b", t)) and "step_up" not in out
+        if r is not None and r.sure:
+            out["extra"] = rupees(r) // (12 if (r.period == "year" or yearly) else 1)
+        elif r is not None:
+            out["unsure_amount"] = r.text
+    return out

@@ -1,0 +1,23 @@
+/* The take-home page: one A4 sheet, the chat's inland-letter colours */
+@font-face { font-family: "Anek Latin"; src: url("/static/fonts/anek-latin.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; }
+@font-face { font-family: "Anek Latin"; src: url("/static/fonts/anek-rupee.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; unicode-range: U+20B9; }
+:root { --ink: #16275B; --soft: #4B5D84; --marigold: #E8A020; --paper: #F7FBFD; --rule: #B7CDD9; --inland: #D9E8F0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--inland); color: var(--ink); font: 420 16px/24px "Anek Latin", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+main { max-width: 720px; margin: 24px auto; padding: 32px 36px; background: var(--paper); border: 1px solid var(--rule); border-radius: 18px; }
+header .k { margin: 0; color: var(--soft); font-size: 14px; }
+h1 { margin: 2px 0 18px; font-size: 40px; line-height: 44px; font-weight: 760; font-stretch: 118%; }
+h2 { margin: 26px 0 8px; font-size: 19px; font-weight: 660; border-top: 1px solid var(--rule); padding-top: 18px; }
+.big { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.big div { padding: 14px 16px; border-radius: 14px; background: var(--inland); }
+.big span { display: block; color: var(--soft); font-size: 14px; }
+.big b { display: block; font-size: 28px; line-height: 34px; font-weight: 740; font-stretch: 116%; }
+.s { color: var(--soft); font-size: 14px; line-height: 20px; }
+.vow { margin: 18px 0 0; padding: 12px 16px; border-left: 4px solid var(--marigold); background: #FBF1DC; font-size: 18px; }
+ul { margin: 0; padding-left: 20px; } li { margin: 6px 0; }
+.letter { padding: 14px 18px 4px 26px; border-left: 2px solid var(--marigold); background: repeating-linear-gradient(180deg, transparent 0 23px, rgba(183,205,217,.5) 23px 24px); }
+.letter p { margin: 0 0 24px; }
+a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+footer { margin-top: 26px; color: var(--soft); font-size: 12px; line-height: 17px; }
+@media (max-width: 560px) { main { margin: 0; border-radius: 0; padding: 24px 18px; } .big { grid-template-columns: 1fr; } }
+@media print { body { background: none; } main { margin: 0; border: 0; padding: 0; max-width: none; } .next { display: none; } }

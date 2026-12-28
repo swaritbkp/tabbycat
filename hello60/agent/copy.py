@@ -138,6 +138,10 @@ COPY: dict[str, str] = {
     "promise.note": "It's your promise, not a product. Add the reminder to your calendar, and change or drop it "
                     "any time.",
     "promise.off": "Your promise is off. No harm done; you can make one again any time.",
+    "whatif.read": "I read that as {levers}.",
+    "whatif.result": "Then work could become optional at {freedom}, and at sixty you'd have {sixty} in today's money.",
+    "whatif.wait": "Waiting {wait} years to start that would cost about {years} of freedom.",
+    "whatif.more": "Tap Try what-ifs to move the levers yourself.",
     "letter.intro": "Here's a letter from you at {sixty}, written only from your own numbers.",
     "deep.done": "That's the deeper look done. {first} will see your profile and holdings before your call.",
     # market facts

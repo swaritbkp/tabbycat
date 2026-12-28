@@ -47,11 +47,11 @@ def checked_letter(s) -> str:
     return "\n".join(lines)
 
 
-@tool("write_letter", "A letter from the person at 60, from calculators; model wording only if every check passes")
-def write(s) -> dict:
-    checked = checked_letter(s)
-    p = llm.prompt("letter_wording")
-    polished = llm._chat(p.text, f"<checked>{checked}</checked>", 320, p)
+def polish(checked: str, prompt_name: str, where: str, max_tokens: int = 320) -> dict:
+    """Checked text, polished by a model only if our guard and Future AGI's checks all pass; else the checked text."""
+    p = llm.prompt(prompt_name)
+    system = p.text.replace("{{HOST_NOUN}}", settings.active_profile()["host_noun"])
+    polished = llm._chat(system, f"<checked>{checked}</checked>", max_tokens, p)
     out = {"text": checked, "origin": "template", "checks": []}
     if not polished:
         out["why"] = "model not used"
@@ -60,10 +60,15 @@ def write(s) -> dict:
     if not llm.output_ok(checked, polished):
         out["why"] = "our number and wording guard"
         return out
-    results = fi_evals.check_wording(checked, polished, "letter", timeout=6.0)
+    results = fi_evals.check_wording(checked, polished, where, timeout=6.0)
     out["checks"] = [{"eval": r.eval, "passed": r.passed, "status": r.status} for r in results]
     if all(r.passed for r in results):
         out.update(text=polished, origin="model")
     else:
         out["why"] = "Future AGI checks" if any(r.passed is False for r in results) else "Future AGI checks unavailable"
     return out
+
+
+@tool("write_letter", "A letter from the person at 60, from calculators; model wording only if every check passes")
+def write(s) -> dict:
+    return polish(checked_letter(s), "letter_wording", "letter")

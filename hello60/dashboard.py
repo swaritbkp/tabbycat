@@ -21,8 +21,8 @@ import segno
 from fastapi import APIRouter, Cookie, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from . import audit, coach, followup, settings
 from . import brief as brief_mod
-from . import coach, followup, settings
 from .guard import number_guard
 from .store import REPO
 
@@ -162,9 +162,11 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
         return _page("Sign in", "<form method=post action=/host/login class=b><p>Host token</p>"
                      "<input type=password name=token required> <button>Sign in</button></form>")
     briefs = REPO.briefs(status)
-    nav = ("<p class=s><a href=/host/quality>Quality: Future AGI checks</a> · "
+    nav = ("<p class=s><a href=/host/quality>Quality: Future AGI checks</a> · <a href=/host/ops>Ops</a> · "
+           "<a href=/host/followups>Follow-ups</a> · <a href=/host/audit>Audit log</a> · "
            "<a href=/host/leads.csv>Download leads (CSV)</a></p>")
-    top = nav + _funnel_html() + _poster_form()
+    from .host_live import event_form
+    top = nav + _funnel_html() + event_form() + _poster_form()
     if not briefs:
         return _page("Briefs", top + "<p>No briefs yet. They appear when someone books or leaves an email.</p>")
     ranked = []
@@ -219,6 +221,8 @@ def poster(event_id: str, request: Request, hello60_host: str | None = Cookie(de
     url = f"{public_base(request)}/e/{event_id}"
     prof = settings.active_profile()
     host = html.escape(settings.HOST_NAME)
+    ev = REPO.event(event_id) or {}
+    talk = " · ".join(html.escape(str(x)) for x in (ev.get("title"), ev.get("city"), ev.get("starts_on")) if x)
     css = ("@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;color:#16275B;text-align:center;"
            "margin:0}h1{font-size:44px;margin:24px 0 8px}p{font-size:22px;margin:8px 0}.qr svg{width:120mm;"
            "height:120mm}.u{font-size:18px;color:#4B5D84}.f{font-size:12px;color:#4B5D84;margin-top:24px}"
@@ -227,6 +231,7 @@ def poster(event_id: str, request: Request, hello60_host: str | None = Cookie(de
     return HTMLResponse(
         f"<!doctype html><meta charset=utf-8><title>Poster: {html.escape(event_id)}</title><style>{css}</style>"
         f"<p class='np u'>Print this page (Ctrl+P). <a href=/host>Back</a></p>"
+        f"{f'<p class=u>{talk}</p>' if talk else ''}"
         f"<h1>What will you have at 60?</h1><p>Five quick answers. See your own range in two minutes.</p>"
         f"<div class=qr>{_qr_svg(url)}</div><p class=u>{html.escape(url)}</p>"
         f"<p>Ask {host} your own question, free.</p>"
@@ -238,6 +243,7 @@ def poster(event_id: str, request: Request, hello60_host: str | None = Cookie(de
 def host_login(token: str = Form(...)):
     if not _token() or not hmac.compare_digest(token.encode(), _token().encode()):
         raise HTTPException(401, "wrong token")
+    audit.record("sign_in")
     r = RedirectResponse("/host", status_code=303)
     r.set_cookie(COOKIE, _cookie_value(), httponly=True, samesite="strict", secure=os.getenv("HELLO60_HTTPS") == "1",
                  max_age=SESSION_HOURS * 3600)
@@ -245,7 +251,9 @@ def host_login(token: str = Form(...)):
 
 
 @router.post("/host/logout")
-def host_logout():
+def host_logout(hello60_host: str | None = Cookie(default=None)):
+    if _ok(hello60_host):
+        audit.record("sign_out")
     r = RedirectResponse("/host", status_code=303)
     r.delete_cookie(COOKIE, httponly=True, samesite="strict", secure=os.getenv("HELLO60_HTTPS") == "1")
     return r
@@ -279,4 +287,6 @@ def host_send(brief_id: str, answer_text: str = Form(...), confirm: str | None =
         b["status"] = "sent"
     b["approved_answer"] = answer_text
     REPO.save_brief(b)
+    audit.record("brief_" + b["status"], b["brief_id"], warnings=len(warnings), edited=answer_text !=
+                 suggested_answer(b["session_id"]))
     return RedirectResponse("/host", status_code=303)

@@ -44,6 +44,9 @@ The step endpoints below stay for integrations and tests; the agent's tools call
 | GET /sessions/{id}/booking.ics | - | calendar file | After booking |
 | POST /sessions/{id}/whatif | extra (0 to 10 lakh), step_up (0 to 0.15), stop_age?, delay (0 to 10) | freedom range, Sixty range, share of the money needed, cost of waiting three years | The what-if levers; read only, after Sixty (calc ids WHATIF, DELAY) |
 | GET /sessions/{id}/promise.ics | - | yearly calendar reminder | After a promise to future me (R-SAVE-MORE-TOMORROW) |
+| GET /sessions/{id}/summary | - | printable take-home page | After Sixty; no contact details; no-store, noindex, strict CSP |
+| GET /sessions/{id}/checkup.ics | - | calendar reminder a year on | To look at the numbers again |
+| GET /sessions/{id}/export | - | everything held about them, as JSON | DPDP right to access; email masked |
 | POST /sessions/{id}/email | email, consent | saved, brief_id | Answer by email without booking |
 | DELETE /sessions/{id} | - | deleted | Deletes the person's data and frees their slot (DPDP) |
 
@@ -61,6 +64,14 @@ The step endpoints below stay for integrations and tests; the agent's tools call
 | GET /host/leads.csv | - | one row per brief for a CRM | Signed in; contacts only where given with consent; formula cells escaped |
 | GET /host/quality | - | Future AGI eval pass rates and latest results | Signed in |
 | POST /host/quality/test | - | runs the planted-error test, then back to the Quality page | Signed in |
+| POST /host/quality/prompts | - | starts the prompt lab: new prompts against the old on the live model | Signed in; scored by code |
+| POST /host/events | event_id, title, city?, starts_on?, theme? | back to the dashboard | Signed in; drives the poster, pulse and question order |
+| GET /host/ops | - | speed, errors, model and eval health, background jobs | Signed in; counts and timings only |
+| GET /host/audit | - | the audit log with its chain check | Signed in |
+| GET /host/audit.json | - | the chain check as JSON | Signed in |
+| GET /host/followups | - | people who ticked the follow-up box, with drafts | Signed in |
+| POST /host/followups/{id}/draft | - | drafts one follow-up (checked like the letter) | Signed in; only with its own consent |
+| POST /host/followups/{id}/send | text | sends it once, after the number check | Signed in; marks the consent used |
 | POST /host/logout | - | redirect | Clears the host cookie |
 | POST /host/login | token (form) | redirect | Sets an HttpOnly, SameSite=Strict cookie for 12 hours; 10 tries per 10 minutes |
 | POST /host/briefs/{id}/send | answer_text, confirm? (form) | redirect or a warning page | Warns on new numbers or forbidden words; tick "Send anyway" to override |

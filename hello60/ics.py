@@ -1,7 +1,7 @@
 """Calendar file (.ics, RFC 5545) for a booked meeting. No personal data beyond what the person sees."""
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 
 def _esc(s: str) -> str:
@@ -48,5 +48,23 @@ def promise_ics(uid: str, month: str, pct: int, now: datetime | None = None) -> 
         f"SUMMARY:{_esc(f'Raise my saving {pct}% (promise to future me)')}", f"DESCRIPTION:{_esc(desc)}",
         "BEGIN:VALARM", "TRIGGER:PT10H", "ACTION:DISPLAY", f"DESCRIPTION:{_esc('Your promise to future you')}",
         "END:VALARM", "END:VEVENT", "END:VCALENDAR",
+    ]
+    return "\r\n".join(lines) + "\r\n"
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def checkup_ics(uid: str, when: datetime, event_id: str) -> str:
+    """An all-day reminder a year on: look at the numbers again, with the link back to the talk's chat."""
+    day = when.astimezone(IST).strftime("%Y%m%d")
+    nxt = (when.astimezone(IST) + timedelta(days=1)).strftime("%Y%m%d")
+    desc = ("A year on: open Hello60 again and see how your Sixty has moved. Pay, savings and goals change; the "
+            f"numbers should too. Event: {event_id}.")
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Hello60//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+        "BEGIN:VEVENT", f"UID:{uid}-checkup@hello60", f"DTSTAMP:{_utc(datetime.now(UTC))}",
+        f"DTSTART;VALUE=DATE:{day}", f"DTEND;VALUE=DATE:{nxt}", f"SUMMARY:{_esc('Money check-up: me at 60')}",
+        f"DESCRIPTION:{_esc(desc)}", "END:VEVENT", "END:VCALENDAR",
     ]
     return "\r\n".join(lines) + "\r\n"

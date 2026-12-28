@@ -45,6 +45,7 @@ class ContactIn(BaseModel):
     name: str | None = Field(default=None, max_length=80)
     email: str = Field(max_length=254)
     consent: bool = False
+    followup: bool = False              # a separate, unticked box: one follow-up email from the host is fine
 
 
 class TurnIn(BaseModel):

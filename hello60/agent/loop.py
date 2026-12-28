@@ -135,7 +135,7 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
     if st == "coach":
         return [Chip(id="coach_skip", label="Skip this one")], Input(placeholder=PLACEHOLDER["coach"])
     if st == "topics":
-        return ([Chip(id="topic", label=t["title"], value=tid) for tid, t in settings.topics()["topics"].items()] +
+        return ([Chip(id="topic", label=t["title"], value=tid) for tid, t in topic_order(s)] +
                 [Chip(id="menu", label="Back", echo=False)], Input(placeholder=PLACEHOLDER["question"]))
     if st == "mc":
         at = s.mc.get("at", 0)
@@ -212,6 +212,16 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
     if s.answers_confirmed and s.person:
         out.append(Chip(id="share", label="Share with family", echo=False, client="share", value=share_text(s)))
     return out, Input(placeholder=PLACEHOLDER["question"])
+
+
+def topic_order(s: Session) -> list[tuple[str, dict]]:
+    """The common questions, with the talk's theme first when the host set one for this event."""
+    items = list(settings.topics()["topics"].items())
+    try:
+        theme = (REPO.event(s.event_id) or {}).get("theme")
+    except Exception:  # noqa: BLE001 - the order is a nicety; never fail a turn for it
+        theme = None
+    return sorted(items, key=lambda kv: kv[0] != theme)
 
 
 def allowed(s: Session) -> set[str]:
@@ -510,6 +520,9 @@ def on_market(t: Turn, raw: str) -> bool:
 def on_free(t: Turn, raw: str) -> None:
     if on_market(t, raw):
         return to_menu(t, quiet=True)
+    wi = nlu.read_whatif(raw)
+    if wi and t.s.person and t.s.answers_confirmed:
+        return whatif_words(t, wi)
     want = nlu.wants(raw)
     if want is None and not nlu.is_question(raw) and settings.GATEWAY_KEY:
         routed = llm.route_message(raw)
@@ -529,6 +542,37 @@ def on_free(t: Turn, raw: str) -> None:
         return share(t)
     answer(t, raw)
     to_menu(t, quiet=True)
+
+
+def whatif_words(t: Turn, wi: dict) -> None:
+    """A what-if asked in words: say back what was understood, then the what_if tool's answer."""
+    t.intent = "whatif"
+    state.move(t.s, "free")
+    p = t.s.person
+    if "unsure_amount" in wi and "extra" not in wi:
+        v = float(wi["unsure_amount"])
+        return t.say("unit.type", a=render.exact(v * 1_000, "person"), b=render.exact(v * 1_00_000, "person"))
+    if "stop_age" in wi and not p.age < wi["stop_age"] <= 75:
+        return t.say("range.stop", lo=num(p.age + 1, "person"), hi=num(75, "product"))
+    if wi.get("step_up", 0) > 0.15:
+        wi["step_up"] = 0.15
+    parts = []
+    if wi.get("extra"):
+        parts.append(f"{money(wi['extra'], 'person').shown} more a month")
+    if wi.get("step_up"):
+        parts.append(f"raising your saving {round(100 * wi['step_up'])}% a year")
+    if wi.get("stop_age"):
+        parts.append(f"stopping at {wi['stop_age']}")
+    if wi.get("delay"):
+        parts.append(f"starting in {wi['delay']} year{'s' if wi['delay'] > 1 else ''}")
+    r = tools.what_if(t.s, int(wi.get("extra", 0)), float(wi.get("step_up", 0.0)), wi.get("stop_age"),
+                      int(wi.get("delay", 0)))
+    t.say("whatif.read", levers=text(", ".join(parts), "person"))
+    t.say("whatif.result", freedom=text(r["freedom"], "what_if"), sixty=text(r["sixty"], "what_if"))
+    if r["wait"]:
+        n = r["wait"]["years"]
+        t.say("whatif.wait", wait=num(r["wait"]["wait"], "what_if"), years=text(f"{n} year{'s' if n > 1 else ''}", "what_if"))
+    t.say("whatif.more")
 
 
 def show_topics(t: Turn) -> None:
@@ -1020,6 +1064,9 @@ def on_contact(t: Turn, c: ContactIn) -> None:
         t.say("book.done")
     else:
         tools.email_numbers(t.s, c.email.strip())
+        if c.followup:                                  # its own purpose, its own consent (R-FOLLOWUP-CONSENT)
+            t.s.plans["followup_ok"] = datetime.now(UTC).isoformat(timespec="seconds")
+            REPO.log_consent(t.s.session_id, "one follow-up email", "given")
         metrics.BOOKINGS.inc(kind="email")
         t.intent = "emailed"
         t.say("email.done", first=host())
