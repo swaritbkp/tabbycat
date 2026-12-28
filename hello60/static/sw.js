@@ -1,7 +1,7 @@
 /* Hello60 service worker: keeps the chat's page, script, styles and fonts on the phone, so a weak hall Wi-Fi or
    a reload in a dead spot still opens the conversation. It never stores anything from /sessions or /host: answers
    and replies only ever travel live, and the page retries a turn with the same id when the network is back. */
-const CACHE = "hello60-shell-v1";
+const CACHE = "hello60-shell-v2";
 const FONTS = ["/static/fonts/anek-latin.woff2", "/static/fonts/anek-rupee.woff2"];
 
 self.addEventListener("install", (e) => {
