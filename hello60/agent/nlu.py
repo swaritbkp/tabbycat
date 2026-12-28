@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 
 from ..money import parse_money
 
@@ -18,7 +19,25 @@ UNIT = {"k": 1e3, "thousand": 1e3, "hazar": 1e3, "hazaar": 1e3, "l": 1e5, "lac":
         "cr": 1e7, "crore": 1e7, "lpa": 1e5}
 UNIT_WORD = {"k": "thousand", "hazar": "thousand", "hazaar": "thousand", "l": "lakh", "lac": "lakh",
              "lpa": "lakh", "cr": "crore"}
-SPOKEN = {"dedh": 1.5, "dhai": 2.5, "sava": 1.25}
+# Hindi counting, 1 to 99, as people spell it on a phone. Read only when a unit follows ("do lakh"), because "do",
+# "bara" and "sola" mean other things in other places.
+HINDI = {w: n for n, words in {
+    1: "ek", 2: "do", 3: "teen tin", 4: "char chaar", 5: "paanch panch", 6: "che chhe chah chhah", 7: "saat",
+    8: "aath", 9: "nau", 10: "das dus", 11: "gyarah gyara", 12: "barah baarah bara", 13: "terah tera",
+    14: "chaudah chauda", 15: "pandrah pandra", 16: "solah sola", 17: "satrah satra", 18: "atharah athara attharah",
+    19: "unnis", 20: "bees bis", 21: "ikkis", 22: "bais baais", 23: "teis", 24: "chaubis", 25: "pachis pachees pacchis",
+    26: "chhabbis chabbis", 27: "sattais", 28: "atthais athais", 29: "untis", 30: "tees tis", 31: "ikattis",
+    32: "battis", 33: "taintis", 34: "chauntis", 35: "paintis", 36: "chhattis chattis", 37: "saintis", 38: "adtis",
+    39: "untalis", 40: "chalis chalees chaalis", 41: "iktalis", 42: "bayalis", 43: "taintalis", 44: "chauvalis",
+    45: "paintalis", 46: "chhiyalis", 47: "saintalis", 48: "adtalis", 49: "unchas", 50: "pachas pachaas",
+    51: "ikyavan", 52: "bavan bawan", 53: "tirpan", 54: "chauvan", 55: "pachpan", 56: "chhappan chappan",
+    57: "sattavan", 58: "atthavan", 59: "unsath", 60: "saath sath", 61: "iksath", 62: "basath", 63: "tirsath",
+    64: "chausath", 65: "painsath", 66: "chhiyasath", 67: "sadsath", 68: "adsath", 69: "unhattar", 70: "sattar",
+    71: "ikhattar", 72: "bahattar", 73: "tihattar", 74: "chauhattar", 75: "pachhattar pachattar pichattar",
+    76: "chhihattar", 77: "satattar", 78: "athhattar", 79: "unasi", 80: "assi", 85: "pachasi", 90: "nabbe",
+    95: "pachanve", 99: "ninyanve"}.items() for w in words.split()}
+SPOKEN = {"dedh": 1.5, "dhai": 2.5, "dhaai": 2.5, "aadha": 0.5, "adha": 0.5, "sava": 1.25, "pauna": 0.75, "paune": 0.75}
+QUARTERS = {"paune": -0.25, "sava": 0.25, "sadhe": 0.5, "saadhe": 0.5}     # "paune do" is a quarter less than two
 UNIT_RE = r"(k|thousands?|hazaa?r|lakhs?|lacs?|l|crores?|cr|lpa)"
 ZERO = re.compile(r"^(0|zero|nil|none|nothing( yet| so far)?|no( savings| emis?| cover| loans?)?|nahi|nahin|"
                   r"kuch nahi|not yet|abhi nahi)[.!]?$", re.IGNORECASE)
@@ -51,6 +70,8 @@ WANTS = [
 ]
 EN_UNITS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
 EN_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70}
+EN_COUNT = EN_UNITS | {"ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+                       "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19}
 NUMBER_WORDS = re.compile(r"\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
                           r"fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|"
                           r"eighty|ninety|hundred|thousand|lakh|lakhs|crore|half|quarter|dedh|dhai|sava|aadha|ek|do|"
@@ -64,6 +85,8 @@ class MoneyRead:
     sure: bool             # False for a bare small number: ask "thousand or lakh?"
     period: str | None     # "month", "year" or None
     range: bool = False    # "20-25k": the middle was taken, and the reply says so
+    parts: tuple[int, ...] = ()    # "7 lakh in PF and 3 lakh in FD": what was added up, and the reply shows it
+    unclear: bool = False  # several amounts that can't safely be made into one: ask for one total, never pick
 
 
 def _unit(u: str | None) -> str | None:
@@ -80,41 +103,122 @@ def _fmt(x: float) -> str:
     return str(int(x)) if float(x).is_integer() else str(x)
 
 
+NUM_RE = r"(\d+(?:\.\d+)?)"
+WORD_UNIT = r"(?=\s*(?:thousands?|hazaa?r|lakhs?|lacs?|crores?)\b)"
+_ALT = "|".join
+_COUNT_RE = rf"(\d+(?:\.\d+)?|{_ALT(sorted({**HINDI, **EN_COUNT}, key=len, reverse=True))})"
+_TENS_RE = rf"\b({_ALT(EN_TENS | {'eighty': 80, 'ninety': 90})})(?:[\s-]+({_ALT(EN_UNITS)}))?{WORD_UNIT}"
+_AMOUNT = re.compile(rf"(?<![\d.]){NUM_RE}\s*{UNIT_RE}?(?![\w%]|\.\d)")
+_ADDS = re.compile(r"\b(and|plus|aur|also)\b|[+&]", re.IGNORECASE)
+_EITHER = re.compile(r"\b(or|ya|not|nahi|nahin|earlier|before|previously|used to|instead|but|was|were|went|gone|rose|"
+                     r"increased|minus|less|except)\b", re.IGNORECASE)
+_WITHIN = re.compile(r"\b(including|includes|incl|inclusive of|of which|out of which|in which)\b", re.IGNORECASE)
+_ONE_KIND = [re.compile(p) for p in (r"\b(spend|spending|expenses?|kharcha)\b", r"\b(save|saving|invest|investing)\b",
+                                     r"\b(earn|earning|income|salary)\b")]
+_YEARLY = r"\b(year|yearly|annual|annually|per annum|pa|lpa|ctc|package|salary per year)\b"
+_MONTHLY = r"\b(month|monthly|pm|mahina|mahine)\b"
+
+
+def _count(w: str) -> float:
+    return HINDI.get(w) or EN_COUNT.get(w) or float(w)
+
+
+def spoken_to_digits(t: str) -> str:
+    """"paune do lakh" to "1.75 lakh", "pachpan hazaar" to "55 hazaar", "forty five thousand" to "45 thousand"."""
+    t = re.sub(rf"\b({_ALT(QUARTERS)})\s+{_COUNT_RE}{WORD_UNIT}",
+               lambda m: _fmt(_count(m.group(2)) + QUARTERS[m.group(1)]), t)
+    t = re.sub(rf"\b({_ALT(SPOKEN)}){WORD_UNIT}", lambda m: _fmt(SPOKEN[m.group(1)]), t)
+    t = re.sub(rf"\b{_COUNT_RE}\s+and\s+a\s+half{WORD_UNIT}", lambda m: _fmt(_count(m.group(1)) + 0.5), t)
+    t = re.sub(rf"\bhalf\s+(?:a|an)\s+(?={UNIT_RE}\b)", "0.5 ", t)
+    t = re.sub(_TENS_RE, lambda m: str({**EN_TENS, "eighty": 80, "ninety": 90}[m.group(1)] +
+                                       (EN_UNITS[m.group(2)] if m.group(2) else 0)), t)
+    return re.sub(rf"\b{_COUNT_RE}{WORD_UNIT}", lambda m: _fmt(_count(m.group(1))), t)
+
+
+def _words(value: float) -> str:
+    """Plain rupees that money.parse_money reads back to the same value."""
+    return str(round(value))
+
+
+def _read_range(t: str, period: str | None) -> tuple[MoneyRead, int, int] | None:
+    """"20-25k", "20k to 30k", "between 15 and 18 thousand": the middle, marked as a range."""
+    side = rf"{NUM_RE}\s*{UNIT_RE}?"
+    m = (re.search(rf"\bbetween\s+{side}\s*(?:and|to|-|–)\s*{side}(?!\w)", t) or
+         re.search(rf"(?<![\d.]){side}\s*(?:-|–|to|se)\s*{side}(?!\w)", t))
+    if not m:
+        return None
+    a, ua, b, ub = float(m.group(1)), _unit(m.group(2)), float(m.group(3)), _unit(m.group(4))
+    if not ub and (ua or a < 1000 or b < 1000):
+        return None
+    lo, hi = a * UNIT.get(ua or ub or "", 1), b * UNIT.get(ub or "", 1)
+    if lo > hi:
+        return None
+    mid = (lo + hi) / 2
+    return MoneyRead(_words(mid), mid, True, "year" if "lpa" in (ua, ub) else period, True), m.start(), m.end()
+
+
+def _amounts(t: str) -> list[tuple[float, int, int]]:
+    """Every amount in the text with its place: "2 lakh 50 thousand" is one, a year such as 2019 is none."""
+    out: list[tuple[float, int, int]] = []
+    last_unit = 0.0
+    for m in _AMOUNT.finditer(t):
+        num, u = float(m.group(1)), _unit(m.group(2))
+        if not u and (num < 1000 or 1950 <= num < 2100):
+            continue
+        size = UNIT[u] if u else 1
+        if (out and u and u != "lpa" and last_unit > size and num * size < last_unit
+                and not t[out[-1][2]:m.start()].strip()):
+            out[-1] = (out[-1][0] + num * size, out[-1][1], m.end())
+        else:
+            out.append((num * size, m.start(), m.end()))
+        last_unit = size if u != "lpa" else 0.0
+    return out
+
+
+def _combine(t: str, found: list[tuple[float, int, int]], period: str | None) -> MoneyRead:
+    """Several amounts in one reply: add them when they are plainly parts, otherwise say it's unclear."""
+    unclear = MoneyRead("", 0, False, period, unclear=True)
+    values = [v for v, _, _ in found]
+    gaps = [t[a[2]:b[1]] for a, b in pairwise(found)]
+    if _WITHIN.search(gaps[0]) and len(found) == 2 and values[0] >= values[1]:
+        return MoneyRead(_words(values[0]), values[0], True, period)            # "60k including 18k EMI"
+    whole = bool(re.search(r"\b(total|altogether|in all|kul)\b", t))
+    if whole and len(values) >= 3 and max(values) * 2 == sum(values):           # the total and its parts
+        return MoneyRead(_words(max(values)), max(values), True, period)
+    mixed = bool(re.search(_YEARLY, t) and re.search(_MONTHLY, t))
+    if (mixed or _EITHER.search(t[found[0][1]:]) or sum(bool(rx.search(t)) for rx in _ONE_KIND) > 1
+            or whole or not _ADDS.search(gaps[-1])
+            or not all(_ADDS.search(g) or "," in g for g in gaps)):
+        return unclear
+    total = sum(values)
+    return MoneyRead(_words(total), total, True, period, parts=tuple(round(v) for v in values))
+
+
 def read_money(raw: str | None) -> MoneyRead | None:
     """Find an amount in free text, or None. "2 kids, we spend 40k" reads as 40k: a number with a unit wins."""
-    t = re.sub(r"₹|\brs\.?|\binr\b|\brupees?\b", " ", str(raw or "").lower().replace(",", "")).strip()
-    period = ("year" if re.search(r"\b(year|yearly|annual|annually|per annum|pa|lpa|ctc|package|salary per year)\b", t)
-              else "month" if re.search(r"\b(month|monthly|pm|mahina|mahine)\b", t) else None)
+    t = re.sub(r"(?<=\d),(?=\d)", "", str(raw or "").lower())
+    t = spoken_to_digits(re.sub(r"₹|\brs\.?|\binr\b|\brupees?\b", " ", t)).strip()
+    period = "year" if re.search(_YEARLY, t) else "month" if re.search(_MONTHLY, t) else None
     if ZERO.match(t):
         return MoneyRead("0", 0, True, period)
-    m = re.search(rf"\b(dedh|dhai|sava)\s*{UNIT_RE}\b", t)
-    if m:
-        u = _unit(m.group(2))
-        return MoneyRead(f"{SPOKEN[m.group(1)]} {UNIT_WORD.get(u, u)}", SPOKEN[m.group(1)] * UNIT[u], True, period)
-    parts = re.findall(rf"(\d+(?:\.\d+)?)\s*{UNIT_RE}\b", t)
-    joined = re.search(rf"(\d+(?:\.\d+)?)\s*{UNIT_RE}\s*(?:and\s+)?(\d+(?:\.\d+)?)\s*{UNIT_RE}\b", t)
-    if joined and len(parts) >= 2:                      # "2 lakh 50 thousand", "1 crore 20 lakh": add them up
-        (a, ua), (b, ub) = parts[0], parts[1]
-        ua, ub = _unit(ua), _unit(ub)
-        if ua and ub and ua != "lpa" and ub != "lpa" and UNIT[ua] > UNIT[ub]:
-            total = float(a) * UNIT[ua] + float(b) * UNIT[ub]
-            big = UNIT_WORD.get(ua, ua)
-            return MoneyRead(f"{_fmt(round(total / UNIT[ua], 4))} {big}", total, True, period)
-    rg = re.search(rf"(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*{UNIT_RE}?\b", t)
-    if rg and _unit(rg.group(3)):
-        u = _unit(rg.group(3))
-        mid = (float(rg.group(1)) + float(rg.group(2))) / 2
-        return MoneyRead(f"{_fmt(mid)} {UNIT_WORD.get(u, u)}", mid * UNIT[u], True,
-                         "year" if u == "lpa" else period, True)
-    found = list(re.finditer(rf"(\d+(?:\.\d+)?)\s*{UNIT_RE}?\b", t))
-    if not found:
+    if re.search(r"\d{16}", t):                          # not an amount anyone means
         return None
-    m = next((x for x in found if _unit(x.group(2))), None) or max(found, key=lambda x: float(x.group(1)))
-    num, u = float(m.group(1)), _unit(m.group(2))
-    if not u and 0 < num < 1000:
-        return MoneyRead(m.group(1), num, False, period)
-    text = f"{m.group(1)} {UNIT_WORD.get(u, u)}" if u else m.group(1)
-    return MoneyRead(text, num * (UNIT[u] if u else 1), True, "year" if u == "lpa" else period)
+    ranged = _read_range(t, period)
+    found = _amounts(t)
+    if ranged:
+        inside = [f for f in found if ranged[1] <= f[1] < ranged[2]]
+        moved = re.search(r"\b(went|gone|rose|increased|raised)\b", t)
+        return MoneyRead("", 0, False, period, unclear=True) if moved or len(found) > len(inside) else ranged[0]
+    if len(found) > 1:
+        return _combine(t, found, period)
+    if found:
+        value, a, b = found[0]
+        return MoneyRead(_words(value), value, True, "year" if "lpa" in t[a:b] else period)
+    small = [float(m.group(1)) for m in _AMOUNT.finditer(t)]
+    if not small:
+        return None
+    num = max(small)
+    return MoneyRead(_fmt(num), num, not 0 < num < 1000, period)
 
 
 def rupees(r: MoneyRead) -> int:
@@ -167,6 +271,12 @@ def is_no(raw: str | None) -> bool:
     return bool(NO.match(str(raw or "").strip()))
 
 
+def is_enough(raw: str | None) -> bool:
+    """"That's enough", typed instead of tapped."""
+    return bool(re.match(r"^(ok(?:ay)?,? )?(that'?s|thats|that is|this is)? ?(enough|all|it|bas)( for now| now| thanks)?[.!]?$",
+                         str(raw or "").strip(), re.IGNORECASE))
+
+
 def wants(raw: str | None) -> str | None:
     """What they want next, if they said so plainly: book, check, share, thanks or topics."""
     t = str(raw or "").strip()
@@ -212,12 +322,35 @@ NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "se
              "ten": 10, "a": 1, "an": 1}
 
 
+# "never invest another rupee", "stop my SIP", "no more saving": the opposite of saving more.
+NO_NEW_SAVING = re.compile(
+    r"\b(?:never|not|don'?t|do not|won'?t|without)\b(?:(?!\band\b)[^.?]){0,12}\b(?:invest|investing|save|saving|"
+    r"put(?:ting)? in|add|adding)\b|\bstop(?:ped)?\s+(?:my\s+)?(?:invest|saving|sip)|"
+    r"\bno (?:more|new|further|fresh) (?:invest|saving|sip)", re.IGNORECASE)
+_WHATIF_SAVE = rf"{NUM_RE}\s*{UNIT_RE}?(?![\w%]|\.\d|\s*(?:%|percent|per cent|years?|yrs?)\b)"
+_WHATIF_FILL = (r"(?:\s+(?:of|by|about|around|say|just|maybe|a|my|sip|saving|savings|investment|investments|"
+                r"monthly|only))*\s+")
+
+
+def no_new_saving(raw: str | None) -> bool:
+    """A what-if about saving nothing more: "suppose I never invest another rupee, is it enough?"."""
+    t = str(raw or "")
+    return bool(re.search(r"\b(if i|suppose|agar)\b", t, re.IGNORECASE) and NO_NEW_SAVING.search(t)
+                and not re.search(r"\b(should|market|for (?:\d+|a|one|two|three) (?:months?|years?))\b", t, re.IGNORECASE))
+
+
+def says_how_often(raw: str | None) -> bool:
+    """"5 lakh more a month" says how often; "5 lakh more" doesn't, and could be a one-time amount."""
+    return bool(re.search(r"\b(a|per|every|each) (month|year)\b|\b(monthly|yearly|sip)\b", str(raw or ""), re.IGNORECASE))
+
+
 def read_whatif(raw: str | None) -> dict | None:
     """The levers a what-if names, or None if it isn't a what-if. Each lever is read on its own, so "save 10k more
     and retire at 55" gives both. Amounts go through the same reader as the five answers."""
     t = str(raw or "").lower().replace(",", "")
-    if not WHATIF_CUE.search(t):
+    if not WHATIF_CUE.search(t) or NO_NEW_SAVING.search(t):
         return None
+    t = spoken_to_digits(t)
     out: dict = {}
     m = re.search(r"(?:retire|stop(?:\s+working)?|quit)\s+(?:work(?:ing)?\s+)?(?:at|by)\s+(?:age\s+)?(\d{2})\b", t)
     if m:
@@ -229,13 +362,15 @@ def read_whatif(raw: str | None) -> dict | None:
                   r"eight|nine|ten|a|an)\s+years?\b", t)
     if m:
         out["delay"] = int(m.group(1)) if m.group(1).isdigit() else NUM_WORDS[m.group(1)]
-    m = (re.search(rf"(?:save|invest|put|sip|add|extra|more)\D{{0,20}}?(\d+(?:\.\d+)?\s*{UNIT_RE}?)", t) or
-         re.search(rf"(\d+(?:\.\d+)?\s*{UNIT_RE}?)\s*(?:more|extra|additional)\b", t))
-    if m and re.search(r"\b(more|extra|additional|another|add|increase)\b", t):
-        r = read_money(m.group(1))
+    # The amount must sit next to the word that makes it extra: "is 18 lakh enough" is not 18 lakh more.
+    to = re.search(rf"\b(?:save|saving|savings|invest|sip|increase|raise|step up)\b[^.?\d]{{0,25}}\bto\s+{_WHATIF_SAVE}", t)
+    m = (to or re.search(rf"\b(?:extra|additional|another|more|add|increase|raise){_WHATIF_FILL}{_WHATIF_SAVE}", t) or
+         re.search(rf"{_WHATIF_SAVE}\s*(?:(?:a|per|every|each) (?:month|year)\s+)?(?:more|extra|additional)\b(?!\s+than)", t))
+    if m:
+        r = read_money(f"{m.group(1)} {m.group(2) or ''}")
         yearly = bool(re.search(r"\b(a year|per year|yearly|annually|every year|each year)\b", t)) and "step_up" not in out
         if r is not None and r.sure:
-            out["extra"] = rupees(r) // (12 if (r.period == "year" or yearly) else 1)
+            out["save_total" if to else "extra"] = rupees(r) // (12 if (r.period == "year" or yearly) else 1)
         elif r is not None:
             out["unsure_amount"] = r.text
     return out

@@ -315,15 +315,24 @@ def on_money(t: Turn, raw: str) -> None:
     if r is None:
         hint = t.say("hint.money", a=text("45k", "example"), b=text("1.5 lakh", "example"))
         return not_an_answer(t, raw, hint)
+    if r.unclear:
+        t.intent = "amount:unclear"
+        t.say("hint.total")
+        return
     if not r.sure:
         s.draft["unit"] = {"field": field, "value": r.value, "period": r.period}
         state.move(s, "unit")
         t.say("unit.ask", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
         return
-    set_money(t, field, r.text, nlu.rupees(r), r.period, r.range)
+    set_money(t, field, r.text, nlu.rupees(r), r.period, r.range, r.parts)
 
 
-def set_money(t: Turn, field: str, words: str, value: int, period: str | None, was_range: bool = False) -> None:
+def _sum_parts(parts: tuple[int, ...]) -> Val:
+    return Val(" + ".join(render.exact(v, "person").shown for v in parts), "person")
+
+
+def set_money(t: Turn, field: str, words: str, value: int, period: str | None, was_range: bool = False,
+              parts: tuple[int, ...] = ()) -> None:
     s = t.s
     s.draft[field] = words
     if field in ("spend", "save"):
@@ -332,6 +341,8 @@ def set_money(t: Turn, field: str, words: str, value: int, period: str | None, w
     per = {"month": " a month", "year": " a year"}[s.draft[f"{field}_period"]] if field in ("spend", "save") else ""
     if value == 0:
         t.say("ack.zero.saved" if field == "saved" else "ack.zero")
+    elif parts:
+        t.say("ack.sum", parts=_sum_parts(parts), amount=render.exact(value, "person"), per=text(per, "copy"))
     elif was_range:
         t.say("ack.range", amount=render.exact(value, "person"), per=text(per, "copy"))
     else:
@@ -529,7 +540,7 @@ def on_free(t: Turn, raw: str) -> None:
         return to_menu(t, quiet=True)
     wi = nlu.read_whatif(raw)
     if wi and t.s.person and t.s.answers_confirmed:
-        return whatif_words(t, wi)
+        return whatif_words(t, wi, raw)
     want = nlu.wants(raw)
     if want is None and not nlu.is_question(raw) and settings.GATEWAY_KEY:
         routed = llm.route_message(raw)
@@ -551,7 +562,7 @@ def on_free(t: Turn, raw: str) -> None:
     to_menu(t, quiet=True)
 
 
-def whatif_words(t: Turn, wi: dict) -> None:
+def whatif_words(t: Turn, wi: dict, raw: str) -> None:
     """A what-if asked in words: say back what was understood, then the what_if tool's answer."""
     t.intent = "whatif"
     state.move(t.s, "free")
@@ -559,6 +570,12 @@ def whatif_words(t: Turn, wi: dict) -> None:
     if "unsure_amount" in wi and "extra" not in wi:
         v = float(wi["unsure_amount"])
         return t.say("unit.type", a=render.exact(v * 1_000, "person"), b=render.exact(v * 1_00_000, "person"))
+    if "save_total" in wi:                                      # "to 30k" is the new total, not 30k more
+        wi["extra"] = wi["save_total"] - round(p.monthly_saving)
+        if wi["extra"] <= 0:
+            return t.say("whatif.not_more", now=money(p.monthly_saving, "person"))
+    if wi.get("extra", 0) > p.monthly_spend + p.monthly_saving and not nlu.says_how_often(raw):
+        return t.say("whatif.how_often", amount=render.exact(wi["extra"], "person"), first=host())
     if "stop_age" in wi and not p.age < wi["stop_age"] <= 75:
         return t.say("range.stop", lo=num(p.age + 1, "person"), hi=num(75, "product"))
     if wi.get("step_up", 0) > 0.15:
@@ -651,8 +668,20 @@ def mc_submit(t: Turn) -> None:
         t.say("deep.offer", first=host())
 
 
+def _cash_looks_high(t: Turn, cash: int) -> bool:
+    """Cash is part of savings so far, so more cash than savings is asked about once. The same amount again is taken,
+    and so is a small bank balance (up to a month's spending) that people don't think of as savings."""
+    p = t.s.person
+    if p is None or cash <= p.savings_so_far + p.monthly_spend or t.s.mc.get("cash_asked") == cash:
+        return False
+    t.s.mc["cash_asked"] = cash
+    return True
+
+
 def on_mc_text(t: Turn, raw: str) -> None:
     fid, kind, opts = MC[t.s.mc["at"]]
+    if t.s.mc["at"] >= 2 and nlu.is_enough(raw):                # the same as tapping "That's enough"
+        return mc_submit(t)
     if nlu.is_skip(raw):
         return mc_set(t, None)
     if kind == "text":
@@ -665,6 +694,9 @@ def on_mc_text(t: Turn, raw: str) -> None:
         if r is None:
             t.say("mc.hint.money", eg=text("2 lakh", "example"))
             return
+        if r.unclear:
+            t.say("hint.total")
+            return
         if not r.sure:
             t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
             return
@@ -672,6 +704,13 @@ def on_mc_text(t: Turn, raw: str) -> None:
             t.tool_say("Your monthly spend already includes EMIs, so EMIs can't be larger than it. Please check "
                        "either number.", tone="warn", sources=["service"])
             return
+        if fid == "liquid_cash" and _cash_looks_high(t, nlu.rupees(r)):
+            t.say("mc.cash_high", cash=render.exact(nlu.rupees(r), "person"),
+                  saved=render.exact(t.s.person.savings_so_far, "person"))
+            return
+        if r.parts:
+            t.say("ack.sum", parts=_sum_parts(r.parts), amount=render.exact(nlu.rupees(r), "person"),
+                  per=text("", "copy"))
         return mc_set(t, r.text)
     hit = next((v for v, label in opts if label.lower() == raw.strip().lower() or v == raw.strip()), None)
     if hit is None:
@@ -799,6 +838,9 @@ def on_hold_amt_text(t: Turn, raw: str) -> None:
         r = nlu.read_money(got) if got else None
     if r is None:
         t.say("hold.hint", eg=text("5 lakh", "example"))
+        return
+    if r.unclear:
+        t.say("hint.total")
         return
     if not r.sure:
         t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
@@ -1137,6 +1179,9 @@ def on_correction(t: Turn, field: str, raw: str) -> bool:
         shown = age(n, "person")
     else:
         r = nlu.read_money(raw)
+        if r.unclear:
+            t.say("hint.total")
+            return True
         if not r.sure:
             t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
             return True

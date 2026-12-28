@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from . import calc, settings
+from .agent import nlu
 from .guard import looks_like_injection
 from .llm import classify_llm, word_answer
 from .money import words_inr
@@ -46,7 +47,9 @@ def classify_keyword(question: str) -> tuple[str | None, float]:
 # Questions whose topic is plain from the words: code decides, so the model can't send them elsewhere.
 SURE = [("inflation", re.compile(r"\b(inflation|mehngai|mehangai)\b|\b(expenses?|spend(?:ing|s)?|costs?|kharch[ae]?)\b"
                                  r".{0,40}\b(become|grow|turn into|future|when i (?:stop|retire)|at (?:retirement|\d{2}))",
-                                 re.IGNORECASE))]
+                                 re.IGNORECASE)),
+        ("when_stop", re.compile(r"\b((at |by )?(what|which) age|when|how soon|how early)\b (can|will|could|may) (i|we) "
+                                 r"(retire|stop work(ing)?|quit work(ing)?)\b", re.IGNORECASE))]
 
 
 def classify(question: str, topic_hint: str | None) -> tuple[str | None, str]:
@@ -55,6 +58,8 @@ def classify(question: str, topic_hint: str | None) -> tuple[str | None, str]:
         return None, "adviser_rule"
     if topic_hint in topic_ids:
         return topic_hint, "chip"
+    if "savings_alone" in topic_ids and nlu.no_new_saving(question):
+        return "savings_alone", "rule"
     sure = next((tid for tid, rx in SURE if tid in topic_ids and rx.search(question)), None)
     if sure:
         return sure, "rule"
@@ -146,7 +151,7 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
                                  f"{words_inr(s['future'])} a month at {p.stop_age}."), cites=["SPEND_AT_STOP"])
     elif topic == "savings_alone":
         s = calc.savings_alone(p)
-        yours = AnswerPart(text=(f"With no new saving, what you have may grow to about {words_inr(s['grown'])} by "
+        yours = AnswerPart(text=(f"With no new saving, the {words_inr(p.savings_so_far)} you have may grow to about {words_inr(s['grown'])} by "
                                  f"{p.stop_age}, about {round(100 * s['share_covered'])}% of the {words_inr(s['need'])} needed."),
                            cites=["SAVINGS_ALONE"])
     else:

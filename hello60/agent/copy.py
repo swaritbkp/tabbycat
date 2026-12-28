@@ -36,11 +36,13 @@ COPY: dict[str, str] = {
                     "all of it together. Roughly how much?",
     "income.age": "That sounds like your pay, thanks. I'll ask about money next. First, how old are you?",
     "hint.money": "I didn't catch an amount. Try {a}, {b} or dedh lakh.",
+    "hint.total": "I see more than one amount there, and I don't want to pick the wrong one. What's the one total?",
     "unit.ask": "Is that {a} or {b}?",
     "unit.type": "Is that {a} or {b}? Type it with k or lakh, please.",
     "ack.zero.saved": "Starting from zero is fine. Everyone starts somewhere.",
     "ack.zero": "Zero, noted.",
     "ack.range": "I'll take the middle: {amount}{per}.",
+    "ack.sum": "Adding those up: {parts} = {amount}{per}.",
     "ack.money.a": "{amount}{per}, got it.",
     "ack.money.b": "So {amount}{per}.",
     "ack.money.c": "Noted: {amount}{per}.",
@@ -146,6 +148,9 @@ COPY: dict[str, str] = {
                     "any time.",
     "promise.off": "Your promise is off. No harm done; you can make one again any time.",
     "whatif.read": "I read that as {levers}.",
+    "whatif.not_more": "You already save {now} a month, so that wouldn't be a rise. Try a higher amount.",
+    "whatif.how_often": "Is that {amount} more every month, or once? If it's monthly, type it with a month at the end. "
+                        "If it's a one-time amount, {first} can work that through with you.",
     "whatif.result": "Then work could become optional at {freedom}, and at sixty you'd have {sixty} in today's money.",
     "whatif.wait": "Waiting {wait} years to start that would cost about {years} of freedom.",
     "whatif.more": "Tap Try what-ifs to move the levers yourself.",
@@ -177,6 +182,9 @@ COPY: dict[str, str] = {
     "mc.dependants": "How many people depend on your income?",
     "mc.household": "Which fits your home?",
     "mc.city": "Which city do you live in? It sets the health cover suggestion.",
+    "mc.cash_high": "{cash} in cash is more than your total savings of {saved}. If the cash is right, type "
+                    "it again. If your total savings are higher, finish this first, then type actually I have saved, "
+                    "with the new total.",
     "mc.hint.money": "An amount please, like {eg}, or tap Skip.",
     "mc.hint.pick": "Tap one of the options, or Skip.",
     "mc.done": "Here's your {check}. {first} sees this list before your call.",

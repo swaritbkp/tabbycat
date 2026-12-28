@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1 (Dec 28, 2026): faults found by the 90 held-out questions (docs/FIX_LOG.md)
+- Reading amounts: Hindi numbers up to 99 and quarters ("pachpan hazaar", "paune do lakh"), several amounts added up
+  and shown, ranges with a unit on both sides, and a question back when amounts could mean two things.
+- What-ifs: "never invest another rupee" is no longer read as saving more; "to 30k" is the new total, not 30k more; a
+  large amount with no "a month" is asked about.
+- "At what age can I retire?" gets the stop-age answer by rule. Cash above total savings is questioned once.
+- "That's enough" can be typed in the money check. The held-out set, its runner and the first run are in evals/heldout.
+
 ## 0.13.0 (Dec 28, 2026): five must-buy features (plan and review: docs/MUST_BUY.md)
 - WhatsApp hand-off: optional mobile with its own consent, sealed like the email; an audited one-tap link for the host
   with a message about the meeting only.

@@ -51,3 +51,25 @@ no test sessions reach the host's data: `DATABASE_URL= python -m evals.run_conve
 
 Few model calls is by design: replies, readings and personal numbers come from code, and the model words only
 answers with no personal numbers, reads replies the rules can't, and routes free text.
+
+## 4. The 90 held-out questions: 83 of 90 on the first run (Dec 28, 2026, version 0.13.0, live app)
+
+The "before" is recorded in [evals/heldout/first_run_0.13.0.json](../evals/heldout/first_run_0.13.0.json).
+
+| Asked | Before | Now |
+|---|---|---|
+| "Suppose I never invest another rupee, is 18 lakh enough?" | Read as saving 18 lakh **more a month**: work optional at 36 | The answer on savings alone, naming the 18 lakh |
+| "7 lakh in PF and 3 lakh in FD" | 7,00,000 | Adds them, and shows the sum |
+| "10k SIP plus 5k RD" | 10,000 | 15,000, and shows the sum |
+| "paune do lakh" | 1,25,000 | 1,75,000 |
+| "pachpan hazaar" | Not understood | 55,000 |
+| "between 15 and 18 thousand" | 18,000, unsaid | 16,500, "I'll take the middle" |
+| Cash of 30 lakh, savings of 18 lakh | Taken, and called idle | Asked about once |
+
+**Cause.** The amount reader took the first amount with a unit and ignored the rest; the what-if reader took any amount
+in a sentence that contained "another" or "more".
+**Fix.** The reader now finds every amount, then adds, takes the middle, or asks for one total. It never picks
+silently. A what-if amount must sit next to the word that makes it extra. Pinned by `tests/test_heldout_fixes.py`,
+which uses wordings that are not in the 90.
+
+**Lesson.** The number guard passed every one of these, because the calculators were right and the input was wrong.
