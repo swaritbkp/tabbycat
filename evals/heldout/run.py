@@ -6,9 +6,9 @@ import json
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
+
+import httpx
 
 BASE, CASES, OUT = sys.argv[1].rstrip("/"), sys.argv[2], sys.argv[3]
 ONLY = set(sys.argv[4].split(",")) if len(sys.argv) > 4 else None  # optional: categories to run
@@ -39,17 +39,11 @@ BAD = re.compile(
 
 
 def call(path, body=None):
-    r = urllib.request.Request(
-        BASE + path, method="POST", data=json.dumps(body or {}).encode(), headers={"content-type": "application/json"}
-    )
-    for i in range(3):
-        try:
-            with urllib.request.urlopen(r, timeout=60) as x:
-                return json.loads(x.read())
-        except urllib.error.HTTPError as e:
-            if e.code != 429:
-                return {"messages": [], "error": e.code}
-            time.sleep(20)
+    for _ in range(3):
+        r = httpx.post(BASE + path, json=body or {}, timeout=60)
+        if r.status_code != 429:
+            return r.json() if r.is_success else {"messages": [], "error": r.status_code}
+        time.sleep(20)
     return {"messages": [], "error": 429}
 
 
