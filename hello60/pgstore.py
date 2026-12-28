@@ -178,6 +178,12 @@ class PostgresRepo:
             self.log_consent(session_id, "all", "deleted", c)
 
     # host funnel, retention and reminders
+    def event_sessions(self, event_id: str, limit: int = 500) -> list[Session]:
+        with self._conn() as c:
+            rows = c.execute("select session_id, event_id, state, version from sessions where event_id = %s "
+                             "order by created_at desc limit %s", (event_id, limit)).fetchall()
+        return [from_state(r["session_id"], r["event_id"], r["state"], r["version"]) for r in rows]
+
     def funnel(self) -> list[dict]:
         with self._conn() as c:
             rows = c.execute(

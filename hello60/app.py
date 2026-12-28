@@ -428,6 +428,10 @@ from .dashboard import router as dashboard_router
 
 app.include_router(dashboard_router)
 
+from .host_live import router as host_live_router
+
+app.include_router(host_live_router)
+
 from . import web
 
 web.mount(app)

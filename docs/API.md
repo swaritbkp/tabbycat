@@ -55,6 +55,12 @@ The step endpoints below stay for integrations and tests; the agent's tools call
 | GET /host | - | dashboard (HTML): event funnel, briefs in call-first order with reasons | Sign-in page if not signed in |
 | GET /host/poster | event_id | redirect to that event's poster | Signed in; letters, numbers, - and _ |
 | GET /host/poster/{id} | - | printable A4 poster with the event's QR code and link | Signed in |
+| GET /host/pulse/{id} | - | big-screen room pulse, refreshes every 10 seconds | Signed in; counts only, spread and topics once 5 people answered |
+| GET /host/pulse/{id}.json | - | the same counts as JSON | Signed in |
+| GET /host/wall/{id} | - | questions sent for the host, numbers and emails masked, refreshes every 15 seconds | Signed in |
+| GET /host/leads.csv | - | one row per brief for a CRM | Signed in; contacts only where given with consent; formula cells escaped |
+| GET /host/quality | - | Future AGI eval pass rates and latest results | Signed in |
+| POST /host/quality/test | - | runs the planted-error test, then back to the Quality page | Signed in |
 | POST /host/logout | - | redirect | Clears the host cookie |
 | POST /host/login | token (form) | redirect | Sets an HttpOnly, SameSite=Strict cookie for 12 hours; 10 tries per 10 minutes |
 | POST /host/briefs/{id}/send | answer_text, confirm? (form) | redirect or a warning page | Warns on new numbers or forbidden words; tick "Send anyway" to override |

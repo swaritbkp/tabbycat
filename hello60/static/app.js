@@ -182,16 +182,29 @@
   async function guard(fn) { busy = true; composer.classList.add("busy"); try { await fn(); } finally { busy = false; composer.classList.remove("busy"); } }
 
   // ---------- one turn: send, then draw replies with a short typing pause, then buttons ----------
-  function send(body) {
+  // Venue-proof: the turn keeps one id until it lands, so a retry after the network drops gets the first reply
+  // (the server replays repeats) and is never answered twice. A turn that couldn't go waits in an outbox and is
+  // sent as soon as the phone is back online, even after a reload.
+  function send(body, key = uuid(), turn = S.last?.turn ?? null) {
     return guard(async () => {
       chips([]);
       try {
         if (!S.sid) { const r = await api("/sessions?event_id=" + encodeURIComponent(BOOT.event_id), { method: "POST" }); S.sid = r.session_id; save(); }
-        const key = uuid();
-        const out = await api(`/sessions/${S.sid}/turn`, { method: "POST", key, body: { ...body, turn: S.last?.turn ?? null, turn_id: key } });
+        if (body.action !== "resume") { S.outbox = { body, key, turn }; save(); }
+        const out = await api(`/sessions/${S.sid}/turn`, { method: "POST", key, body: { ...body, turn, turn_id: key } });
+        S.outbox = null; save();
         await render(out);
-      } catch (e) { await oops(e, () => send(body)); }
+      } catch (e) {
+        if (e.net && S.outbox) return waitOnline(S.outbox);
+        S.outbox = null; save();
+        await oops(e, () => send(body));
+      }
     });
+  }
+  function waitOnline(o) {
+    local("No connection just now. I'll send that as soon as you're back online.", "warn");
+    one("Send it now", () => send(o.body, o.key, o.turn), true);
+    addEventListener("online", () => { if (!busy && S.outbox?.key === o.key) send(o.body, o.key, o.turn); }, { once: true });
   }
   async function render(out) {
     S.last = { turn: out.turn, stage: out.stage, chips: out.chips, input: out.input }; save();
@@ -199,6 +212,7 @@
       if (m.kind === "say") await typing(Math.min(850, 260 + (m.text || "").length * 5));
       push(m);
     }
+    if (out.receipt) push({ kind: "card", card: "receipt", data: out.receipt });
     if (out.messages.some((m) => ["sixty", "booked", "check", "risk", "portfolio"].includes(m.card))) buzz();
     await progress(out.progress);
     show();
@@ -435,6 +449,7 @@
         <button class="btn" type="submit" disabled>Read my statement</button>
         <p class="soft small">CAMS and KFintech: the password you chose when asking for it. NSDL and CDSL: your PAN in capitals, then your birth date as DDMMYYYY.</p>
       </form></div>`,
+    receipt: () => `<button class="link small receipt" type="button">How I got this</button>`,
     goal: (d) => `<div class="card goal"><h2>${esc(d.label)}</h2>
       <div class="pair"><div><span class="k">Today</span><b>${esc(d.today)}</b></div><i aria-hidden="true"></i><div><span class="k">In ${d.years} years</span><b>${esc(d.then)}</b></div></div>
       <div class="figure"><div class="k">Saving a month to get there</div><div class="v sm">${esc(d.low)} <small>to</small> ${esc(d.high)}</div></div>
@@ -452,6 +467,20 @@
       <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
   };
   const WIRE = {
+    receipt: (el, m) => {
+      const d = m.data, li = (xs) => `<ul class="checks">${xs.join("")}</ul>`;
+      const jobs = { read_reply: "read your reply", route_message: "understand your message", classify_question: "sort your question", answer_wording: "reword a checked answer", letter_wording: "polish your letter" };
+      const outcome = { ok: "used, after our checks", no_call: "not used", breaker_open: "skipped", budget_spent: "skipped", all_failed: "unavailable, so I didn't use it" };
+      const names = { detect_hallucination: "Nothing made up (Future AGI)", is_harmful_advice: "No harmful advice (Future AGI)" };
+      el.querySelector("button").onclick = () => openSheet("How I got this", `
+        <h3 class="sheet-h">Tools I ran</h3>${li(d.tools.map((t) => `<li><b>${esc(t.does || t.name)}</b> <span class="soft small">${t.ms} ms</span></li>`))}
+        ${d.formulas.length ? `<h3 class="sheet-h">Formulas</h3>${li(d.formulas.map((f) => `<li>${esc(f.text)}</li>`))}` : ""}
+        ${d.rules.length ? `<h3 class="sheet-h">Sources</h3>${li(d.rules.map((r) => `<li>${esc(r.source)} <span class="soft small">checked ${esc(r.checked_on)}${r.status === "draft" ? ", draft until a licensed check" : ""}</span></li>`))}` : ""}
+        <h3 class="sheet-h">Who wrote the words</h3><p>${d.words.agent + d.words.tools} line${d.words.agent + d.words.tools === 1 ? "" : "s"} from fixed wording and tools${d.words.model_checked ? `, ${d.words.model_checked} reworded by an AI model and checked to add no new numbers` : ""}. Every number came from a tool, never from the model.</p>
+        ${d.model.length ? li(d.model.map((x) => `<li>AI model, to ${esc(jobs[x.job] || x.job)}: ${esc(outcome[x.outcome] || x.outcome)}</li>`)) : ""}
+        ${d.checks.length ? `<h3 class="sheet-h">Future AGI checks</h3>${li(d.checks.map((c) => `<li>${esc(names[c.eval] || c.eval)}: <b>${c.passed === true ? "passed" : c.passed === false ? "failed" : "no answer"}</b></li>`))}` : ""}
+        <p class="soft small">Every reply passed the policy check (${d.policy.checked} checked${d.policy.blocked ? `, ${d.policy.blocked} fixed` : ""}).</p>`);
+    },
     promise: (el) => {
       el.querySelector("[data-act=drop]").onclick = () => { if (busy) return; me("Drop my promise"); send({ action: "promise_off" }); };
     },
@@ -605,13 +634,16 @@
   addEventListener("offline", () => (offline.hidden = false));
   addEventListener("online", () => (offline.hidden = true));
 
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
+
   // ---------- start, or carry on where they left off ----------
   if (S.log.length && S.sid) {
     S.log.forEach(draw);
     drawRing(S.progress);
     $$(".strip.draw", log).forEach((x) => x.classList.remove("draw"));
     show();
-    send({ action: "resume" });          // the server's buttons for where the conversation is now
+    if (S.outbox) send(S.outbox.body, S.outbox.key, S.outbox.turn);   // a turn that never landed: send it now
+    else send({ action: "resume" });     // the server's buttons for where the conversation is now
   } else {
     S = fresh(); save(); send({ action: "hello" });
   }

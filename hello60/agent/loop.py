@@ -1304,6 +1304,39 @@ def handle(t: Turn, inp: TurnIn) -> None:
 
 # ---------------------------------------------------------------- the turn
 
+CARD_CALCS = {"sixty": ["SIXTY_A", "SIXTY_B", "FREEDOM"], "goal": ["GOAL"], "promise": ["PROMISE"],
+              "check": ["IDLE", "COVER"], "letter": ["SIXTY_A", "FREEDOM"]}
+
+
+def receipt(t: Turn, log: dict) -> dict | None:
+    """What a "How I got this" tap shows: built from this turn's own record, so it can't claim more than happened.
+    None for turns that ran no tool and called no model (a plain question or a hint)."""
+    if not log["tools"] and not log["model"]:
+        return None
+    rules, calcs, checks = settings.rules(), [], []
+    cites = [c for m in t.out for c in m.cites]
+    for m in t.out:
+        if m.kind == "card":
+            calcs += CARD_CALCS.get(m.card or "", [])
+            if m.data and m.data.get("rule"):
+                cites.append(m.data["rule"])
+            checks += [c for c in (m.data or {}).get("checks", [])]
+    calcs += [c for c in cites if c in calc.EXPLAIN]
+    seen_rules = list(dict.fromkeys(c for c in cites if c in rules))
+    origins = [m.origin for m in t.out if m.kind == "say"]
+    return {
+        "tools": [{"name": x["name"], "does": tools.REGISTRY[x["name"]].description if x["name"] in tools.REGISTRY
+                   else "", "ms": x["ms"]} for x in log["tools"]],
+        "formulas": [{"id": c, "text": calc.EXPLAIN[c]} for c in dict.fromkeys(calcs)],
+        "rules": [{"id": r, "source": rules[r].get("source", ""), "checked_on": rules[r].get("checked_on", ""),
+                   "status": rules[r].get("status", "")} for r in seen_rules],
+        "model": [{"job": m["prompt"].split("@")[0], "outcome": m["outcome"].split(":")[0]} for m in log["model"]],
+        "words": {"agent": origins.count("copy"), "tools": origins.count("tool"), "model_checked": origins.count("model")},
+        "policy": {"checked": len(t.out), "blocked": len(t.events)},
+        "checks": checks,
+    }
+
+
 def _record(s: Session, inp: TurnIn, before: str, t: Turn, log: dict, ms: int) -> None:
     said = ("[contact form]" if inp.contact else
             f"[tap] {inp.action}{(':' + redact_pii(inp.value)) if inp.value and inp.action != 'share' else ''}"
@@ -1358,7 +1391,7 @@ def _run(session_id: str, inp: TurnIn) -> TurnOut:
                 metrics.STAGE_REACHED.inc(stage=s.stage)
             ch, box = chips(s)
             out = TurnOut(session_id=session_id, turn=s.turn_seq, stage=s.stage, messages=t.out, chips=ch, input=box,
-                          progress=progress.snapshot(s))
+                          progress=progress.snapshot(s), receipt=receipt(t, log))
             ms = int(1000 * (time.monotonic() - started))
             _record(s, inp, before, t, log, ms)
             if inp.turn_id:

@@ -19,7 +19,9 @@ After a money talk, people come up with their own questions and already hold mon
 10. **Plan a goal:** education, a home, a car, a wedding or a trip: its cost then (education at 10% a year, others at 6%, each sourced) and the saving a month that gets there.
 11. **Promise future me:** a Save More Tomorrow pledge to raise saving at every pay rise, with its effect on the freedom age and a yearly calendar reminder. Opt-in, no product.
 12. **A letter from you at 60,** written only from their numbers. A model may polish it only if our number check and Future AGI's hallucination and harmful-advice checks all pass; otherwise the checked letter shows.
-13. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
+13. **How I got this:** under any reply that ran a tool, one tap shows the tools run, the formulas, the sources with the date each was checked, who wrote the words and every check passed.
+14. **Works on hall Wi-Fi:** a turn that can't go waits and sends itself when the phone is back online, with the same id so it's never answered twice; the chat installs to the home screen and reopens without a connection.
+15. The host gets a brief laid out on the six-step planning process, reads and edits every answer, and approves it before anything is sent.
 
 **Phone side: a conversation with the agent.** Open http://localhost:8000/ (or `/e/<event-id>` from the talk's QR code). Hello60 asks in chat; people type the way they speak ("about 45k a month", "dedh lakh") or tap quick replies. It reads answers back, keeps a question asked mid-way and answers it after the result, shows Sixty as a card with the life strip, talks the result through, runs the discovery coach's follow-up questions, answers their own questions, and runs the money check and booking, all in one chat. No sign-up, under 300 KB, plain JS with no build step. Design and research: [docs/SCREENS.md](docs/SCREENS.md).
 
@@ -102,7 +104,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 352 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 360 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 44 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -111,10 +113,11 @@ make ui          # optional: walk every phone screen in a browser and save scree
 CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), both eval sets, pip-audit on pinned versions, bandit and a secret scan.
 
 ## By the numbers
-33 endpoints, 50 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+39 endpoints, 50 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Future AGI
 - **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).
+- **Live evals:** Future AGI's `detect_hallucination` and `is_harmful_advice` run on the model's wording in production: before a polished letter shows, and on a sample of reworded answers afterwards. The host's Quality page shows pass rates and runs a planted-error test live.
 - **Evals and datasets:** the seed set and 44 whole conversations, exported as `fi_*.csv` for upload; the 90-case held-out set (T-14) with built-in evals such as No Misselling and Advice Authority Boundary.
 - **Prompts:** versioned prompt files; the version is on every model span.
 - **Gateway and guardrails:** personal-data masking, prompt-injection check, budget, failover.

@@ -104,6 +104,23 @@ async def main():
         await shot("c3b-deeper")
         await pg.click("#ring"); await pg.wait_for_selector(".steps"); await shot("c3c-progress"); await pg.click("[data-close]")
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
+        await tap("Try what-ifs"); await pg.wait_for_selector(".wi-out .figure")                   # the what-if levers
+        await pg.evaluate("() => { const r = document.querySelector('.wi [name=extra]'); r.value = 10000; r.dispatchEvent(new Event('input')); }")
+        await pg.click("[data-seg=step_up][data-v='0.1']"); await pg.wait_for_selector(".wi-out .wait", timeout=8000)
+        await shot("c3d-whatif")
+        await pg.click(".wi [data-act=keep]"); await bot_says("When does your pay usually go up?")   # the promise
+        await tap("Apr"); await pg.wait_for_selector(".card.promise", timeout=10000); await bot_says("not a product")
+        await tap("Plan a goal"); await bot_says("Which goal")                                       # a goal
+        await tap("Child's education"); await bot_says("if you paid for it today")
+        await type_("25 lakh"); await bot_says("how many years")
+        await tap("15"); await pg.wait_for_selector(".card.goal", timeout=10000); await shot("c3e-goal")
+        await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
+        await tap("Letter from you at 60"); await pg.wait_for_selector(".card.letter", timeout=15000)  # the letter
+        await shot("c3f-letter")
+        await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
+        await pg.locator(".receipt").last.click(); await pg.wait_for_selector(".sheet .sheet-h")      # how I got this
+        await shot("c3g-receipt"); await pg.click("[data-close]")
+        await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
         await tap("Book a free call"); await pg.wait_for_selector("[data-slot]", timeout=10000)
         await pg.wait_for_function("() => !document.querySelector('.composer.busy')")
         await pg.locator("[data-slot]").nth(1).click(); await bot_says("Phone, video or in person?")

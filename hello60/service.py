@@ -94,7 +94,8 @@ def ask(s: Session, text: str, topic_hint: str | None = None, during: str | None
     clean = redact_pii(text.strip()[:500])
     if not looks_like_injection(clean):
         coach.notice(s, clean)                      # their themes and language steer the coach
-    q = {"text": clean, "topic": ans.topic, "yours": ans.yours.text if ans.yours else None}
+    q = {"text": clean, "topic": ans.topic, "yours": ans.yours.text if ans.yours else None,
+         "at": datetime.now(UTC).isoformat(timespec="seconds")}
     if during:
         q["during"] = during
     s.questions.append(q)

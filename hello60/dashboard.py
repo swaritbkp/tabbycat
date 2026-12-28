@@ -139,6 +139,8 @@ def _funnel_html() -> str:
         return "<div class=b><p>No one has scanned yet. Print a poster below and put it up at your talk.</p></div>"
     body = "".join(
         f"<tr><td>{html.escape(r['event_id'])} <a class=s href='/host/poster/{html.escape(r['event_id'])}'>poster</a>"
+        f" <a class=s href='/host/pulse/{html.escape(r['event_id'])}'>pulse</a>"
+        f" <a class=s href='/host/wall/{html.escape(r['event_id'])}'>questions</a>"
         f"</td><td>{r['started']}</td><td>{r['finished']}</td><td>{r['asked']}</td><td>{r['booked']}</td>"
         f"<td>{r['emailed']}</td><td>{(100 * r['booked'] // r['started']) if r['started'] else 0}%</td></tr>"
         for r in rows)
@@ -160,7 +162,9 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
         return _page("Sign in", "<form method=post action=/host/login class=b><p>Host token</p>"
                      "<input type=password name=token required> <button>Sign in</button></form>")
     briefs = REPO.briefs(status)
-    top = _funnel_html() + _poster_form()
+    nav = ("<p class=s><a href=/host/quality>Quality: Future AGI checks</a> · "
+           "<a href=/host/leads.csv>Download leads (CSV)</a></p>")
+    top = nav + _funnel_html() + _poster_form()
     if not briefs:
         return _page("Briefs", top + "<p>No briefs yet. They appear when someone books or leaves an email.</p>")
     ranked = []

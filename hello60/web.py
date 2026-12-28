@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import settings
@@ -67,6 +67,18 @@ def event(event_id: str):
     if not EVENT_ID.match(event_id):
         raise HTTPException(404, "unknown event")
     return page(event_id)
+
+
+@router.get("/sw.js", include_in_schema=False)
+def service_worker():
+    """The service worker must be served from the root to look after / and /e/... pages."""
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@router.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
 
 
 def mount(app) -> None:

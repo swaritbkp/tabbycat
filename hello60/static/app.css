@@ -292,3 +292,5 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
 .wi-out .wait { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--marigold-wash); }
 .wi .btn { margin-top: 12px; }
 .wi > p.small { margin-top: 10px; }
+.msg.card-msg:has(> .receipt) { margin: -6px 0 2px; }
+.receipt { padding-top: 0; min-height: 32px; font-size: 13px; color: var(--ink-soft); }

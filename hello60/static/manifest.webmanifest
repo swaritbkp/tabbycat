@@ -1,0 +1,11 @@
+{
+  "name": "Hello60",
+  "short_name": "Hello60",
+  "description": "See yourself at 60: your money, your freedom age, and a plan you make yourself.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#D9E8F0",
+  "theme_color": "#D9E8F0",
+  "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}
