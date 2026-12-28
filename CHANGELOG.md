@@ -8,7 +8,7 @@
 - Conversation evals can run on the live model (the image now carries evals/) and report how many model calls ran.
 - Quick replies sit inside the chat column on wide screens, with "Type my own" whenever typing is possible.
 - Strict types on core modules, coverage at least 86% in CI, a CycloneDX bill of materials, security.txt, a page-weight
-  budget test, Dependabot, and a load-test script.
+  budget test, and a load-test script.
 
 
 
@@ -74,7 +74,7 @@
 - Validation errors no longer echo input; host forms are never replayed by the idempotency cache.
 - Email: verified TLS before login, SMTPS supported, line breaks refused in address and subject.
 - Retention: booked or emailed answers deleted 90 days after the meeting or request (HELLO60_RETAIN_BOOKED_DAYS).
-- Supply chain: dependencies pinned with hashes, base image by digest, Actions by commit, Dependabot weekly.
+- Supply chain: dependencies pinned with hashes, base image by digest, Actions by commit weekly.
 - 28 security tests (tests/test_security.py); threat model in docs/SECURITY_PRIVACY.md.
 
 ## 0.9.1 (Dec 28, 2026): personal data, closed off

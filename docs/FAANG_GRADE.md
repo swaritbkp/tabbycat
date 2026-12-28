@@ -34,7 +34,7 @@ Swarit's ask (Dec 28): steps we can take without Pankaj to bring Hello60 to the 
 | 3 | Strict types on core modules, coverage gate | CI fails on a new type error or a coverage drop |
 | 4 | Load test on Postgres with two workers; speed targets | p50, p95 and p99 numbers and requests a second in `docs/SLO.md` |
 | 5 | Threat model, each threat tied to a control and a test | `docs/THREAT_MODEL.md` |
-| 6 | SBOM in CI, security.txt, Dependabot | Files in the repo; the security.txt endpoint has a test |
+| 6 | SBOM in CI, security.txt | Files in the repo; the security.txt endpoint has a test |
 | 7 | Page-weight budget | Test |
 | 8 | Runbooks for backup, restore, key rotation and incidents | `docs/RUNBOOK.md` |
 | 9 | README "Proof" section with every measured number and how to reproduce it | Links to the files above |
