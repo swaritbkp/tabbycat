@@ -162,6 +162,13 @@ details.src summary { cursor: pointer; min-height: 28px; display: flex; align-it
 .replies:empty { display: none; }
 .replies.scroll { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin-left: calc(-1 * var(--pad)); margin-right: calc(-1 * var(--pad)); padding: 0 var(--pad) 2px; scrollbar-width: none; }
 .replies.scroll::-webkit-scrollbar { display: none; }
+/* Phone: one row that scrolls, faded at the edge so it reads as "more this way". Wider screens: the row wraps inside the
+   chat column, right-aligned like the person's own replies, so nothing sits off to the left or gets cut. */
+.replies.scroll { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+@media (min-width: 600px) {
+  .replies.scroll { flex-wrap: wrap; justify-content: flex-end; overflow: visible; margin-left: auto; margin-right: auto; padding: 0; -webkit-mask-image: none; mask-image: none; }
+}
+.qr.own { border-style: dashed; color: var(--ink-soft); }
 .qr {
   flex: none; min-height: 42px; padding: 9px 16px; border: 1.5px solid var(--ink); border-radius: 21px; background: var(--letter);
   color: var(--ink); font-weight: 580; line-height: 22px; white-space: nowrap; animation: rise .2s var(--ease) both; transition: transform .1s var(--ease);

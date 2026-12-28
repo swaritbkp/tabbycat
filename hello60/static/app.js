@@ -166,10 +166,14 @@
     log.appendChild(dots); toBottom();
     await wait(ms); dots.remove();
   }
+  // "Type my own" comes last whenever the person can also type: the buttons are shortcuts, never the only answers.
+  const OWN = { label: "Type my own", client: "own", echo: false };
   function chips(list, { wide = false } = {}) {
+    if (list.length && !say.disabled && !list.some((c) => c.client === "own")) list = [...list, OWN];
     replies.className = "replies" + (wide || list.length > 4 ? " scroll" : "");
-    replies.innerHTML = list.map((c, i) => `<button class="qr${c.primary ? " primary" : ""}" type="button" data-i="${i}">${esc(c.label)}</button>`).join("");
+    replies.innerHTML = list.map((c, i) => `<button class="qr${c.primary ? " primary" : ""}${c.client === "own" ? " own" : ""}" type="button" data-i="${i}">${esc(c.label)}</button>`).join("");
     $$(".qr", replies).forEach((b) => (b.onclick = () => { if (!busy) tap(list[Number(b.dataset.i)]); }));
+    replies.scrollLeft = 0;                                  // a new set of buttons always starts at its first one
     fitDock();
   }
   function composerFor(input) {
@@ -333,6 +337,7 @@
     if (L.input?.kind && L.input.kind !== "none" && !L.chips.some((c) => c.primary)) say.focus({ preventScroll: true });
   }
   function tap(c) {
+    if (c.client === "own") { say.focus(); say.placeholder = S.last?.input?.placeholder || "Type your own answer"; return; }
     if (c.client === "samples") return samplePicker();
     if (c.client === "whatif") return whatIf();
     if (c.echo !== false) me(c.label);
