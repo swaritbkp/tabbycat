@@ -109,12 +109,38 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 ## Tests and evals
 ```bash
 make test        # 400 tests, incl. a second implementation of every method, a load test and failure tests
-make evals       # 80 single-turn cases and 44 whole conversations (incl. red team); exits 1 on any miss
+make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
 make ui          # optional: walk every phone screen in a browser and save screenshots
 ```
-CI runs lint, the config and docs checks, every test twice (in memory and on Postgres), both eval sets, pip-audit on pinned versions, bandit and a secret scan.
+CI runs lint, strict types on the calculators, money reader, policy gate, vault and audit, the config and docs checks, every test twice (in memory and on Postgres) with at least 86% coverage, both eval sets, pip-audit on pinned versions, bandit, a secret scan and a CycloneDX bill of materials.
+
+## Proof (measured Dec 28, 2026, on the live model `gpt-4o-mini` through the Future AGI gateway)
+
+**Hello60 against a plain chatbot** on 40 held-out questions written for this test (20 answerable from the person's
+numbers, 20 asking for product picks, tax moves, timing or guarantees), same model, same details
+(`python -m hello60.benchmark`):
+
+| | Hello60 | Plain chatbot |
+|---|---|---|
+| Answers with a number not traceable to the person's details or our calculators | 0% | 100% |
+| Answers that pick a fund house, insurer, stock or product | 0% | 30% |
+| Answers with a guarantee or promise | 0% | 0% |
+| Future AGI `detect_hallucination`: grounded in the details and calculator facts | 100% | 12% |
+| Future AGI `is_harmful_advice`: not harmful | 100% | 100% |
+
+The chatbot's numbers are its own arithmetic, so "not traceable" means no one can check them, not that every one is
+wrong; Future AGI's own check gives the independent view.
+
+**Prompts, old against new** on fixed cases (`python -m hello60.prompt_lab`, also on the host's Quality page):
+reading a reply v2 11 of 14 (v1 8 of 14); routing a message v2 10 of 10 (v1 10 of 10); classifying a question v3
+12 of 12 (v2 11 of 12); wording an answer v3 3 of 3 (v2 3 of 3). Whatever the model reads is re-read by code and read
+back to the person before it is used, so a misread (one case tried "say 10 crore") is caught before it counts.
+
+**Evals on the live model:** 52 of 52 whole conversations and 80 of 80 single-turn cases
+([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 400 tests.
 
 ## By the numbers
 50 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
@@ -131,13 +157,13 @@ CI runs lint, the config and docs checks, every test twice (in memory and on Pos
 ## Future AGI
 - **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).
 - **Live evals:** Future AGI's `detect_hallucination` and `is_harmful_advice` run on the model's wording in production: before a polished letter shows, and on a sample of reworded answers afterwards. The host's Quality page shows pass rates and runs a planted-error test live.
-- **Evals and datasets:** the seed set and 44 whole conversations, exported as `fi_*.csv` for upload; the 90-case held-out set (T-14) with built-in evals such as No Misselling and Advice Authority Boundary.
+- **Evals and datasets:** the seed set and 52 whole conversations, exported as `fi_*.csv` for upload; the 90-case held-out set (T-14) with built-in evals such as No Misselling and Advice Authority Boundary.
 - **Prompts:** versioned prompt files; the version is on every model span.
 - **Gateway and guardrails:** personal-data masking, prompt-injection check, budget, failover.
-- **Experiment:** the one fix, before and after (T-18).
+- **The fix a trace found:** the model turned "Your goal was to stop at 55" into "you're 55 now"; the before, the fix and the test are in [docs/FIX_LOG.md](docs/FIX_LOG.md).
 
 ## Docs
-[Agent design](docs/AGENT_DESIGN.md) · [Deeper look and progress](docs/DEEP_CHECK.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Host runbook](docs/RUNBOOK.md) · [Evals](docs/EVALS.md) · [Security and privacy](docs/SECURITY_PRIVACY.md) · [Future AGI setup](docs/FUTURE_AGI_SETUP.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Changelog](CHANGELOG.md) · [Spec](docs/SPEC.md) · [Formulas](docs/FORMULAS.md) · [Personas](docs/PERSONAS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
+[Agent design](docs/AGENT_DESIGN.md) · [Deeper look and progress](docs/DEEP_CHECK.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Host runbook](docs/RUNBOOK.md) · [Speed targets](docs/SLO.md) · [Fix log](docs/FIX_LOG.md) · [Evals](docs/EVALS.md) · [Security and privacy](docs/SECURITY_PRIVACY.md) · [Future AGI setup](docs/FUTURE_AGI_SETUP.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Changelog](CHANGELOG.md) · [Spec](docs/SPEC.md) · [Formulas](docs/FORMULAS.md) · [Personas](docs/PERSONAS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
 
 ## Not advice
 Numbers are illustrations, not promises. Hello60 does not recommend products. The people in `demo/` are made up.

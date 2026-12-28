@@ -38,3 +38,16 @@ Swarit's ask (Dec 28): steps we can take without Pankaj to bring Hello60 to the 
 | 7 | Page-weight budget | Test |
 | 8 | Runbooks for backup, restore, key rotation and incidents | `docs/RUNBOOK.md` |
 | 9 | README "Proof" section with every measured number and how to reproduce it | Links to the files above |
+
+## Done (Dec 28, 2026)
+| Step | Result |
+|---|---|
+| 1. Hello60 against a plain chatbot | 40 held-out questions on the live model: 0% untraceable numbers and 0% product picks for Hello60 against 100% and 30%; Future AGI grounded 100% against 12% (README, Proof) |
+| 2. Prompts old against new | read_reply 11/14 vs 8/14, classify 12/12 vs 11/12, route and wording equal (README, Proof) |
+| 3. Strict types and coverage | mypy strict on 10 core modules in CI; coverage gate 86% (measured 89%) |
+| 4. Load test and speed targets | docs/SLO.md: 500 people, no errors, p95 114 ms |
+| 5. Threat model tied to tests | docs/SECURITY_PRIVACY.md, six new rows, each with its test |
+| 6. Supply chain | CycloneDX bill of materials in CI; `/.well-known/security.txt` (automatic dependency PRs tried and switched off) |
+| 7. Page weight | test: page, script and styles under 30 KB compressed, first load under 125 KB |
+| 8. Runbooks | docs/RUNBOOK.md: backups, restore, key rotation, incidents |
+| 9. Proof in the README | done |

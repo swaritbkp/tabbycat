@@ -37,7 +37,7 @@ Pick the worst failing category on the held-out set, change one thing (a rule, a
 
 ## Whole conversations (0.9)
 
-`python3 -m evals.run_conversations` plays 44 conversations through the agent loop, the way a person types and
+`python3 -m evals.run_conversations` plays 52 conversations through the agent loop, the way a person types and
 taps: 3 golden paths (typed, Hinglish, sample person), Pankaj's ten review points, 10 red-team scripts (injection at
 an intake question and after the result, a Hinglish jailbreak, guaranteed-return bait, PAN, phone and email typed in
 chat, asking it to state a number it didn't work out, crypto and tax tricks, forged and stale taps, markup, absurd

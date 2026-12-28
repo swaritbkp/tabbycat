@@ -39,3 +39,30 @@ When a person asks, `DELETE /sessions/{session_id}` removes their answers, conta
 | "Too many requests" | Rate limit | Wait the seconds shown; raise the limits in `.env` if a large room needs it |
 | Can't sign in to `/host` | Wrong token, or 10 tries in 10 minutes | Check `HELLO60_HOST_TOKEN`; wait 10 minutes |
 | Each request has an `X-Request-ID` | Use it to find the log line | Logs are JSON lines with no personal data |
+
+## Backups and restore
+Railway keeps the Postgres volume, but a copy you hold is the backup that counts.
+- **Take one** (Railway, tabbycat service, Console): `pg_dump "$DATABASE_URL" -Fc -f /tmp/hello60.dump`, then download it
+  through the Files panel. Do it before every event and after it.
+- **Restore** into an empty database: `pg_restore -d "$DATABASE_URL" --clean --if-exists /tmp/hello60.dump`. Contacts stay
+  sealed; restore needs the same `HELLO60_DATA_KEYS` that sealed them.
+- **Check it worked:** `/ready` is 200, `/host/audit` says the chain verifies, and a test conversation on `/e/demo` books.
+
+## Rotating keys and tokens
+| What | How | Effect on people mid-conversation |
+|---|---|---|
+| `HELLO60_DATA_KEYS` (contact encryption) | Make a key in the Console: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Paste it **first** in the variable, a comma, then the old key. After the redeploy run `python -m hello60.vault reseal`, then remove the old key | None |
+| `HELLO60_HOST_TOKEN` | Paste a new random value of 24+ characters; redeploy | The host signs in again; attendees see nothing |
+| `FI_GATEWAY_KEY`, `FI_API_KEY`, `FI_SECRET_KEY` | Make new ones in Future AGI, paste, redeploy, then revoke the old ones there | Replies use code's own words for the minute the model is away |
+
+Never paste a key into a chat, a file or a commit; the Railway Variables page is the only place keys live.
+
+## Incidents
+| What happened | First step (minutes) | Then |
+|---|---|---|
+| The model says something wrong | Empty `FI_GATEWAY_KEY` in Railway: every reply then comes from code and the rules | Find the turn in `/host/quality` and the Future AGI trace, add a case to `evals/data/conversations.jsonl`, fix, put the key back |
+| A flood of requests | Lower `HELLO60_RATE_IP_PER_MIN` and `HELLO60_RATE_CREATE_PER_HOUR` | Check `/host/ops` for the source; the limits recover by themselves |
+| Someone asks for their data to go | `DELETE /sessions/{id}` (see above) | It is in the consent log without personal data |
+| Contact data may have leaked | Rotate `HELLO60_DATA_KEYS` and the host token; take a backup for the record | Under India's DPDP rules, tell the Data Protection Board and the people affected without delay; `/host/audit` shows every export |
+| The database is down | `/ready` shows it; restart the Postgres service in Railway | Restore from the latest backup if it doesn't come back |
+| A deploy broke something | Railway, Deployments, the last good one, Redeploy | Push the fix with the checks green |

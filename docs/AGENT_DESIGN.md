@@ -48,7 +48,7 @@ transcript, the logs or a model. Typing an email into the chat is answered with 
 | Observability | One `agent_turn` span per turn with `session.id`, stage, intent, how it was read, tools and policy events; a span per tool and model call; `/metrics`; a redacted transcript per conversation | `tracing.py`, `metrics.py`, `GET /sessions/{id}/transcript` |
 | Self-description | `GET /agent`: loop, stages, tools, policy checks, prompt versions, model jobs and limits | `agent/loop.card` |
 | Versioning | Prompts, knowledge, assumptions and agent version recorded and shown in the transcript | `prompts/*.md`, `knowledge/library.yaml`, `config/assumptions.yaml` |
-| Evals in CI | 80 single-turn cases and 44 whole conversations (golden, Pankaj's ten, red team, robustness, every persona) with a grounding score; CI fails on any miss | `evals/`, `.github/workflows/ci.yml` |
+| Evals in CI | 80 single-turn cases and 52 whole conversations (golden, Pankaj's ten, red team, robustness, every persona) with a grounding score; CI fails on any miss | `evals/`, `.github/workflows/ci.yml` |
 | Numbers checked twice | A second implementation, sharing no code, re-computes every persona to the rupee | `tests/test_independent.py` |
 
 ## Planning knowledge
