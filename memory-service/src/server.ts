@@ -6,8 +6,12 @@
  *   POST /v1/facts        {person_id?, facts}      -> {person_id, saved}  save or replace confirmed answers
  *   POST /v1/codes        {person_id}              -> {code, expires_at}  a new return code; older ones stop working
  *   POST /v1/recall       {code, client}           -> {person_id, facts}  404 wrong or expired, 429 too many tries
+ *   POST /v1/facts/get    {person_id}              -> {facts}             what is remembered now, read from the store
  *   POST /v1/forget       {person_id, slot}        -> {slot, found, verified}
  *   POST /v1/forget-all   {person_id}              -> {erased, verified}
+ *   GET  /metrics         Prometheus text: requests by route and status, latency, people and records kept
+ *
+ * Every request writes one JSON log line: route, status and milliseconds. Never a body, an id or a code.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -51,8 +55,55 @@ export class WrongTries {
   }
 }
 
+/** A ceiling on new people a minute, so a flood of saves can't grow the store without limit. */
+export class NewPeople {
+  private readonly perMinute: number;
+  private readonly now: () => number;
+  private seen: number[] = [];
+
+  constructor(perMinute: number, now: () => number = Date.now) {
+    this.perMinute = perMinute;
+    this.now = now;
+  }
+
+  take(): boolean {
+    const t = this.now();
+    this.seen = this.seen.filter((x) => t - x < 60_000);
+    if (this.seen.length >= this.perMinute) return false;
+    this.seen.push(t);
+    return true;
+  }
+}
+
+/** Request counts and latency by route and status, for GET /metrics. */
+export class Metrics {
+  private readonly counts = new Map<string, number>();
+  private readonly ms = new Map<string, { sum: number; n: number }>();
+
+  observe(route: string, status: number, ms: number): void {
+    const k = `route="${route}",status="${status}"`;
+    this.counts.set(k, (this.counts.get(k) ?? 0) + 1);
+    const m = this.ms.get(route) ?? { sum: 0, n: 0 };
+    this.ms.set(route, { sum: m.sum + ms, n: m.n + 1 });
+  }
+
+  render(extra: Record<string, number>): string {
+    const out = ["# TYPE memory_requests_total counter"];
+    for (const [k, v] of this.counts) out.push(`memory_requests_total{${k}} ${v}`);
+    out.push("# TYPE memory_request_ms summary");
+    for (const [r, m] of this.ms) out.push(`memory_request_ms_sum{route="${r}"} ${m.sum.toFixed(1)}`, `memory_request_ms_count{route="${r}"} ${m.n}`);
+    for (const [name, v] of Object.entries(extra)) out.push(`# TYPE ${name} gauge`, `${name} ${v}`);
+    return out.join("\n") + "\n";
+  }
+}
+
 function digest(s: string): Buffer {
   return createHash("sha256").update(s).digest();
+}
+
+function reply(res: ServerResponse, status: number, body: unknown): number {
+  send(res, status, body);
+  return status;
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -88,8 +139,21 @@ function personId(body: Record<string, unknown>, required: boolean): string | un
   return p;
 }
 
-export function createMemoryServer(mem: PersonMemory, o: { token: string; tries: WrongTries }): Server {
+export interface ServerOptions {
+  readonly token: string;
+  readonly tries: WrongTries;
+  readonly newPeople?: NewPeople;
+  readonly metrics?: Metrics;
+  readonly log?: (line: Record<string, unknown>) => void;
+}
+
+const KNOWN = new Set(["/health", "/metrics", "/v1/facts", "/v1/codes", "/v1/recall", "/v1/facts/get", "/v1/forget", "/v1/forget-all"]);
+
+export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server {
   const want = digest(o.token);
+  const newPeople = o.newPeople ?? new NewPeople(120);
+  const metrics = o.metrics ?? new Metrics();
+  const log = o.log ?? ((line) => console.log(JSON.stringify(line)));
   const authorised = (req: IncomingMessage): boolean => {
     const h = req.headers.authorization ?? "";
     return h.startsWith("Bearer ") && timingSafeEqual(digest(h.slice(7)), want);
@@ -97,7 +161,10 @@ export function createMemoryServer(mem: PersonMemory, o: { token: string; tries:
 
   const routes: Record<string, (body: Record<string, unknown>) => Promise<[number, unknown]>> = {
     "/v1/facts": async (b) => {
-      const r = await mem.save(personId(b, false), parseFacts(b.facts));
+      const pid = personId(b, false);
+      const facts = parseFacts(b.facts);
+      if (pid === undefined && !newPeople.take()) return [429, { error: "busy" }];
+      const r = await mem.save(pid, facts);
       return [200, { person_id: r.personId, saved: r.saved }];
     },
     "/v1/codes": async (b) => {
@@ -115,6 +182,7 @@ export function createMemoryServer(mem: PersonMemory, o: { token: string; tries:
       }
       return [200, { person_id: hit.personId, facts: hit.facts }];
     },
+    "/v1/facts/get": async (b) => [200, { facts: await mem.facts(personId(b, true)) }],
     "/v1/forget": async (b) => {
       if (!isSlot(b.slot)) throw new BadInput("slot must be one of age, spend, save, saved, stop");
       return [200, await mem.forget(personId(b, true), b.slot)];
@@ -122,20 +190,36 @@ export function createMemoryServer(mem: PersonMemory, o: { token: string; tries:
     "/v1/forget-all": async (b) => [200, await mem.forgetAll(personId(b, true))],
   };
 
-  return createServer(async (req, res) => {
+  const handle = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<number> => {
     try {
-      const path = (req.url ?? "/").split("?")[0] ?? "/";
-      if (req.method === "GET" && path === "/health") return send(res, 200, { ok: true, store: "omega-memory" });
-      if (!authorised(req)) return send(res, 401, { error: "unauthorised" });
+      if (req.method === "GET" && path === "/health") return reply(res, 200, { ok: true, store: "omega-memory" });
+      if (!authorised(req)) return reply(res, 401, { error: "unauthorised" });
+      if (req.method === "GET" && path === "/metrics") {
+        const st = await mem.stats();
+        const text = metrics.render({ memory_people: st.people, memory_records: st.records });
+        res.writeHead(200, { "content-type": "text/plain; version=0.0.4", "cache-control": "no-store" });
+        res.end(text);
+        return 200;
+      }
       const route = req.method === "POST" ? routes[path] : undefined;
-      if (!route) return send(res, 404, { error: "not_found" });
+      if (!route) return reply(res, 404, { error: "not_found" });
       const [status, body] = await route(await readJson(req));
-      return send(res, status, body);
+      return reply(res, status, body);
     } catch (e) {
-      if (e instanceof BadInput) return send(res, 400, { error: "bad_input", why: e.message });
+      if (e instanceof BadInput) return reply(res, 400, { error: "bad_input", why: e.message });
       // Never echo the error: it could name a file path. The Python app treats this as "memory is down".
-      console.error(JSON.stringify({ event: "memory_error", kind: e instanceof Error ? e.name : "unknown" }));
-      return send(res, 503, { error: "store_unavailable" });
+      log({ event: "memory_error", kind: e instanceof Error ? e.name : "unknown" });
+      return reply(res, 503, { error: "store_unavailable" });
     }
+  };
+
+  return createServer(async (req, res) => {
+    const started = performance.now();
+    const raw = (req.url ?? "/").split("?")[0] ?? "/";
+    const path = KNOWN.has(raw) ? raw : "other";
+    const status = await handle(req, res, raw);
+    const ms = Math.round((performance.now() - started) * 10) / 10;
+    metrics.observe(path, status, ms);
+    if (path !== "/health") log({ event: "memory_request", route: path, status, ms });
   });
 }

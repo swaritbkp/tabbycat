@@ -53,7 +53,7 @@ FIELDS = [
     ("save", re.compile(r"\b(save|saving|savings|invest|investing|sip|bachat|bachata|bachati)\b", re.IGNORECASE)),
     ("spend", re.compile(r"\b(spend|spending|spends|expenses?|kharcha|kharch|budget)\b", re.IGNORECASE)),
     ("stop", re.compile(r"\b(retire|retirement|stop( working)?|optional|quit)\b", re.IGNORECASE)),
-    ("age", re.compile(r"\b(i'?m|i am|age|umar|years old)\b", re.IGNORECASE)),
+    ("age", re.compile(r"\b(i'?m|i am|age|umar|years old|turned)\b", re.IGNORECASE)),
 ]
 YES = re.compile(r"^(y|yes|yeah|yep|yup|sure|ok|okay|correct|right|that'?s right|thats right|looks right|"
                  r"all good|perfect|haan|han|ha|ji|ji haan|sahi|sahi hai|theek|theek hai|bilkul|go|go ahead|"
@@ -286,21 +286,40 @@ def wants(raw: str | None) -> str | None:
     return None
 
 
-# "I spend 70k now": a fact that changed, said as a plain statement (a question is never one).
-CHANGED_NOW = re.compile(r"^\s*(i|we|my|our)\b.*\b(now|these days|nowadays|any ?more)\b", re.IGNORECASE)
+# A fact that changed, said as a plain statement: "I spend 70k now", "my expenses went up to 70k", "update my
+# savings to 9 lakh", "I turned 32". A question or a what-if is never one.
+CHANGED_NOW = re.compile(r"^\s*(i|we|my|our|mera|meri|mere|hamara|hamari|main|hum)\b.*\b(now|these days|nowadays|"
+                         r"any ?more|this year|currently|ab|abhi)\b", re.IGNORECASE)
+CHANGE_VERB = re.compile(r"\b(update|change|set|make it|went up|gone up|go up|came down|come down|went down|gone down|"
+                         r"increased|decreased|rose|dropped|fell|raised|reduced|cut|is now|are now|has become|became|"
+                         r"turned|bumped|moved to|badh|badha|ghat|ghata)\b", re.IGNORECASE)
+FROM_TO = re.compile(r"\bfrom\b.+?\bto\b(?P<new>.+)$", re.IGNORECASE)
+
+
+def _new_value(t: str) -> str:
+    """"went up from 60k to 70k" -> the part after "to", so the new amount is the one read."""
+    m = FROM_TO.search(t)
+    return m.group("new") if m else t
 
 
 def read_correction(raw: str | None) -> tuple[str, str] | None:
-    """("spend", text) for "actually I spend 60k" or "I spend 70k now". Money fields need an amount, ages an age."""
+    """("spend", text) for "actually I spend 60k", "I spend 70k now" or "my expenses went up to 70k". Money fields
+    need an amount, ages an age."""
     t = str(raw or "")
-    if not CORRECTION.search(t) and not (CHANGED_NOW.search(t) and not is_question(t)):
+    plain = not is_question(t) and not WHATIF_CUE.search(t)
+    if not CORRECTION.search(t) and not (plain and (CHANGED_NOW.search(t) or CHANGE_VERB.search(t))):
         return None
+    new = _new_value(t)
     for field, rx in FIELDS:
         if not rx.search(t):
             continue
-        if (read_age(t) is None) if field in ("age", "stop") else (read_money(t) is None):
+        if (read_age(new) is None) if field in ("age", "stop") else (read_money(new) is None):
             continue
-        return field, t
+        # "my savings" with no "a month" is the total saved, not the monthly saving.
+        if field == "save" and re.search(r"\bsavings\b", t, re.IGNORECASE) and not re.search(
+                r"\b(save|saving|sip|invest\w*)\b", t, re.IGNORECASE) and read_money(new).period is None:
+            return "saved", new
+        return field, new
     return None
 
 
@@ -380,26 +399,46 @@ def read_whatif(raw: str | None) -> dict | None:
     return out
 
 
-# ---------- "forget my savings", "forget me" (memory.py) ----------
+# ---------- memory (memory.py): "forget my savings", "forget me", "what do you remember?", "remember me" ----------
 
-FORGET = re.compile(r"\b(forget|delete|erase|remove|wipe|bhool ja\w*)\b", re.IGNORECASE)
-FORGET_ALL = re.compile(r"\b(me|everything|all of it|all my (answers|data|details)|my (data|details|answers)|"
-                        r"whatever you (know|have|remember|kept))\b", re.IGNORECASE)
+FORGET = re.compile(r"\b(forget|delete|erase|remove|wipe|clear|unsave|bhool ja\w*|mita\w*|hata\w*)\b|"
+                    r"\b(don'?t|do not|stop|no longer|never)\s+(remember\w*|keep\w*|sav\w*|stor\w*)\b", re.IGNORECASE)
+FORGET_ALL = re.compile(r"\b(me|everything|all of it|all my (answers|data|details|numbers)|"
+                        r"my (data|details|answers|numbers|memory|info\w*)|about me|what you (know|have|remember|kept)|"
+                        r"whatever you (know|have|remember|kept)|sab kuch|sab)\b", re.IGNORECASE)
 FORGET_SLOTS = [
-    ("stop", re.compile(r"\b(stop(ping)? age|stop working|retire\w*|optional|quit)\b", re.IGNORECASE)),
-    ("saved", re.compile(r"\b(savings|saved|so far|corpus|total|jama)\b", re.IGNORECASE)),
-    ("save", re.compile(r"\b(saving|save|sips?|invest\w*|bachat)\b", re.IGNORECASE)),
-    ("spend", re.compile(r"\b(spend\w*|expenses?|kharch\w*|budget)\b", re.IGNORECASE)),
+    ("stop", re.compile(r"\b(stop(ping)? age|stop working|retire\w*|optional|quit|freedom age)\b", re.IGNORECASE)),
+    ("saved", re.compile(r"\b(savings|saved|so far|corpus|total|jama|nest egg)\b", re.IGNORECASE)),
+    ("save", re.compile(r"\b(saving|save|sips?|invest\w*|bachat|monthly saving)\b", re.IGNORECASE)),
+    ("spend", re.compile(r"\b(spend\w*|expenses?|kharch\w*|budget|how much i spend)\b", re.IGNORECASE)),
     ("age", re.compile(r"\b(age|how old|umar)\b", re.IGNORECASE)),
 ]
+RECALL = re.compile(r"\b(what|anything|which)\b[^?]{0,30}\b(do you|did you|have you|you)\s+(still\s+)?"
+                    r"(remember\w*|know|keep|kept|store|stored|save|saved|have)\b[^?]{0,25}\b(me|my|about)\b|"
+                    r"\bdo you (still )?remember (me|my|what)\b|\bwhat did i tell you\b|"
+                    r"^\s*what (do|did) you (still )?(remember|keep|save|store)\b|"
+                    r"\b(show|tell) me what you (remember|kept|know|have)\b|\bwhat'?s in (my )?memory\b|"
+                    r"\b(kya|kya kya) yaad\b", re.IGNORECASE)
+REMEMBER = re.compile(r"^\s*(please\s+|can you\s+|could you\s+)?(remember\s+(me|this|these|it|them|my (answers|numbers|"
+                      r"details))|(save|keep|store)\s+(my (answers|numbers|details)|these (answers|numbers)|them))\b",
+                      re.IGNORECASE)
 
 
 def read_forget(raw: str | None) -> str | None:
     """"all" for "forget me", an answer's field for "forget my savings", else None ("forget it" is not one)."""
     t = str(raw or "")
-    if len(t) > 120 or not FORGET.search(t):
+    if len(t) > 160 or not FORGET.search(t):
         return None
     for field, rx in FORGET_SLOTS:
         if rx.search(t):
             return field
     return "all" if FORGET_ALL.search(t) else None
+
+
+def asks_what_remembered(raw: str | None) -> bool:
+    return len(str(raw or "")) <= 160 and bool(RECALL.search(str(raw or "")))
+
+
+def asks_to_remember(raw: str | None) -> bool:
+    t = str(raw or "")
+    return len(t) <= 120 and bool(REMEMBER.search(t)) and not FORGET.search(t)

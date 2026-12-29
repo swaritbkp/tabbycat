@@ -10,6 +10,8 @@
   const live = document.getElementById("live");
   const sheet = document.getElementById("sheet");
   const KEY = "hello60:chat2:" + BOOT.event_id;
+  // A return code the person chose to keep on this phone (Omega Memory). Only ever set by their tap on Keep.
+  const MEMKEY = "hello60:memory:" + BOOT.event_id;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const host = BOOT.host, first = host.split(" ")[0];
 
@@ -342,6 +344,9 @@
     if (c.client === "whatif") return whatIf();
     if (c.echo !== false) me(c.label);
     if (c.client === "share") return shareFamily(c);
+    if (c.id === "memory_code") {                         // a code this phone kept: no typing needed
+      try { const kept = JSON.parse(store.getItem(MEMKEY) || "null"); if (kept?.code) return send({ action: "memory_code", value: kept.code }); } catch { /* none kept */ }
+    }
     send({ action: c.id, value: c.value ?? null });
   }
   function one(label, go, primary = false) {
@@ -398,7 +403,13 @@
       <div class="labels" aria-hidden="true"><span class="l" data-css="left:0">${age} now</span>${show60 ? `<span data-css="left:${pos(60)}%">60</span>` : ""}${goalLabel}<span class="r" data-css="left:100%">90</span></div></div>`;
   }
   const CARDS = {
-    readback: (d) => `<div class="card"><h2>Here's what I heard</h2><dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`,
+    memory_code: (d) => `<div class="card"><h2>Your return code</h2><p class="code" translate="no">${esc(d.code)}</p>
+      <p class="soft small">Works until ${esc(d.until)}. Only your five answers are kept, never your name, email or phone.</p>
+      <div class="actions"><button class="btn" type="button" data-mem="copy">Copy code</button>
+      <button class="btn quiet" type="button" data-mem="keep">Keep on this phone</button>
+      <button class="btn quiet" type="button" data-mem="link">Send me a return link</button></div></div>`,
+    memory_forgotten: () => "",
+    readback: (d) => `<div class="card"><h2>${d.remembered ? "Here's what I remember" : "Here's what I heard"}</h2>${d.remembered ? `<p class="soft small">From your last visit, kept in Omega Memory</p>` : ""}<dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`,
     sixty: (d) => {
       const sx = d.sx, st = !!d.stepUp, r = st ? sx.sixty_b : sx.sixty_a;
       const e = st ? sx.freedom_step_up_earliest : sx.freedom_earliest, l = st ? sx.freedom_step_up_latest : sx.freedom_latest;
@@ -476,6 +487,19 @@
       <a class="btn line" href="/sessions/${encodeURIComponent(S.sid || "")}/booking.ics" download="hello60-call.ics">Add to calendar</a></div>`,
   };
   const WIRE = {
+    memory_code: (el, m) => {
+      const code = m.data?.code || "";
+      if (!/^[A-Z]{5}(-[A-Z]{5}){3}$/.test(code)) { el.querySelector(".actions")?.remove(); return; }   // an old copy
+      const link = `${location.origin}/e/${encodeURIComponent(BOOT.event_id)}#memory=${code}`;
+      el.querySelector('[data-mem="copy"]').onclick = async () => { try { await navigator.clipboard.writeText(code); local("Copied."); } catch { local("Press and hold the code to copy it."); } };
+      el.querySelector('[data-mem="keep"]').onclick = (e) => { try { store.setItem(MEMKEY, JSON.stringify({ code, until: m.data.until })); } catch { /* private mode */ } e.target.disabled = true; local("Kept on this phone. Tap I have a return code next time."); };
+      el.querySelector('[data-mem="link"]').onclick = async () => {
+        const text = `My Hello60 return link (keep it private): ${link}`;
+        try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
+        try { await navigator.clipboard.writeText(link); local("Link copied. Paste it to yourself somewhere private."); } catch { local("Press and hold the code to copy it."); }
+      };
+    },
+    memory_forgotten: (el) => { try { store.removeItem(MEMKEY); } catch { /* private mode */ } el.remove(); },
     receipt: (el, m) => {
       const d = m.data, li = (xs) => `<ul class="checks">${xs.join("")}</ul>`;
       const jobs = { read_reply: "read your reply", route_message: "understand your message", classify_question: "sort your question", answer_wording: "reword a checked answer", letter_wording: "polish your letter" };
@@ -665,7 +689,14 @@
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
 
   // ---------- start, or carry on where they left off ----------
-  if (S.log.length && S.sid) {
+  // A return link (#memory=CODE): the code is read here and taken off the address at once, so it never reaches a
+  // server log, a referrer or the browser history. It starts a fresh chat that opens with the remembered answers.
+  const linked = /^#memory=([A-Za-z]{5}(-[A-Za-z]{5}){3})$/.exec(location.hash)?.[1];
+  if (linked) history.replaceState(null, "", location.pathname + location.search);
+  if (linked) {
+    S = fresh(); save();
+    send({ action: "hello" }).then(() => send({ action: "memory_code", value: linked.toUpperCase() }));
+  } else if (S.log.length && S.sid) {
     S.log.forEach(draw);
     drawRing(S.progress);
     $$(".strip.draw", log).forEach((x) => x.classList.remove("draw"));

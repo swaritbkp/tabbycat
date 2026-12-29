@@ -16,13 +16,14 @@ enter the transcript, the logs or a model.
 """
 from __future__ import annotations
 
+import dataclasses
 import re
 import time
 from datetime import UTC, datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from .. import calc, coach, deep, llm, market, memory, metrics, progress, service, settings, webhook
+from .. import calc, coach, deep, engine, llm, market, memory, metrics, progress, service, settings, webhook
 from ..guard import looks_like_injection, redact_pii
 from ..obs import event
 from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
@@ -411,7 +412,8 @@ def readback(t: Turn, intro: str = "readback.ask") -> None:
     eq = dict(EQUITY).get(s.draft.get("equity") or "", "Not sure")
     t.card("readback", {"rows": [[LABEL["age"], str(s.draft["age"])], [LABEL["spend"], amount["monthly_spend"]],
                                  [LABEL["save"], amount["monthly_saving"]], [LABEL["saved"], amount["savings_so_far"]],
-                                 [LABEL["stop"], str(s.draft["stop"])], [LABEL["equity"], eq]]})
+                                 [LABEL["stop"], str(s.draft["stop"])], [LABEL["equity"], eq]],
+                        "remembered": intro == "memory.found"})
 
 
 def talk_back(t: Turn, sx) -> None:
@@ -498,6 +500,7 @@ def update_memory(t: Turn) -> None:
     changed = {k: v for k, v in memory.facts_from_draft(s.draft).items() if kept.get(k) != v and k not in gone}
     if not changed:
         return
+    before = dict(kept)
     try:
         memory.save(s.memory["pid"], changed)
     except memory.MemoryDown:
@@ -506,6 +509,92 @@ def update_memory(t: Turn) -> None:
     kept.update(changed)
     t.intent = "memory:update"
     t.say("memory.updated")
+    if s.memory.get("loaded"):
+        since_last(t, before, changed)
+
+
+def _freedom_words(f: dict) -> str:
+    e, l = f.get("earliest"), f.get("latest")
+    if e is None:
+        return "only after 75"
+    if l is None:
+        return f"at {e} or later"
+    return f"at {e}" if e == l else f"between {e} and {l}"
+
+
+def since_last(t: Turn, before: dict, changed: dict) -> None:
+    """What changed since last time, and what it does to their freedom age: both ranges from the calculators."""
+    s = t.s
+    old_draft = {**s.draft, **memory.draft_from_facts(before)}
+    if not all(k in old_draft for k in memory.SLOTS) or s.person is None:
+        return
+    try:
+        old = dataclasses.replace(s, person=None, pending_confirm=[])
+        d = old_draft                     # the same reading as the read-back, on last time's answers (not a tool call)
+        service.read_answers(old, age=d["age"], stop_age=d["stop"], spend=d["spend"], save=d["save"],
+                             spend_period=d.get("spend_period", "month"), save_period=d.get("save_period", "month"),
+                             saved=d["saved"], equity=d.get("equity"))
+        if old.person is None:
+            return
+        old.person.equity_share = s.person.equity_share
+        was, now = engine.run_planning_engine(old.person)["freedom"], engine.run_planning_engine(s.person)["freedom"]
+    except service.Problem:
+        return
+    names = {"age": "age", "spend": "home spend", "save": "saving", "saved": "savings so far", "stop": "goal age"}
+
+    def shown(k: str, v: dict) -> str:
+        if k in ("age", "stop"):
+            return str(v["value"])
+        per = {"month": " a month", "year": " a year"}.get(v.get("period", ""), "")
+        return render.exact(v["value"], "memory").shown + per
+    parts = [f"{names[k]} {shown(k, v)} (was {shown(k, before[k])})" for k, v in changed.items() if k in before]
+    if not parts:
+        return
+    move = ("Your freedom age range hasn't moved" if was == now else
+            f"Work could become optional {_freedom_words(now)} now; last time it was {_freedom_words(was)}")
+    t.tool_say(f"Since last time: {'; '.join(parts)}. {move}.", label="Since last time", tone="yours",
+               sources=["your_sixty", "memory"])
+
+
+def on_what_remembered(t: Turn) -> None:
+    """"What do you remember about me?": read fresh from Omega Memory, not from this chat's copy."""
+    pid = t.s.memory.get("pid")
+    t.intent = "memory:what"
+    if not pid:
+        t.say("memory.recall.none")
+        return
+    try:
+        facts = memory.facts(pid)
+    except memory.MemoryDown:
+        t.say("memory.down")
+        return
+    if not facts:
+        t.say("memory.recall.empty")
+        return
+    words = {"age": "your age, {v}", "spend": "your home spends {v}", "save": "you save {v}",
+             "saved": "your savings so far, {v}", "stop": "you'd like work to be optional from {v}"}
+    lines = []
+    for k in memory.SLOTS:
+        if k in facts:
+            v = facts[k]
+            val = str(v["value"]) if k in ("age", "stop") else render.exact(v["value"], "memory").shown + (
+                {"month": " a month", "year": " a year"}.get(v.get("period", ""), ""))
+            lines.append(words[k].format(v=val))
+    t.tool_say("Here's what I remember: " + "; ".join(lines) + ". Nothing else: no name, email or phone.",
+               label="From Omega Memory", tone="yours", sources=["memory"])
+
+
+def on_remember_request(t: Turn) -> None:
+    """"Remember me": a yes they gave before being asked."""
+    s = t.s
+    if s.memory.get("pid"):
+        t.say("memory.already")
+    elif not s.answers_confirmed or s.sample:
+        t.say("memory.later", sixty=num(60, "product"))
+    else:
+        return on_remember(t, True)
+    if s.stage in QUESTIONS:
+        t.say(QUESTIONS[s.stage][0])
 
 
 def on_remember(t: Turn, yes: bool, raw: str = "") -> None:
@@ -523,15 +612,17 @@ def on_remember(t: Turn, yes: bool, raw: str = "") -> None:
         code, until = memory.code(pid)
     except memory.MemoryDown:
         t.say("memory.down")
-        return offer_coach(t)
+        if s.stage == "remember":
+            offer_coach(t)
+        return
     s.memory.update(pid=pid, saved=facts)
     t.intent = "memory:yes"
     t.say("memory.saved")
     day = datetime.fromisoformat(until).astimezone(timezone(timedelta(hours=5, minutes=30)))
-    t.out.append(Msg(kind="say", text=f"Your return code is {code}. Type it at the start of a new chat. It works until "
-                                      f"{day.day} {day:%B %Y}. Keep it private, like a PIN.",
-                     origin="tool", tone="yours", key="memory.code", sources=["memory"]))
-    offer_coach(t)
+    t.card("memory_code", {"code": code, "until": f"{day.day} {day:%B %Y}"})
+    t.say("memory.code.keep")
+    if s.stage == "remember":
+        offer_coach(t)
 
 
 def on_code(t: Turn, raw: str) -> None:
@@ -574,6 +665,7 @@ def on_forget(t: Turn, what: str) -> None:
                 memory.forget_all(pid)
                 s.memory = {"asked": True}
                 t.say("memory.forgot.all")
+                t.card("memory_forgotten", {})
             else:
                 memory.forget(pid, what)
                 s.memory.get("saved", {}).pop(what, None)
@@ -1354,10 +1446,14 @@ def handle(t: Turn, inp: TurnIn) -> None:
             t.say(QUESTIONS[s.stage][0])
         return
 
-    if raw and not a and memory.enabled() and s.stage != "code":
+    if raw and not a and memory.enabled() and s.stage not in ("code", "remember"):
         forget = nlu.read_forget(raw)
         if forget:
             return on_forget(t, forget)
+        if nlu.asks_what_remembered(raw):
+            return on_what_remembered(t)
+        if nlu.asks_to_remember(raw):
+            return on_remember_request(t)
 
     if raw and not a and s.stage in state.CORRECTABLE:
         fix = nlu.read_correction(raw)
@@ -1376,6 +1472,8 @@ def handle(t: Turn, inp: TurnIn) -> None:
             return
         if a == "memory_code" and memory.enabled():
             state.move(s, "code")
+            if inp.value and memory.is_code(inp.value):       # the phone kept it, or it came in a return link
+                return on_code(t, inp.value)
             t.say("memory.code.ask")
             return
         if raw and memory.enabled() and memory.is_code(raw):
@@ -1392,7 +1490,10 @@ def handle(t: Turn, inp: TurnIn) -> None:
         t.say("memory.code.ask")
         return
     if st == "remember":
-        return on_remember(t, a == "remember_yes" or bool(raw and nlu.is_yes(raw)), raw)
+        if raw and not a and nlu.asks_what_remembered(raw):
+            t.say("memory.nothing.yet")
+            return
+        return on_remember(t, a == "remember_yes" or bool(raw and (nlu.is_yes(raw) or nlu.asks_to_remember(raw))), raw)
     if st == "sample":
         sample = s.sample or {}
         show_sixty(t, sample.get("name", "A sample person"))
@@ -1609,7 +1710,7 @@ def receipt(t: Turn, log: dict) -> dict | None:
     origins = [m.origin for m in t.out if m.kind == "say"]
     return {
         "tools": [{"name": x["name"], "does": tools.REGISTRY[x["name"]].description if x["name"] in tools.REGISTRY
-                   else "", "ms": x["ms"]} for x in log["tools"]],
+                   else memory.TOOL_WORDS.get(x["name"], ""), "ms": x["ms"]} for x in log["tools"]],
         "formulas": [{"id": c, "text": calc.EXPLAIN[c]} for c in dict.fromkeys(calcs)],
         "rules": [{"id": r, "source": rules[r].get("source", ""), "checked_on": rules[r].get("checked_on", ""),
                    "status": rules[r].get("status", "")} for r in seen_rules],
@@ -1621,9 +1722,9 @@ def receipt(t: Turn, log: dict) -> dict | None:
 
 
 def _record(s: Session, inp: TurnIn, before: str, t: Turn, log: dict, ms: int) -> None:
-    said = ("[contact form]" if inp.contact else
-            f"[tap] {inp.action}{(':' + redact_pii(inp.value)) if inp.value and inp.action != 'share' else ''}"
-            if inp.action else memory.scrub(redact_pii((inp.text or "")[:500])))
+    said = memory.scrub("[contact form]" if inp.contact else
+                        f"[tap] {inp.action}{(':' + redact_pii(inp.value)) if inp.value and inp.action != 'share' else ''}"
+                        if inp.action else redact_pii((inp.text or "")[:500]))
     s.transcript.append({
         "turn": s.turn_seq, "at": datetime.now(UTC).isoformat(timespec="seconds"), "from": before, "to": s.stage,
         "in": said, "intent": t.intent, "via": t.via, "tools": [x["name"] for x in log["tools"]],

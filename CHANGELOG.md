@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.14.0 (Dec 29, 2026): Omega Memory (branch feature/omega-memory; brief from Pankaj)
+## 0.14.0 (Dec 29, 2026): Omega Memory (branch feature/omega-memory; brief from Pankaj; review: docs/MEMORY_REVIEW.md)
+- Review pass (6.5 to 10): one-tap return (a code kept on the phone by choice, or a private return link); "what do
+  you remember about me?" read from Omega; 15 ways to change and 19 ways to forget, Hinglish included; "since last
+  time" with both freedom ranges from the calculators; one record per person and a code index (measured to 2,000
+  people); a span, counts and latency for every memory step, /ready and /metrics on the service; erasure receipts;
+  a cap on new people; 50 memory evals, 50 of 50 on the real service, in CI.
 - memory-service/: a small TypeScript service on `@future-agi/omega-memory` 1.15.3 (pinned). Omega's sealed file
   store is the store of record; one user-scoped record per answer; verifiable deletion; a token from the Python app.
 - The chat asks once, after the first Sixty, whether to remember the five answers (default no). A yes gives a return

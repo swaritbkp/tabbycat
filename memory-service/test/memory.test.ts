@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ASHA, RAVI, memoryAt, tempStore } from "./helpers.ts";
-import { normaliseCode } from "../src/memory.ts";
+import { PersonMemory, normaliseCode } from "../src/memory.ts";
 
 test("remembers, gives a return code, and the code brings the facts back", async () => {
   const t = tempStore();
@@ -27,8 +27,9 @@ test("an update replaces the old amount, it does not add a second one", async ()
   const facts = await m.facts(personId);
   assert.deepEqual(facts.spend, { value: 70000, period: "month" });
   assert.deepEqual(facts.age, ASHA.age);
-  const spendRecords = (await store.list("user", { identity: { ownerId: personId } })).filter((r) => r.tags.includes("spend"));
-  assert.equal(spendRecords.length, 1);
+  const kept = (await store.list("user", { identity: { ownerId: personId } })).filter((r) => r.tags.includes("hello60-fact"));
+  assert.equal(kept.length, 1, "one record of answers, not a second spend");
+  assert.ok(!JSON.stringify(await store.listOperations()).includes("60000"), "the old amount is erased from the log too");
   t.done();
 });
 
@@ -55,7 +56,7 @@ test("forget me erases every fact and the return code", async () => {
   const { code } = await m.issueCode(personId);
   const r = await m.forgetAll(personId);
   assert.equal(r.verified, true);
-  assert.equal(r.erased, 6);
+  assert.equal(r.erased, 2, "the answers record and the code record");
   assert.deepEqual(await m.facts(personId), {});
   assert.equal(await m.recall(code), null);
   t.done();
@@ -103,7 +104,7 @@ test("once a code runs out, the sweep erases that person's answers too", async (
   now += 31 * 24 * 3600 * 1000;
   const fresh = await m.save(undefined, RAVI);
   await m.issueCode(fresh.personId);
-  assert.equal(await m.sweep(), 6);
+  assert.equal(await m.sweep(), 2);
   assert.deepEqual(await m.facts(old.personId), {});
   assert.deepEqual(await m.facts(fresh.personId), RAVI, "a person with a live code is kept");
   t.done();
@@ -127,5 +128,25 @@ test("codes that are not codes are refused without a store read", async () => {
   for (const bad of ["", "hello", "ABCDE-FGHJK", "1234-5678-9012-3456", "A".repeat(500)]) {
     assert.equal(await m.recall(bad), null);
   }
+  t.done();
+});
+
+test("every erasure leaves a receipt that proves it without holding the content", async () => {
+  const t = tempStore();
+  const receipts: Record<string, unknown>[] = [];
+  const m = new PersonMemory(t.open(), { codeTtlMs: 86_400_000, onReceipt: (r) => receipts.push(r) });
+  const { personId } = await m.save(undefined, ASHA);
+  await m.forget(personId, "saved");
+  assert.equal(receipts.length, 1);
+  assert.equal(receipts[0]?.verified, true);
+  assert.ok(!JSON.stringify(receipts).includes("800000") && !JSON.stringify(receipts).includes("Savings"));
+  t.done();
+});
+
+test("the code index is rebuilt from the store after a restart", async () => {
+  const t = tempStore();
+  const { personId } = await memoryAt(t.open()).save(undefined, ASHA);
+  const { code } = await memoryAt(t.open()).issueCode(personId);
+  assert.equal((await memoryAt(t.open()).recall(code))?.personId, personId);
   t.done();
 });

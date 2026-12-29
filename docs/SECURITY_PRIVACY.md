@@ -53,6 +53,19 @@ name and email can't reach a trace. Logs carry no message text. Names and emails
 only to the contacts table. Names typed into free text are not masked automatically; they reach only the host's
 brief, which the host sees anyway.
 
+## Memory (Omega Memory, 0.14): threat model and controls
+
+| Threat | Control | Test |
+|---|---|---|
+| Someone reads another person's answers | Random 128-bit person ids; every read goes through Omega's tenant gate as that owner; a code maps to one owner | `test_one_person_never_sees_another_persons_facts`, `back-stranger-isolation` |
+| Guessing a return code | 20 letters (about 90 bits); five wrong tries per chat per 15 minutes and 60 a minute overall; codes expire after 30 days | `test_wrong_codes_are_limited`, service `wrong tries` tests |
+| A code leaks through logs or traces | Stored only as a hash; scrubbed from the transcript, the reply cache and tapped values; spans carry only the step and outcome; a return link's code is read and wiped from the address bar before anything else | `test_the_code_is_never_kept_in_the_transcript`, service log test |
+| Personal details reach memory | The service takes five whole numbers and nothing else; Omega's write gate masks personal data on top | `never takes a name, email or phone` |
+| Stored answers read from disk | Omega's sealed file store (AES-256-GCM); the service refuses to start without a key | `facts are sealed on disk` |
+| A forget that isn't | `verifiablyDeleteMemory` (record, links, the store's log) re-checked; a receipt with no content; a sweep erases people whose code ran out | `forgetting one fact erases it verifiably`, `receipt` and `sweep` tests |
+| Anyone calls the service | Shared token, constant-time compare; meant for a private network only | `every other call needs the app's token` |
+| Flooding the store | 120 new people a minute, 8 KB bodies | `new people a minute have a ceiling` |
+
 ## Security review (Dec 28, 2026): threat model and controls
 
 Scored against what a security reviewer would check before a public launch. Before this pass: 8 of 10. After: 10

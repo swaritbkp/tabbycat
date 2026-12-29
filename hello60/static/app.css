@@ -305,3 +305,7 @@ a.go { color: inherit; text-decoration: none; }
 html.big-text body { font-size: 20px; line-height: 29px; }
 html.big-text .small, html.big-text .qr { font-size: 17px; line-height: 24px; }
 html.big-text .figure .v { font-size: 40px; line-height: 46px; }
+/* the return code card (Omega Memory) */
+.card .code { font: 600 1.2rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; word-break: break-all; user-select: all; margin: .25rem 0 .5rem; }
+.card .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.card .actions .btn { flex: 1 1 auto; }

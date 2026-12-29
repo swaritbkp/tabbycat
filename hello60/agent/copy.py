@@ -70,6 +70,14 @@ COPY: dict[str, str] = {
                           "it, then ask me.",
     "memory.forgot.all": "Done. I've forgotten everything I kept about you, and your return code no longer works.",
     "memory.down": "I can't remember things right now, so this chat carries on without that.",
+    "memory.code.keep": "Keep the code private, like a PIN. Type it, or open your return link, at the start of a new chat.",
+    "memory.recall.none": "I'm not remembering anything for this chat. If you have a return code, start a new chat "
+                          "with it.",
+    "memory.recall.empty": "I don't have any of your answers now. You asked me to forget them.",
+    "memory.nothing.yet": "Nothing yet: I'm not remembering anything about you. Should I remember these five answers "
+                          "for next time?",
+    "memory.already": "I'm already remembering your five answers, and your return code still works.",
+    "memory.later": "I can remember your five answers once you've seen your Sixty, you at {sixty}.",
     "change.ask": "Which one?",
     "updated": "Updated: {what} {value}.",
     "stop.after": "Your stop age needs to be after {age}.",

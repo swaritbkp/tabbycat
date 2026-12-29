@@ -2,13 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { ASHA, memoryAt, tempStore } from "./helpers.ts";
-import { WrongTries, createMemoryServer } from "../src/server.ts";
+import { Metrics, NewPeople, WrongTries, createMemoryServer } from "../src/server.ts";
 
 const TOKEN = "test-token-for-this-run-only-0123456789";
 
-async function serve(tries = new WrongTries({ perClient: 5, windowMs: 15 * 60_000, globalPerMinute: 100 })) {
+async function serve(tries = new WrongTries({ perClient: 5, windowMs: 15 * 60_000, globalPerMinute: 100 }),
+  newPeople = new NewPeople(1000)) {
   const t = tempStore();
-  const server = createMemoryServer(memoryAt(t.open()), { token: TOKEN, tries });
+  const lines: Record<string, unknown>[] = [];
+  const server = createMemoryServer(memoryAt(t.open()), { token: TOKEN, tries, newPeople, metrics: new Metrics(), log: (l) => lines.push(l) });
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = async (path: string, body?: unknown, token: string | null = TOKEN) => {
@@ -19,7 +21,9 @@ async function serve(tries = new WrongTries({ perClient: 5, windowMs: 15 * 60_00
     });
     return { status: r.status, json: (await r.json()) as Record<string, any> };
   };
-  return { call, close: () => { server.close(); t.done(); } };
+  const text = async (path: string, token: string | null = TOKEN) =>
+    (await fetch(base + path, { headers: token ? { authorization: `Bearer ${token}` } : {} })).text();
+  return { call, text, lines, close: () => { server.close(); t.done(); } };
 }
 
 test("health needs no token and says the store is Omega Memory", async () => {
@@ -85,5 +89,39 @@ test("wrong tries across all chats have a ceiling too", async () => {
   const s = await serve(new WrongTries({ perClient: 5, windowMs: 60_000, globalPerMinute: 3 }));
   for (let i = 0; i < 3; i++) await s.call("/v1/recall", { code: "ABCDE-FGHJK-MNPQR-STUVW", client: `c${i}` });
   assert.equal((await s.call("/v1/recall", { code: "ABCDE-FGHJK-MNPQR-STUVW", client: "fresh" })).status, 429);
+  s.close();
+});
+
+test("what is remembered now can be read back, and only by the app", async () => {
+  const s = await serve();
+  const pid = (await s.call("/v1/facts", { facts: ASHA })).json.person_id as string;
+  const r = await s.call("/v1/facts/get", { person_id: pid });
+  assert.deepEqual(r.json.facts, ASHA);
+  assert.equal((await s.call("/v1/facts/get", { person_id: pid }, null)).status, 401);
+  assert.deepEqual((await s.call("/v1/facts/get", { person_id: "p_" + "a".repeat(32) })).json.facts, {}, "a stranger's id sees nothing");
+  s.close();
+});
+
+test("new people a minute have a ceiling; updates for someone known don't count", async () => {
+  const s = await serve(undefined, new NewPeople(2));
+  const pid = (await s.call("/v1/facts", { facts: ASHA })).json.person_id as string;
+  await s.call("/v1/facts", { facts: ASHA });
+  assert.equal((await s.call("/v1/facts", { facts: ASHA })).status, 429);
+  assert.equal((await s.call("/v1/facts", { person_id: pid, facts: { age: { value: 35 } } })).status, 200);
+  s.close();
+});
+
+test("metrics need the token, and logs carry no ids, codes or amounts", async () => {
+  const s = await serve();
+  const pid = (await s.call("/v1/facts", { facts: ASHA })).json.person_id as string;
+  const code = (await s.call("/v1/codes", { person_id: pid })).json.code as string;
+  await s.call("/v1/recall", { code, client: "chat-1" });
+  assert.match(await s.text("/metrics", null), /unauthorised/);
+  const m = await s.text("/metrics");
+  assert.match(m, /memory_requests_total\{route="\/v1\/recall",status="200"\} 1/);
+  assert.match(m, /memory_people 1/);
+  const logged = JSON.stringify(s.lines);
+  for (const secret of [pid, code, "60000", "chat-1"]) assert.ok(!logged.includes(secret), secret);
+  assert.ok(s.lines.every((l) => l.event === "memory_request" && typeof l.ms === "number"));
   s.close();
 });

@@ -8,6 +8,10 @@ refills the five answers, and the person confirms them again before anything is 
     code(pid)         -> code, expires_at
     recall(code, client) -> (pid, facts) | None, or raises TooManyTries
     forget(pid, slot) / forget_all(pid)
+    facts(pid)        -> what is remembered now, read from Omega (for "what do you remember about me?")
+
+Every call is one traced span (memory.<op>, with the operation, outcome and time; never a value, id or code), a
+/metrics count and latency, and a line in the turn's "How I got this" tools.
 
 Off when HELLO60_MEMORY_URL or HELLO60_MEMORY_TOKEN is empty. When the service can't be reached, every call raises
 MemoryDown and the chat carries on without memory. Tests swap BACKEND for an in-process fake.
@@ -17,11 +21,14 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import time
 from typing import Any, Protocol
 
 import httpx
 
+from . import metrics
 from .money import parse_money
+from .tracing import note_tool, step
 
 SLOTS = ("age", "spend", "save", "saved", "stop")
 CODE = re.compile(r"^[A-HJKMNP-Za-hjkmnp-z]{5}([\s-]?[A-HJKMNP-Za-hjkmnp-z]{5}){3}$")
@@ -44,6 +51,13 @@ class Backend(Protocol):
 class HttpBackend:
     def __init__(self, url: str, token: str, timeout: float = 2.5) -> None:
         self.url, self.token, self.timeout = url.rstrip("/"), token, timeout
+
+    def health(self) -> bool:
+        try:
+            with httpx.Client(timeout=1.0, trust_env=False) as c:
+                return c.get(self.url + "/health").status_code == 200
+        except httpx.HTTPError:
+            return False
 
     def call(self, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         try:
@@ -70,13 +84,41 @@ def enabled() -> bool:
     return BACKEND is not None
 
 
+TOOL_WORDS = {"memory_save": "Kept your confirmed answers in Omega Memory", "memory_code": "Made your return code",
+              "memory_recall": "Found your answers by your return code", "memory_read": "Read what Omega Memory keeps",
+              "memory_forget": "Erased one answer from Omega Memory, and checked it's gone",
+              "memory_forget_all": "Erased everything Omega Memory kept about you, and checked"}
+OPS = {"/v1/facts": "save", "/v1/codes": "code", "/v1/recall": "recall", "/v1/facts/get": "read",
+       "/v1/forget": "forget", "/v1/forget-all": "forget_all"}
+
+
 def _call(path: str, body: dict[str, Any], ok: tuple[int, ...] = (200,)) -> tuple[int, dict[str, Any]]:
     if BACKEND is None:
         raise MemoryDown("off")
-    status, data = BACKEND.call(path, body)
-    if status not in ok:
-        raise MemoryDown(f"{path} {status}")
-    return status, data
+    op, started, result = OPS.get(path, "other"), time.monotonic(), "down"
+    with step(f"memory.{op}", op=op, store="omega-memory") as span:
+        try:
+            status, data = BACKEND.call(path, body)
+            result = {200: "ok", 404: "miss", 429: "locked"}.get(status, "down")
+            if status not in ok:
+                raise MemoryDown(f"{path} {status}")
+            return status, data
+        finally:
+            ms = int(1000 * (time.monotonic() - started))
+            metrics.MEMORY_CALLS.inc(op=op, result=result)
+            metrics.MEMORY_MS.observe(ms)
+            note_tool(f"memory_{op}", ms)
+            if span is not None:
+                span.set_attribute("hello60.memory_result", result)
+                span.set_attribute("hello60.ms", ms)
+
+
+def health() -> str:
+    """For /ready: "off", "ok" or "down". Never raises."""
+    if BACKEND is None:
+        return "off"
+    check = getattr(BACKEND, "health", None)
+    return "ok" if check is None or check() else "down"
 
 
 def is_code(raw: str | None) -> bool:
@@ -137,6 +179,10 @@ def recall(raw_code: str, session_id: str) -> tuple[str, dict] | None:
     return str(d["person_id"]), dict(d.get("facts") or {})
 
 
+def facts(pid: str) -> dict[str, dict]:
+    return dict(_call("/v1/facts/get", {"person_id": pid})[1].get("facts") or {})
+
+
 def forget(pid: str, slot: str) -> bool:
     """True when the answer was there and is now verifiably erased."""
     d = _call("/v1/forget", {"person_id": pid, "slot": slot})[1]
@@ -164,4 +210,6 @@ def scrub_reply(reply: dict) -> dict:
     for m in reply.get("messages", []):
         if m.get("text"):
             m["text"] = scrub(m["text"])
+        if m.get("card") == "memory_code" and m.get("data"):
+            m["data"] = {**m["data"], "code": "[return code]"}
     return reply

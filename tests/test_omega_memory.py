@@ -5,21 +5,15 @@ packages are installed, the real TypeScript service (memory-service/) on Omega M
 """
 from __future__ import annotations
 
-import hashlib
 import json
-import os
 import re
-import secrets
-import shutil
-import socket
-import subprocess
-import time
 from pathlib import Path
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from evals.memory import service
+from evals.memory.fake import FakeBackend
 from hello60 import limits, memory
 from hello60.app import app
 from hello60.store import REPO
@@ -30,82 +24,18 @@ SERVICE = ROOT / "memory-service"
 CODE = re.compile(r"\b[A-Z]{5}(?:-[A-Z]{5}){3}\b")
 
 
-class FakeBackend:
-    """The memory service's rules, in Python: five answers only, hashed codes, replace on update, verified erase."""
-
-    def __init__(self) -> None:
-        self.people: dict[str, dict] = {}
-        self.codes: dict[str, str] = {}
-        self.wrong: dict[str, int] = {}
-        self.calls: list[tuple[str, dict]] = []
-
-    def call(self, path: str, body: dict) -> tuple[int, dict]:
-        self.calls.append((path, json.loads(json.dumps(body))))
-        if path == "/v1/facts":
-            assert set(body["facts"]) <= set(memory.SLOTS), body
-            pid = body.get("person_id") or "p_" + secrets.token_hex(16)
-            self.people.setdefault(pid, {}).update(body["facts"])
-            return 200, {"person_id": pid, "saved": list(body["facts"])}
-        if path == "/v1/codes":
-            for h, p in list(self.codes.items()):
-                if p == body["person_id"]:
-                    del self.codes[h]
-            code = "-".join("".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(5)) for _ in range(4))
-            self.codes[hashlib.sha256(code.replace("-", "").encode()).hexdigest()] = body["person_id"]
-            return 200, {"code": code, "expires_at": "2027-01-28T00:00:00Z"}
-        if path == "/v1/recall":
-            if self.wrong.get(body["client"], 0) >= 5:
-                return 429, {"error": "too_many_tries"}
-            h = hashlib.sha256(re.sub(r"[\s-]", "", body["code"]).upper().encode()).hexdigest()
-            pid = self.codes.get(h)
-            if not pid:
-                self.wrong[body["client"]] = self.wrong.get(body["client"], 0) + 1
-                return 404, {"error": "no_match"}
-            return 200, {"person_id": pid, "facts": dict(self.people.get(pid, {}))}
-        if path == "/v1/forget":
-            found = self.people.get(body["person_id"], {}).pop(body["slot"], None) is not None
-            return 200, {"slot": body["slot"], "found": found, "verified": True}
-        if path == "/v1/forget-all":
-            n = len(self.people.pop(body["person_id"], {}))
-            self.codes = {h: p for h, p in self.codes.items() if p != body["person_id"]}
-            return 200, {"erased": n, "verified": True}
-        return 404, {"error": "not_found"}
-
-
 class DownBackend:
     def call(self, path: str, body: dict) -> tuple[int, dict]:
         raise memory.MemoryDown("unreachable")
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
 @pytest.fixture(scope="module")
-def real_service(tmp_path_factory):
-    """The TypeScript service on Omega Memory, with a test-only token and data key made here."""
-    if not shutil.which("node") or not (SERVICE / "node_modules" / "@future-agi" / "omega-memory").exists():
-        pytest.skip("memory service packages not installed (cd memory-service && npm ci)")
-    port, token = _free_port(), secrets.token_urlsafe(32)
-    env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1", "MEMORY_SERVICE_TOKEN": token,
-           "OMEGA_MEMORY_FILE_KEY": secrets.token_bytes(32).hex(), "MEMORY_DIR": str(tmp_path_factory.mktemp("mem"))}
-    p = subprocess.Popen(["node", "src/main.ts"], cwd=SERVICE, env=env, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
-    url = f"http://127.0.0.1:{port}"
-    for _ in range(100):
-        try:
-            if httpx.get(url + "/health", timeout=0.5, trust_env=False).status_code == 200:
-                break
-        except httpx.HTTPError:
-            time.sleep(0.1)
-    else:
-        p.kill()
-        pytest.fail("memory service did not start")
-    yield memory.HttpBackend(url, token)
-    p.terminate()
-    p.wait(5)
+def real_service():
+    """The TypeScript service on Omega Memory, started for this module (evals/memory/service.py)."""
+    with service.running() as backend:
+        if backend is None:
+            pytest.skip("memory service packages not installed (cd memory-service && npm ci)")
+        yield backend
 
 
 @pytest.fixture(params=["fake", "omega"])
@@ -158,6 +88,12 @@ def answered(ch: Chat, age="31", spend="60k", save="20k", saved="5 lakh", stop="
     return ch
 
 
+def code_of(ch: Chat) -> str:
+    card = ch.card("memory_code")
+    assert card and CODE.fullmatch(card["code"]), ch.said
+    return card["code"]
+
+
 def rows(ch: Chat) -> dict[str, str]:
     data = ch.card("readback")
     assert data, ch.said
@@ -181,7 +117,7 @@ def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend
     assert a.stage == "remember" and "Should I remember" in a.said
     assert a.card("sixty"), "the numbers come first; remembering is offered after"
     a.tap("remember_yes")
-    code = CODE.search(a.said).group(0)
+    code = code_of(a)
     assert a.stage == "coach_offer"
 
     # 2. They change a fact. It is read back, confirmed, and replaces the old amount.
@@ -246,8 +182,9 @@ def test_only_the_five_answers_are_sent_never_name_email_or_phone(backend):
 def test_the_code_is_never_kept_in_the_transcript(backend):
     a = answered(Chat())
     a.tap("remember_yes")
-    code = CODE.search(a.said).group(0)
+    code = code_of(a)
     b = come_back(code)
+    b.tap("memory_code", code)                    # a tap that carries the code, as the phone sends it
     for s in (REPO.get(a.sid), REPO.get(b.sid)):
         stored = json.dumps([s.transcript, s.seen, s.memory])
         assert code not in stored and code.replace("-", "") not in stored
@@ -256,7 +193,7 @@ def test_the_code_is_never_kept_in_the_transcript(backend):
 def test_a_typed_code_at_the_start_works_too(backend):
     a = answered(Chat())
     a.tap("remember_yes")
-    code = CODE.search(a.said).group(0)
+    code = code_of(a)
     b = Chat()
     b.tap("hello")
     b(code.lower().replace("-", " "))
@@ -266,10 +203,10 @@ def test_a_typed_code_at_the_start_works_too(backend):
 def test_one_person_never_sees_another_persons_facts(backend):
     a = answered(Chat(), age="31", spend="60k")
     a.tap("remember_yes")
-    code_a = CODE.search(a.said).group(0)
+    code_a = code_of(a)
     b = answered(Chat(), age="44", spend="1.2 lakh")
     b.tap("remember_yes")
-    code_b = CODE.search(b.said).group(0)
+    code_b = code_of(b)
     assert rows(come_back(code_a))["Your age"] == "31"
     back_b = come_back(code_b)
     assert rows(back_b)["Your age"] == "44" and rows(back_b)["You spend"] == "₹1,20,000 a month"
@@ -320,3 +257,87 @@ def test_memory_off_changes_nothing(monkeypatch):
     a2 = Chat()
     a2.tap("hello")
     assert "memory_code" not in a2.chips()
+
+
+# ---------------------------------------------------------------- more of what a judge might try
+
+def test_what_do_you_remember_reads_omega_and_shows_a_forget(backend):
+    a = answered(Chat(), spend="60k")
+    a("what do you remember about me?")
+    assert "not remembering anything" in a.said and a.stage == "remember"
+    a.tap("remember_yes")
+    a("What do you know about me?")
+    assert "₹60,000 a month" in a.said and "no name, email or phone" in a.said
+    a("don't remember my savings")
+    a("what do you remember?")
+    assert "savings so far" not in a.said and "₹60,000 a month" in a.said
+
+
+def test_remember_me_said_before_being_asked(backend):
+    ch = Chat()
+    ch.tap("hello")
+    ch.tap("hello_start")
+    ch("31")
+    ch("remember me")
+    assert "once you've seen your Sixty" in ch.said and ch.stage == "spend"
+    a = answered(Chat())
+    a.tap("remember_no")
+    a.tap("coach_no")
+    a("please remember my answers")
+    assert code_of(a) and a.stage == "free"
+    a("remember me")
+    assert "already remembering" in a.said
+
+
+def test_coming_back_says_what_changed_since_last_time(backend):
+    a = answered(Chat(), spend="60k")
+    a.tap("remember_yes")
+    code = code_of(a)
+    b = come_back(code)
+    b("my expenses went up from 60k to 90k")
+    assert b.stage == "readback" and rows(b)["You spend"] == "₹90,000 a month"
+    b.tap("confirm")
+    since = next(m for m in b.last["messages"] if m.get("label") == "Since last time")
+    assert "home spend ₹90,000 a month (was ₹60,000 a month)" in since["text"]
+    assert "last time" in since["text"] and since["origin"] == "tool"
+
+
+def test_the_phone_or_a_link_can_bring_the_code_in_one_tap(backend):
+    a = answered(Chat())
+    a.tap("remember_yes")
+    code = code_of(a)
+    b = Chat()
+    b.tap("hello")
+    b.tap("memory_code", code)
+    assert b.stage == "readback" and b.card("readback")["remembered"] is True
+
+
+def test_forget_me_tells_the_phone_to_drop_its_copy(backend):
+    a = answered(Chat())
+    a.tap("remember_yes")
+    a("forget everything about me")
+    assert a.card("memory_forgotten") is not None
+
+
+def test_how_i_got_this_names_the_memory_steps(backend):
+    a = answered(Chat())
+    a.tap("remember_yes")
+    tools = [x["does"] for x in a.last["receipt"]["tools"]]
+    assert "Kept your confirmed answers in Omega Memory" in tools and "Made your return code" in tools
+
+
+def test_memory_calls_are_counted(backend):
+    from hello60 import metrics
+    before = metrics.MEMORY_CALLS.get(op="save", result="ok")
+    a = answered(Chat())
+    a.tap("remember_yes")
+    assert metrics.MEMORY_CALLS.get(op="save", result="ok") == before + 1
+
+
+def test_ready_says_when_memory_is_down(monkeypatch):
+    class Down(DownBackend):
+        def health(self) -> bool:
+            return False
+    monkeypatch.setattr(memory, "BACKEND", Down())
+    body = c.get("/ready").json()
+    assert "memory: service not reachable, the chat carries on without it" in body["degraded"]

@@ -17,7 +17,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 
 from . import brief as brief_mod
-from . import calc, coach, followup, ics, metrics, second_look, service, settings, slots, upkeep
+from . import calc, coach, followup, ics, memory, metrics, second_look, service, settings, slots, upkeep
 from .agent import loop as agent
 from .agent.schemas import TurnIn, TurnOut
 from .guard import looks_like_injection, redact_pii
@@ -99,6 +99,8 @@ def ready():
         degraded.append("tracing: off")
     if not settings.SMTP_URL:
         degraded.append("email: printed to console")
+    if memory.health() == "down":
+        degraded.append("memory: service not reachable, the chat carries on without it")
     if token_problem():
         degraded.append(token_problem())
     from . import vault

@@ -110,7 +110,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 508 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 524 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -152,7 +152,7 @@ back to the person before it is used, so a misread (one case tried "say 10 crore
 
 **Evals on the live model:** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
-the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 508 tests.
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 524 tests.
 
 ## By the numbers
 57 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
@@ -176,10 +176,14 @@ the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core mod
 ## Memory: it remembers you, if you say yes ([memory-service/](memory-service/README.md))
 After the first Sixty, Hello60 asks "Should I remember these five answers for next time?" The default is no.
 On a yes it keeps only the confirmed age, spend, saving, savings and stop age, in Omega Memory
-(`@future-agi/omega-memory`, sealed at rest), and gives a return code that runs out after 30 days. A new chat with
-that code reads the answers back for a yes before anything is worked out. "I spend 70k now" replaces the old amount;
-"forget my savings" erases that one answer verifiably; "forget me" erases everything and the code. Names, emails and
-phones are never sent to it. If the memory service is down, the chat carries on and says so.
+(`@future-agi/omega-memory`, sealed at rest), and gives a return code that runs out after 30 days: type it, tap it
+(kept on the phone if they choose) or open a private return link. A new chat reads the answers back for a yes
+before anything is worked out, and says what changed since last time and what that does to their freedom age.
+"I spend 70k now" or "my expenses went up to 75k" replaces the old amount once confirmed; "forget my savings"
+erases that answer verifiably; "forget me" erases everything and the code; "what do you remember about me?" reads
+Omega Memory itself. Names, emails and phones are never sent to it. If the memory service is down, the chat carries
+on and says so. Memory evals: 50 of 50 on the real service (`python3 -m evals.run_memory`); review and scale
+numbers in [docs/MEMORY_REVIEW.md](docs/MEMORY_REVIEW.md).
 
 ## Future AGI
 - **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).

@@ -77,6 +77,10 @@ LLM_CALLS = Counter("hello60_llm_calls_total", "Model calls, by prompt and outco
                     "budget_spent, all_failed)")
 STALE = Counter("hello60_stale_actions_total", "Taps on buttons from an earlier turn, answered with the current ones")
 REPLAYS = Counter("hello60_turn_replays_total", "Repeated turns (double taps, retries) answered from the first reply")
+MEMORY_CALLS = Counter("hello60_memory_calls_total", "Memory service calls, by operation and result (ok, miss, "
+                       "locked, down)")
+MEMORY_MS = Histogram("hello60_memory_ms", "Time for one memory service call, in milliseconds",
+                      (5, 10, 25, 50, 100, 250, 500, 1000, 2500))
 BOOKINGS = Counter("hello60_bookings_total", "Meetings booked and email-only requests, by kind")
 ERRORS = Counter("hello60_turn_errors_total", "Turns that hit an unexpected error and got a safe reply")
 TURN_MS = Histogram("hello60_turn_ms", "Time to answer one agent turn, in milliseconds",

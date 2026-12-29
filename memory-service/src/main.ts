@@ -5,13 +5,14 @@
  *   OMEGA_MEMORY_FILE_KEY  the 32-byte data key, base64 or hex, that seals the store at rest (required)
  *   MEMORY_DIR             where the sealed store lives; mount a volume here so it survives a restart (default ./data)
  *   MEMORY_CODE_TTL_DAYS   how long a return code works (default 30)
+ *   MEMORY_NEW_PEOPLE_PER_MINUTE  ceiling on new people a minute (default 120)
  *   PORT, HOST             default 8787 on 0.0.0.0
  */
-import { mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { FileMemoryStore } from "@future-agi/omega-memory";
 import { PersonMemory } from "./memory.ts";
-import { WrongTries, createMemoryServer } from "./server.ts";
+import { NewPeople, WrongTries, createMemoryServer } from "./server.ts";
 
 function fail(why: string): never {
   console.error(`memory service not started: ${why}`);
@@ -28,8 +29,18 @@ if (!(days > 0 && days <= 365)) fail("MEMORY_CODE_TTL_DAYS must be between 1 and
 
 mkdirSync(dir, { recursive: true });
 const store = new FileMemoryStore(join(dir, "hello60-memory.json"), { encryption: { key } });
-const mem = new PersonMemory(store, { codeTtlMs: days * 24 * 3600 * 1000 });
-const server = createMemoryServer(mem, { token, tries: new WrongTries({ perClient: 5, windowMs: 15 * 60_000, globalPerMinute: 60 }) });
+// Erasure receipts (ids, counts and a keyed digest, never the content) go to an append-only log beside the store,
+// so a forget can be shown to have happened without keeping what was forgotten (cookbook 30).
+const receipts = join(dir, "erasure-receipts.jsonl");
+const mem = new PersonMemory(store, {
+  codeTtlMs: days * 24 * 3600 * 1000,
+  onReceipt: (r) => appendFileSync(receipts, `${JSON.stringify(r)}\n`, { mode: 0o600 }),
+});
+const server = createMemoryServer(mem, {
+  token,
+  tries: new WrongTries({ perClient: 5, windowMs: 15 * 60_000, globalPerMinute: 60 }),
+  newPeople: new NewPeople(Number(process.env.MEMORY_NEW_PEOPLE_PER_MINUTE ?? "120")),
+});
 // Answers whose return code has run out are erased on start and every hour.
 const sweep = () => mem.sweep().then((n) => n && console.log(JSON.stringify({ event: "memory_swept", records: n })),
   (e: unknown) => console.error(JSON.stringify({ event: "memory_sweep_failed", kind: e instanceof Error ? e.name : "unknown" })));

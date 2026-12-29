@@ -2,7 +2,8 @@
  * Hello60's memory of one person, kept in Omega Memory. Omega is the store of record: nothing else keeps these
  * facts between chats.
  *
- *   a fact         one user-scoped record per answer, owned by a random person id (ownerId), kind "semantic"
+ *   the answers    one user-scoped record per person holding the answers they asked us to keep, owned by a random
+ *                  person id (ownerId), kind "semantic"; a change writes a new record and erases the old one
  *   a return code  one user-scoped record holding only the code's SHA-256, with Omega's own expiresAt
  *   forgetting     verifiablyDeleteMemory: the record, its links and its content in the store's log, re-checked
  *
@@ -10,7 +11,7 @@
  * ever sees its own records. Only a code lookup reads across people, and it compares hashes and returns one owner.
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { createMemoryRecord, verifiablyDeleteMemory, type MemoryRecord, type MemoryStore } from "@future-agi/omega-memory";
+import { createMemoryRecord, memoryDeletionReceiptToJson, verifiablyDeleteMemory, type MemoryRecord, type MemoryStore } from "@future-agi/omega-memory";
 import { SLOTS, describe, isSlot, type Fact, type Facts, type Slot } from "./facts.ts";
 
 const FACT_TAG = "hello60-fact";
@@ -20,7 +21,12 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ";
 const CODE_LETTERS = 20;                  // 23^20 is about 2^90 possible codes
 const PERSON_ID = /^p_[0-9a-f]{32}$/;
 
-export interface MemoryOptions { readonly codeTtlMs: number; readonly now?: () => number }
+export interface MemoryOptions {
+  readonly codeTtlMs: number;
+  readonly now?: () => number;
+  /** Called with each erasure receipt (ids, counts and a keyed digest; never the content), for the audit log. */
+  readonly onReceipt?: (receipt: Record<string, unknown>) => void;
+}
 export interface Erased { readonly slot: Slot; readonly found: boolean; readonly verified: boolean }
 
 export function isPersonId(x: unknown): x is string {
@@ -48,11 +54,38 @@ export class PersonMemory {
   private readonly store: MemoryStore;
   private readonly ttl: number;
   private readonly now: () => number;
+  private readonly onReceipt: ((r: Record<string, unknown>) => void) | undefined;
+  /**
+   * Code hash -> owner, built once from the store and kept in step with every code write and erase, so a return
+   * code is found without reading every record. The store stays the record: this is rebuilt from it on start.
+   */
+  private codeIndex: Map<string, { ownerId: string; expiresAt: number }> | undefined;
 
   constructor(store: MemoryStore, opts: MemoryOptions) {
     this.store = store;
     this.ttl = opts.codeTtlMs;
     this.now = opts.now ?? Date.now;
+    this.onReceipt = opts.onReceipt;
+  }
+
+  private async codes(): Promise<Map<string, { ownerId: string; expiresAt: number }>> {
+    if (!this.codeIndex) {
+      const index = new Map<string, { ownerId: string; expiresAt: number }>();
+      for (const r of await this.store.list("user")) {
+        const h = r.metadata?.codeHash;
+        if (r.tags.includes(CODE_TAG) && typeof h === "string" && r.ownerId) {
+          index.set(h, { ownerId: r.ownerId, expiresAt: Date.parse(String(r.metadata?.expiresAt ?? "")) });
+        }
+      }
+      this.codeIndex = index;
+    }
+    return this.codeIndex;
+  }
+
+  /** How many people and records the store holds, for /metrics. */
+  async stats(): Promise<{ people: number; records: number }> {
+    const all = (await this.store.list("user")).filter((r) => r.tags.includes(FACT_TAG) || r.tags.includes(CODE_TAG));
+    return { people: new Set(all.map((r) => r.ownerId)).size, records: all.length };
   }
 
   private async own(personId: string): Promise<MemoryRecord[]> {
@@ -65,41 +98,56 @@ export class PersonMemory {
     for (const r of records) {
       const receipt = await verifiablyDeleteMemory(this.store, r.id, { reason, requestedBy: "the person, in the chat" });
       ok &&= receipt.found && receipt.verified && !receipt.auditContentResidual;
+      const h = r.metadata?.codeHash;
+      if (r.tags.includes(CODE_TAG) && typeof h === "string") this.codeIndex?.delete(h);
+      this.onReceipt?.(memoryDeletionReceiptToJson(receipt) as Record<string, unknown>);
     }
     return ok;
+  }
+
+  private static read(r: MemoryRecord): Partial<Record<Slot, Fact>> {
+    const out: Partial<Record<Slot, Fact>> = {};
+    const kept = r.metadata?.facts;
+    if (typeof kept !== "object" || kept === null || Array.isArray(kept)) return out;
+    for (const [slot, f] of Object.entries(kept)) {
+      if (!isSlot(slot) || typeof f !== "object" || f === null || Array.isArray(f) || typeof f.value !== "number") continue;
+      out[slot] = f.period === "month" || f.period === "year" ? { value: f.value, period: f.period } : { value: f.value };
+    }
+    return out;
+  }
+
+  /**
+   * Writes the person's answers as one record and erases the earlier one. The new record is stored before the old one
+   * goes, so a crash in between never loses an answer; facts() reads the newest.
+   */
+  private async replace(pid: string, facts: Facts, before: readonly MemoryRecord[], reason: string): Promise<boolean> {
+    const slots = SLOTS.filter((k) => facts[k]);
+    if (slots.length) {
+      await this.store.put(createMemoryRecord({
+        scope: "user", ownerId: pid, kind: "semantic", tags: [FACT_TAG, ...slots], importance: 0.8,
+        content: slots.map((k) => describe(k, facts[k]!)).join(" "), metadata: { facts: { ...facts } as never },
+      }));
+    }
+    return this.erase(before, reason);
+  }
+
+  private async factRecords(personId: string): Promise<MemoryRecord[]> {
+    return (await this.own(personId)).filter((r) => r.tags.includes(FACT_TAG)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   /** Saves confirmed answers, replacing any earlier value for the same answer. A new person gets a new random id. */
   async save(personId: string | undefined, facts: Facts): Promise<{ personId: string; saved: Slot[] }> {
     const pid = personId ?? `p_${randomBytes(16).toString("hex")}`;
-    const before = personId ? await this.own(pid) : [];
-    const saved: Slot[] = [];
-    for (const slot of SLOTS) {
-      const f = facts[slot];
-      if (!f) continue;
-      await this.store.put(createMemoryRecord({
-        scope: "user", ownerId: pid, kind: "semantic", tags: [FACT_TAG, slot], importance: 0.8,
-        content: describe(slot, f), metadata: { slot, value: f.value, ...(f.period ? { period: f.period } : {}) },
-      }));
-      // The new value is stored before the old one goes, so a crash in between never loses the answer.
-      await this.erase(before.filter((r) => r.tags.includes(FACT_TAG) && r.tags.includes(slot)), `replaced ${slot}`);
-      saved.push(slot);
-    }
-    return { personId: pid, saved };
+    const before = personId ? await this.factRecords(pid) : [];
+    const merged = { ...(before.length ? PersonMemory.read(before[before.length - 1]!) : {}), ...facts };
+    await this.replace(pid, merged, before, `replaced ${SLOTS.filter((k) => facts[k]).join(", ")}`);
+    return { personId: pid, saved: SLOTS.filter((k) => facts[k]) };
   }
 
-  /** The person's remembered answers, newest per answer. */
+  /** The person's remembered answers, from their newest record. */
   async facts(personId: string): Promise<Facts> {
-    const out: Partial<Record<Slot, Fact>> = {};
-    const records = (await this.own(personId)).filter((r) => r.tags.includes(FACT_TAG));
-    records.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-    for (const r of records) {
-      const m = r.metadata ?? {};
-      const slot = m.slot;
-      if (!isSlot(slot) || typeof m.value !== "number") continue;
-      out[slot] = m.period === "month" || m.period === "year" ? { value: m.value, period: m.period } : { value: m.value };
-    }
-    return out;
+    const records = await this.factRecords(personId);
+    return records.length ? PersonMemory.read(records[records.length - 1]!) : {};
   }
 
   /** A new return code for this person. Any older code stops working. Only the code's hash is stored. */
@@ -107,10 +155,13 @@ export class PersonMemory {
     const old = (await this.own(personId)).filter((r) => r.tags.includes(CODE_TAG));
     const code = newCode();
     const expiresAt = new Date(this.now() + this.ttl).toISOString();
+    const codeHash = hashCode(normaliseCode(code)!);
+    const index = await this.codes();
     await this.store.put(createMemoryRecord({
       scope: "user", ownerId: personId, kind: "procedural", tags: [CODE_TAG], importance: 0.1,
-      content: "Return code for Hello60 (stored as a hash).", metadata: { codeHash: hashCode(normaliseCode(code)!), expiresAt },
+      content: "Return code for Hello60 (stored as a hash).", metadata: { codeHash, expiresAt },
     }));
+    index.set(codeHash, { ownerId: personId, expiresAt: Date.parse(expiresAt) });
     await this.erase(old, "new return code");
     return { code, expiresAt };
   }
@@ -120,23 +171,32 @@ export class PersonMemory {
     const canonical = normaliseCode(raw);
     if (!canonical) return null;
     const hash = hashCode(canonical);
-    // The one read across people: the administrator's list, filtered to code records with this exact hash.
-    const hits = (await this.store.list("user")).filter((r) => r.tags.includes(CODE_TAG) && r.metadata?.codeHash === hash);
-    const hit = hits[0];
-    if (!hit || !hit.ownerId || hits.length !== 1) return null;
-    const expires = Date.parse(String(hit.metadata?.expiresAt ?? ""));
-    if (!(expires > this.now())) {
-      await this.erase([hit], "return code expired");
+    const entry = (await this.codes()).get(hash);
+    if (!entry) return null;
+    // Confirm against the store itself, through the owner's own tenant gate: the index only says where to look.
+    const record = (await this.own(entry.ownerId)).find((r) => r.tags.includes(CODE_TAG) && r.metadata?.codeHash === hash);
+    if (!record) {
+      this.codeIndex?.delete(hash);
       return null;
     }
-    return { personId: hit.ownerId, facts: await this.facts(hit.ownerId) };
+    if (!(Date.parse(String(record.metadata?.expiresAt ?? "")) > this.now())) {
+      await this.erase([record], "return code expired");
+      return null;
+    }
+    return { personId: entry.ownerId, facts: await this.facts(entry.ownerId) };
   }
 
-  /** Forgets one answer. found is false when there was nothing to forget. */
+  /**
+   * Forgets one answer: the rest are written to a new record and the old one, which held it, is erased verifiably
+   * (record, links and its content in the store's own log). found is false when there was nothing to forget.
+   */
   async forget(personId: string, slot: Slot): Promise<Erased> {
-    const records = (await this.own(personId)).filter((r) => r.tags.includes(FACT_TAG) && r.tags.includes(slot));
-    if (records.length === 0) return { slot, found: false, verified: true };
-    return { slot, found: true, verified: await this.erase(records, `forget ${slot}`) };
+    const records = await this.factRecords(personId);
+    const kept: Partial<Record<Slot, Fact>> = records.length ? PersonMemory.read(records[records.length - 1]!) : {};
+    if (!kept[slot]) return { slot, found: false, verified: true };
+    delete kept[slot];
+    const erased = await this.replace(personId, kept, records, `forget ${slot}`);
+    return { slot, found: true, verified: erased && (await this.factRecords(personId)).every((r) => !r.tags.includes(slot)) };
   }
 
   /**

@@ -7,13 +7,19 @@ record. Only the Python app calls this service, with a shared token. The Python 
 ## How it uses Omega Memory
 - **Store:** `FileMemoryStore`, sealed at rest with AES-256-GCM (`OMEGA_MEMORY_FILE_KEY`). It refuses to start
   without a key. Keep `MEMORY_DIR` on a volume so the store survives a restart.
-- **One person, one owner:** each answer is a `user`-scoped record with a random `ownerId`. Every read for a person
-  passes the store's tenant gate with `identity: { ownerId }`, as in cookbook 24 (cross-session user profile).
-- **Update:** a changed answer is written as a new record, then the old one is erased, so there is one per answer.
+- **One person, one owner:** a person's answers are one `user`-scoped record with a random `ownerId`. Every read for
+  a person passes the store's tenant gate with `identity: { ownerId }`, as in cookbook 24 (cross-session user profile).
+- **Update:** the changed answers are written as a new record, then the old one is erased, so there is always one.
 - **Forget:** `verifiablyDeleteMemory` removes the record and its links, scrubs it from the store's operation log and
-  re-reads the store to check, as in cookbook 30 (erasure). "Forget me" erases every record, the code included.
+  re-reads the store to check, as in cookbook 30 (erasure). Forgetting one answer writes the rest to a new record and
+  erases the old one. "Forget me" erases every record, the code included. Each erasure appends a receipt (ids,
+  counts and a keyed digest, never the content) to `erasure-receipts.jsonl` beside the store.
 - **Return code:** 20 letters (about 90 bits). Only its SHA-256 is stored, with Omega's `expiresAt`. A new code
-  replaces the old one. Wrong codes: five per chat per 15 minutes, and 60 a minute across all chats.
+  replaces the old one. Wrong codes: five per chat per 15 minutes, and 60 a minute across all chats. An index of code
+  hashes, rebuilt from the store on start, finds a code without reading every record.
+- **Limits:** 120 new people a minute (`MEMORY_NEW_PEOPLE_PER_MINUTE`), 8 KB bodies, five fields and nothing else.
+- **Observability:** one JSON log line per request (route, status, ms; never an id, code or amount) and
+  `GET /metrics` (token) with requests by route and status, latency, and how many people and records are kept.
 - **Expiry:** once a code runs out, an hourly sweep erases that person's answers too, so nothing is left unreachable.
 - **Never stored:** names, emails, phones or any free text. The request schema takes the five answers and nothing else.
 
@@ -24,6 +30,8 @@ record. Only the Python app calls this service, with a shared token. The Python 
 | `POST /v1/facts` | `{person_id?, facts}` | `{person_id, saved}`; a new person when `person_id` is left out |
 | `POST /v1/codes` | `{person_id}` | `{code, expires_at}` |
 | `POST /v1/recall` | `{code, client}` | `{person_id, facts}`; 404 wrong or expired; 429 too many tries |
+| `POST /v1/facts/get` | `{person_id}` | `{facts}`, read from the store now |
+| `GET /metrics` | | Prometheus text |
 | `POST /v1/forget` | `{person_id, slot}` | `{slot, found, verified}` |
 | `POST /v1/forget-all` | `{person_id}` | `{erased, verified}` |
 
@@ -32,7 +40,8 @@ record. Only the Python app calls this service, with a shared token. The Python 
 ## Run and test
 ```bash
 cd memory-service && npm ci
-npm test                 # 18 tests: remember, code, update, forget, isolation, restart, wrong tries
+npm test                 # 23 tests: remember, code, update, forget, isolation, restart, wrong tries, logs
+node bench/bench.ts 2000 # how far one service goes (results in docs/MEMORY_REVIEW.md)
 npm run typecheck
 MEMORY_SERVICE_TOKEN=... OMEGA_MEMORY_FILE_KEY=... MEMORY_DIR=./data npm start     # Node 22.18 or later
 ```
@@ -45,4 +54,5 @@ service and runs the whole conversation against it: talk, change a fact, come ba
 | `OMEGA_MEMORY_FILE_KEY` | 32-byte data key, base64 or hex, that seals the store; losing it loses the store | required |
 | `MEMORY_DIR` | Folder for the sealed store; mount a volume here | `./data` |
 | `MEMORY_CODE_TTL_DAYS` | How long a return code works | 30 |
+| `MEMORY_NEW_PEOPLE_PER_MINUTE` | Ceiling on new people a minute | 120 |
 | `PORT`, `HOST` | Where it listens; keep it on a private network | 8787, 0.0.0.0 |
