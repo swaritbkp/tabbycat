@@ -28,3 +28,11 @@ test("refuses values outside what Hello60 asks", () => {
   assert.throws(() => parseFacts([]), BadInput);
   assert.throws(() => parseFacts({}), BadInput, "nothing to remember");
 });
+
+test("the shares answer is the sixth, and only its four choices or not sure", () => {
+  assert.deepEqual(parseFacts({ equity: { value: "about_half" } }), { equity: { value: "about_half" } });
+  for (const v of ["most", "hardly_any", "about_a_quarter", "not_sure"]) assert.ok(parseFacts({ equity: { value: v } }).equity);
+  assert.throws(() => parseFacts({ equity: { value: "all of it, I am Asha" } }), BadInput);
+  assert.throws(() => parseFacts({ equity: { value: 50 } }), BadInput);
+  assert.throws(() => parseFacts({ age: { value: "about_half" } }), BadInput);
+});

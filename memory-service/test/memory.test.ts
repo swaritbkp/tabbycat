@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ASHA, RAVI, memoryAt, tempStore } from "./helpers.ts";
 import { PersonMemory, normaliseCode } from "../src/memory.ts";
+import { probeStore } from "../src/health.ts";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 test("remembers, gives a return code, and the code brings the facts back", async () => {
   const t = tempStore();
@@ -148,5 +151,14 @@ test("the code index is rebuilt from the store after a restart", async () => {
   const { personId } = await memoryAt(t.open()).save(undefined, ASHA);
   const { code } = await memoryAt(t.open()).issueCode(personId);
   assert.equal((await memoryAt(t.open()).recall(code))?.personId, personId);
+  t.done();
+});
+
+test("the health probe makes a real Omega write, and fails where it can't", async () => {
+  const t = tempStore();
+  assert.equal(await probeStore(t.dir, t.key), true);
+  const notADir = join(t.dir, "a-file");
+  writeFileSync(notADir, "x");
+  assert.equal(await probeStore(notADir, t.key), false);
   t.done();
 });

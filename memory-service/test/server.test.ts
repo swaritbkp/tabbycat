@@ -7,10 +7,10 @@ import { Metrics, NewPeople, WrongTries, createMemoryServer } from "../src/serve
 const TOKEN = "test-token-for-this-run-only-0123456789";
 
 async function serve(tries = new WrongTries({ perClient: 5, windowMs: 15 * 60_000, globalPerMinute: 100 }),
-  newPeople = new NewPeople(1000)) {
+  newPeople = new NewPeople(1000), health?: () => Promise<boolean>) {
   const t = tempStore();
   const lines: Record<string, unknown>[] = [];
-  const server = createMemoryServer(memoryAt(t.open()), { token: TOKEN, tries, newPeople, metrics: new Metrics(), log: (l) => lines.push(l) });
+  const server = createMemoryServer(memoryAt(t.open()), { token: TOKEN, tries, newPeople, metrics: new Metrics(), log: (l) => lines.push(l), ...(health ? { health } : {}) });
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = async (path: string, body?: unknown, token: string | null = TOKEN) => {
@@ -85,11 +85,25 @@ test("wrong codes are limited per chat, and a right code after the limit is stil
   s.close();
 });
 
-test("wrong tries across all chats have a ceiling too", async () => {
+test("wrong tries across all chats have a ceiling, but a right code still gets through", async () => {
   const s = await serve(new WrongTries({ perClient: 5, windowMs: 60_000, globalPerMinute: 3 }));
+  const pid = (await s.call("/v1/facts", { facts: ASHA })).json.person_id as string;
+  const code = (await s.call("/v1/codes", { person_id: pid })).json.code as string;
   for (let i = 0; i < 3; i++) await s.call("/v1/recall", { code: "ABCDE-FGHJK-MNPQR-STUVW", client: `c${i}` });
   assert.equal((await s.call("/v1/recall", { code: "ABCDE-FGHJK-MNPQR-STUVW", client: "fresh" })).status, 429);
+  assert.equal((await s.call("/v1/recall", { code, client: "someone-else" })).status, 200, "one person can't lock everyone out");
   s.close();
+});
+
+test("health is down when the store can't be written", async () => {
+  const ok = await serve(undefined, undefined, async () => true);
+  assert.equal((await ok.call("/health", undefined, null)).status, 200);
+  ok.close();
+  const bad = await serve(undefined, undefined, async () => false);
+  const r = await bad.call("/health", undefined, null);
+  assert.equal(r.status, 503);
+  assert.equal(r.json.ok, false);
+  bad.close();
 });
 
 test("what is remembered now can be read back, and only by the app", async () => {
