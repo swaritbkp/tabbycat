@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1 (Dec 29, 2026): one fix
+- "My expenses went up by 10k to 70k" now reads ₹70,000, the amount it is now, not ₹1,00,000. When a message
+  gives both the difference and the new amount, the new amount wins and the read-back shows the old one beside it
+  (found by Pankaj; this runs with memory off too). Memory evals now 68 cases.
+
 ## 0.14.0 (Dec 29, 2026): Omega Memory (branch feature/omega-memory; brief from Pankaj; review: docs/MEMORY_REVIEW.md)
 - Pankaj's seven fixes: a forget is asked first, naming what goes, and questions never erase memory; the model sorts
   forget, change and recall (intent and answer only), narrow rules when it's off; "by 10k" changes by 10k and the

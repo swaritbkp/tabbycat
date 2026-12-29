@@ -302,7 +302,9 @@ def _new_value(t: str) -> str:
     return m.group("new") if m else t
 
 
-BY = re.compile(r"\bby\b(?P<amt>.+)$", re.IGNORECASE)
+BY = re.compile(r"\bby\b(?P<amt>.+?)(?=\s+to\s+(?:₹|rs\.?\s*|inr\s*)?\d|$)", re.IGNORECASE)
+# "went up by 10k to 70k" or "went up to 70k by 10k": the amount it is now, which wins over the difference.
+TO_NOW = re.compile(r"\bto\s+(?P<new>(?:₹|rs\.?\s*|inr\s*)?\d.*?)(?=\s+by\b|$)", re.IGNORECASE)
 UP = re.compile(r"\b(up|increas\w*|rose|rise|raised?|grew|grown|more|added|hiked?|badh\w*|higher)\b", re.IGNORECASE)
 DOWN = re.compile(r"\b(down|decreas\w*|dropped|drop|fell|fall|cut|reduc\w*|less|lower\w*|ghat\w*)\b", re.IGNORECASE)
 # "I now spend 5k on petrol": an amount for one item, which must never replace the home's whole spend.
@@ -336,6 +338,10 @@ def read_change(raw: str | None, field: str | None = None) -> Change | None:
             continue
         if f in ("spend", "save") and ITEM.search(t):
             return Change(f, t, "item")
+        now = TO_NOW.search(t) if by else None
+        if by and now and f not in ("age", "stop") and read_money(now.group("new")) is not None:
+            new = now.group("new")
+            return Change("saved" if f == "save" and _total_savings(t, new) else f, new, "to")
         if by and f not in ("age", "stop") and read_money(by.group("amt")) is not None:
             head = t[:by.start()]
             way = "up" if UP.search(head) else "down" if DOWN.search(head) else None

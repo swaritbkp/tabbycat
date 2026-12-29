@@ -82,3 +82,5 @@ cases:
   # ---- six answers: the shares answer comes back too
   - {id: back-shares-answer, steps: [back, "row: In shares or equity funds = About half"]}
 
+  # ---- Pankaj, Dec 29: both the difference and the new amount; the new amount wins
+  - {id: change-by-and-to, steps: ["say: my expenses went up by 10k to 70k", "row: You spend = ₹70,000 a month", "tap: confirm", back, "row: You spend = ₹70,000 a month"]}
