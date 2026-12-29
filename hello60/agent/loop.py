@@ -533,12 +533,7 @@ def _value_words(k: str, v: dict) -> str:
 
 
 def _freedom_words(f: dict) -> str:
-    e, l = f.get("earliest"), f.get("latest")
-    if e is None:
-        return "only after 75"
-    if l is None:
-        return f"at {e} or later"
-    return f"at {e}" if e == l else f"between {e} and {l}"
+    return tools.freedom_at(f.get("earliest"), f.get("latest"))
 
 
 def since_last(t: Turn, before: dict, changed: dict) -> None:
@@ -581,7 +576,7 @@ def memory_intent(t: Turn, raw: str):
     s = t.s
     if not memory.enabled() or not settings.GATEWAY_KEY or s.stage not in MODEL_STAGES:
         return None
-    if nlu.is_yes(raw) or nlu.is_no(raw) or re.fullmatch(r"[\d\s.,₹kKlLakhcrore]+", raw):
+    if nlu.is_yes(raw) or nlu.is_no(raw) or re.fullmatch(r"[\d\s.,₹kKlLakhcrore]+", raw) or memory.has_code(raw):
         return None
     out = llm.memory_intent(raw)
     if out is not None:
@@ -883,7 +878,8 @@ def whatif_words(t: Turn, wi: dict, raw: str) -> None:
     r = tools.what_if(t.s, int(wi.get("extra", 0)), float(wi.get("step_up", 0.0)), wi.get("stop_age"),
                       int(wi.get("delay", 0)))
     t.say("whatif.read", levers=text(", ".join(parts), "person"))
-    t.say("whatif.result", freedom=text(r["freedom"], "what_if"), sixty=text(r["sixty"], "what_if"))
+    t.say("whatif.result", freedom=text(tools.freedom_at(r["earliest"], r["latest"]), "what_if"),
+          sixty=text(r["sixty"], "what_if"))
     if r["wait"]:
         n = r["wait"]["years"]
         t.say("whatif.wait", wait=num(r["wait"]["wait"], "what_if"), years=text(f"{n} year{'s' if n > 1 else ''}", "what_if"))
@@ -1281,7 +1277,7 @@ def on_goal_amt(t: Turn, raw: str) -> None:
 
 
 def on_goal_years(t: Turn, raw: str) -> None:
-    y = nlu.read_age(raw)
+    y = nlu.read_years(raw)
     if y is None or not 1 <= y <= calc.GOAL_MAX_YEARS:
         return t.say("goal.years.hint", eg=num(8, "example"))
     d = t.s.plans.pop("goal_draft")
@@ -1338,9 +1334,16 @@ def promise_month(t: Turn, month: str | None) -> None:
     r = tools.promise(t.s, x, hit)
     state.move(t.s, "free")
     b, a = r["before"], r["after"]
-    t.say("promise.result", month=text(hit, "person"), pct=pct(x, "promise"),
-          after=text(tools.freedom_text(a["earliest"], a["latest"]), "promise"),
-          before=text(tools.freedom_text(b["earliest"], b["latest"]), "promise"))
+    if a["earliest"] is None:                       # still only after 75: say so once, and what it does change
+        t.say("promise.result.late", month=text(hit, "person"), pct=pct(x, "promise"),
+              before=text("before 75", "promise"), low=money(r["sixty_after"]["low"], "promise"), high=money(r["sixty_after"]["high"], "promise"))
+    elif (a["earliest"], a["latest"]) == (b["earliest"], b["latest"]):
+        t.say("promise.result.same", month=text(hit, "person"), pct=pct(x, "promise"),
+              after=text(tools.freedom_at(a["earliest"], a["latest"]), "promise"))
+    else:
+        t.say("promise.result", month=text(hit, "person"), pct=pct(x, "promise"),
+              after=text(tools.freedom_at(a["earliest"], a["latest"]), "promise"),
+              before=text(tools.freedom_at(b["earliest"], b["latest"]), "promise"))
     t.card("promise", {"pct": round(100 * x), "month": hit,
                        "before": tools.freedom_text(b["earliest"], b["latest"]),
                        "after": tools.freedom_text(a["earliest"], a["latest"]),
@@ -1551,6 +1554,15 @@ def handle(t: Turn, inp: TurnIn) -> None:
     if a == "remember_yes":                            # the Remember me button
         return on_remember(t)
 
+    # A return code typed in a chat that is already running: never read as a yes or an answer, never sent to the
+    # model (it opens someone's memory). Codes work only at the start of a new chat.
+    if raw and not a and memory.enabled() and s.stage not in ("intro", "code") and memory.find_code(raw):
+        t.intent = "memory:code_elsewhere"
+        t.say("memory.code.elsewhere")
+        if s.stage in QUESTIONS:
+            t.say(QUESTIONS[s.stage][0])
+        return
+
     if s.memory.get("pending_forget"):                 # their answer to "Forget ...?"
         if a == "forget_yes" or (raw and not a and nlu.is_yes(raw)):
             return forget_now(t)
@@ -1614,9 +1626,9 @@ def handle(t: Turn, inp: TurnIn) -> None:
                 return on_code(t, inp.value)
             t.say("memory.code.ask")
             return
-        if raw and memory.enabled() and memory.is_code(raw):
+        if raw and memory.enabled() and memory.find_code(raw):
             state.move(s, "code")
-            return on_code(t, raw)
+            return on_code(t, memory.find_code(raw))
         t.say("intake.intro")
         return ask(t, "age")
     if st == "code":
@@ -1777,7 +1789,7 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if st == "promise_size":
             if a == "promise_size":
                 return promise_size(t, inp.value)
-            pick = nlu.read_age(raw)
+            pick = nlu.read_years(raw)                  # a small whole number, like "5" or "5%"
             return promise_size(t, str(pick / 100) if pick else None)
         return promise_month(t, inp.value if a == "promise_month" else raw)
     # free and topics

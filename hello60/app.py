@@ -47,7 +47,7 @@ _problems = __import__("hello60.config_check", fromlist=["problems"]).problems()
 if _problems:                                   # fail fast: never serve people from a broken config
     raise RuntimeError("config check failed: " + "; ".join(_problems))
 
-app = FastAPI(title="Hello60", version="0.14.1", lifespan=upkeep.lifespan)
+app = FastAPI(title="Hello60", version="0.14.2", lifespan=upkeep.lifespan)
 app.add_middleware(Idempotency)                 # innermost: runs after limits, so replays still count
 app.add_middleware(AbuseLimits)
 app.add_middleware(RequestLog)                  # second outermost: every request gets an id and one log line
@@ -383,7 +383,19 @@ def metrics_text():
 
 @app.delete("/sessions/{session_id}")
 def delete(session_id: str):
-    """DPDP delete. The random session id is the person's key; no account needed."""
+    """DPDP delete. The random session id is the person's key; no account needed. What Omega Memory keeps for them
+    is erased first: if that can't be done now, nothing is deleted and they are told to try again, so the answer is
+    never "deleted" while the memory is still there, and the retry can still find it."""
+    try:
+        pid = (REPO.get(session_id).memory or {}).get("pid")
+    except KeyError:
+        pid = None
+    if pid:
+        try:
+            memory.forget_all(pid)
+        except memory.MemoryDown:
+            raise HTTPException(503, "I couldn't erase what I remember for you just now, so nothing has been deleted "
+                                     "yet. Please try again in a few minutes.") from None
     REPO.delete_person(session_id)
     from . import webhook
     webhook.enqueue("lead.deleted", session_id)            # the host's CRM is told to delete too (DPDP)

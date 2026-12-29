@@ -241,6 +241,21 @@ def read_age(raw: str | None) -> int | None:
     return None
 
 
+def read_years(raw: str | None) -> int | None:
+    """A number of years: "2", "5 years", "in 3 yrs", "five", "twelve years", "twenty five". Money is never years."""
+    t = str(raw or "").lower()
+    if re.search(rf"\d\s*{UNIT_RE}\b", t):
+        return None
+    m = re.search(r"(?<![\d.])(\d{1,2})(?![\d.])", t)
+    if m:
+        return int(m.group(1))
+    w = re.search(r"\b(twenty|thirty)(?:[\s-]+(one|two|three|four|five|six|seven|eight|nine))?\b", t)
+    if w:
+        return EN_TENS[w.group(1)] + (EN_UNITS[w.group(2)] if w.group(2) else 0)
+    w = re.search(r"\b(" + "|".join(EN_COUNT) + r")\b", t)
+    return EN_COUNT[w.group(1)] if w else None
+
+
 LOSS = re.compile(r"\b(passed away|passed on|died|death|demise|expired|lost my|no more with us|funeral|widow(?:ed)?|"
                   r"guzar gay[ea]|nahi rah[ea]|swargwas|chal bas[ea])\b", re.IGNORECASE)
 

@@ -647,7 +647,7 @@
     } catch (e) { await oops(e, () => runSample(id)); }
   }
   function confirmDelete() {
-    fillSheet("Delete your answers?", `<p>This removes your answers and anything you asked from ${esc(first)}'s list. It can't be undone.</p><button class="btn" type="button" id="del-yes">Delete my answers</button>`);
+    fillSheet("Delete your answers?", `<p>This removes your answers, anything you asked from ${esc(first)}'s list, and anything I remember for you. It can't be undone.</p><button class="btn" type="button" id="del-yes">Delete my answers</button>`);
     $("#del-yes", sheet).onclick = async () => {
       try { if (S.sid) await api("/sessions/" + S.sid, { method: "DELETE" }); } catch (e) { if (e.status !== 404) return fillSheet("Couldn't delete", `<p>${esc(e.message)}</p>`); }
       closeSheet(); restart(); live.textContent = "Your answers are deleted.";

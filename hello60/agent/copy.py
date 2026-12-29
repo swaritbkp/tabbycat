@@ -60,6 +60,8 @@ COPY: dict[str, str] = {
     "memory.saved": "Done. I'll remember your six answers, and nothing else.",
     "memory.updated": "I've updated what I remember.",
     "memory.code.ask": "Type your return code. It's four groups of five letters.",
+    "memory.code.elsewhere": "That looks like a return code. To use it, open a new chat (Start over in the menu) and "
+                             "type it there. I haven't used it in this chat.",
     "memory.code.bad": "That code didn't match, or it has run out. Check it and try again, or start fresh.",
     "memory.code.locked": "Too many tries with codes from this chat. Please wait a while, or start fresh.",
     "memory.found": "Welcome back. Here's what you asked me to remember. Is it still right?",
@@ -173,7 +175,12 @@ COPY: dict[str, str] = {
                    "pay rise, when it hurts least. How much?",
     "promise.month": "When does your pay usually go up?",
     "promise.result": "Promise made. From {month}, your saving rises {pct} every year. Work could become optional "
-                      "at {after}, instead of {before}.",
+                      "{after}, instead of {before}.",
+    "promise.result.same": "Promise made. From {month}, your saving rises {pct} every year. Work could still become "
+                           "optional {after}, and you'd have more at sixty.",
+    "promise.result.late": "Promise made. From {month}, your saving rises {pct} every year. On its own that doesn't "
+                           "make work optional {before}, but it does raise what you'd have at sixty to {low} to "
+                           "{high} in today's money.",
     "promise.note": "It's your promise, not a product. Add the reminder to your calendar, and change or drop it "
                     "any time.",
     "promise.off": "Your promise is off. No harm done; you can make one again any time.",
@@ -181,7 +188,7 @@ COPY: dict[str, str] = {
     "whatif.not_more": "You already save {now} a month, so that wouldn't be a rise. Try a higher amount.",
     "whatif.how_often": "Is that {amount} more every month, or once? If it's monthly, type it with a month at the end. "
                         "If it's a one-time amount, {first} can work that through with you.",
-    "whatif.result": "Then work could become optional at {freedom}, and at sixty you'd have {sixty} in today's money.",
+    "whatif.result": "Then work could become optional {freedom}, and at sixty you'd have {sixty} in today's money.",
     "whatif.wait": "Waiting {wait} years to start that would cost about {years} of freedom.",
     "whatif.more": "Tap Try what-ifs to move the levers yourself.",
     "letter.intro": "Here's a letter from you at {sixty}, written only from your own numbers.",
@@ -223,11 +230,12 @@ COPY: dict[str, str] = {
     "book.slots": "Here are {first}'s free times. {first} reads your answers before you talk, so the call starts "
                   "where you are.",
     "book.mode": "Phone, video or in person?",
-    "book.contact": "Last step: your name and email for the confirmation. They go only to {first}, not into this chat.",
+    "book.contact": "Last step: your name and email, so {first} can reach you. They go only to {first}, not into "
+                    "this chat.",
     "email.intro": "Fine. {first} will check your numbers and email them to you. No call needed.",
     "contact.hint": "Please use the short form above. Your name and email go only to {first}.",
     "book.taken": "That time was just taken. Here are the times still free.",
-    "book.done": "A confirmation is on its way to your email. Nothing changes unless you decide it should.",
+    "book.done": "Your meeting is booked. Add it to your calendar. Nothing changes unless you decide it should.",
     "email.done": "Done. {first} will check your numbers and email them to you.",
     "slot.hint": "Pick a time from the card above, or tap an option below.",
     "contact.bad": "That form didn't go through: {why}",

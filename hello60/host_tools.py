@@ -277,7 +277,8 @@ def prep(s: Session) -> dict:
     cues = coach.knowledge().get("cues") or {}
     return {"numbers": (f"Age {p.age}, wants to stop at {p.stop_age}. Spends {words_inr(p.monthly_spend)} a month, saves "
                         f"{words_inr(p.monthly_saving)}, has {words_inr(p.savings_so_far)} saved.") if p else "",
-            "freedom": (f"Work optional between {f['earliest'] or 'after 75'} and {f['latest'] or 'after 75'}." if f else ""),
+            "freedom": ("" if not f else "Work optional only after 75." if f["earliest"] is None else
+                        f"Work optional between {f['earliest']} and {f['latest'] or 'after 75'}."),
             "asked": [q["text"] for q in s.questions][:3],
             "raised": [cues[c]["label"] for c in s.cues if c in cues],
             "openers": coach.meeting_questions(s)[:2],

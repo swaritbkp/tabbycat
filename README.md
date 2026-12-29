@@ -110,7 +110,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 570 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 600 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -152,7 +152,7 @@ back to the person before it is used, so a misread (one case tried "say 10 crore
 
 **Evals on the live model:** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
-the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 570 tests.
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 600 tests.
 
 ## By the numbers
 57 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).

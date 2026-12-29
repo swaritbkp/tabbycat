@@ -115,6 +115,16 @@ def freedom_text(e: int | None, l: int | None) -> str:
     return str(e) if e == l else f"{e} to {'after 75' if l is None else l}"
 
 
+def freedom_at(e: int | None, l: int | None) -> str:
+    """The freedom age range inside a sentence: "only after 75", "at 52 or later", "at 52", "between 50 and 54".
+    Never "at after 75" or "between after 75 and after 75"."""
+    if e is None:
+        return "only after 75"
+    if l is None:
+        return f"at {e} or later"
+    return f"at {e}" if e == l else f"between {e} and {l}"
+
+
 @register("what_if", "Freedom age, Sixty and the gap again for a change in saving, yearly rise, stop age or start")
 def what_if(s, extra: int, step_up: float, stop_age: int | None, delay: int) -> dict:
     p = s.person

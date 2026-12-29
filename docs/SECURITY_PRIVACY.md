@@ -8,6 +8,7 @@
 - **Hosting:** in India for the live link where the hosting provider allows.
 - **Access:** host dashboard behind a token compared in constant time; HttpOnly, SameSite=Strict cookie (Secure with `HELLO60_HTTPS=1`); 10 sign-in tries per 10 minutes. Per-host accounts after the hackathon.
 - **Abuse:** limits below; prompt-injection check before routing; coach answers that read like instructions are stored as removed.
+- **Calendar files:** never carry the session id (it opens the answers and the delete); each event's id is a one-way hash of it, stable per booking (`test_no_calendar_file_carries_the_session_id`).
 - **Logs:** one JSON line per request with request id, route, status and time; session ids only as a short hash; no names, emails, phone numbers, bodies or answer text (tested).
 - **Errors:** a 500 returns a request id and no internal detail.
 - **Secrets:** `.env` only, git-ignored and not loaded under tests; never in code, traces or chat. CI scans for committed keys.
@@ -60,6 +61,8 @@ brief, which the host sees anyway.
 | Someone reads another person's answers | Random 128-bit person ids; every read goes through Omega's tenant gate as that owner; a code maps to one owner | `test_one_person_never_sees_another_persons_facts`, `back-stranger-isolation` |
 | Guessing a return code | 20 letters (about 90 bits); five wrong tries per chat per 15 minutes; past 60 wrong a minute overall, wrong codes are refused but a right one gets through (no lock-out of everyone); codes expire after 30 days | `test_wrong_codes_are_limited`, service `wrong tries` tests |
 | A code leaks through logs or traces | Stored only as a hash; scrubbed from the transcript, the reply cache and tapped values; spans carry only the step and outcome; a return link's code is read and wiped from the address bar before anything else | `test_the_code_is_never_kept_in_the_transcript`, service log test |
+| A code reaches the AI model | A message with a code is never sorted by the model, and a code typed in a running chat gets "open a new chat"; every model call and Future AGI eval input scrubs codes as a second guard | `test_a_code_is_never_sent_to_the_memory_model`, `test_the_model_call_itself_scrubs_codes` |
+| "Delete my answers" leaves the memory | The delete erases the person's Omega Memory first; if the service is down nothing is deleted and they are told to try again | `test_delete_my_answers_erases_the_memory_too`, `test_delete_with_the_memory_service_down_is_honest_and_can_be_retried` |
 | Personal details reach memory | The service takes five whole numbers and nothing else; Omega's write gate masks personal data on top | `never takes a name, email or phone` |
 | Stored answers read from disk | Omega's sealed file store (AES-256-GCM); the service refuses to start without a key | `facts are sealed on disk` |
 | A question erases memory | Every forget is asked first, naming what goes, and erased only on a yes; without the model only a plain request counts | `test_an_ordinary_question_never_erases_memory`, `not-a-forget-*` evals |

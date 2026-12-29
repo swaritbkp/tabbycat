@@ -209,6 +209,20 @@ def forget_all(pid: str) -> int:
 _CODE_ANYWHERE = re.compile(r"(?<![A-Za-z])[A-HJKMNP-Za-hjkmnp-z]{5}(?:[\s-]?[A-HJKMNP-Za-hjkmnp-z]{5}){3}(?![A-Za-z])")
 
 
+def find_code(text: str | None) -> str | None:
+    """A return code in a message: the whole message, or one inside a sentence written as shown (with dashes or in
+    capitals), so four ordinary five-letter words in lower case are never taken for one."""
+    if is_code(text):
+        return str(text).strip()
+    m = _CODE_ANYWHERE.search(str(text or ""))
+    return m.group() if m and ("-" in m.group() or m.group().isupper()) else None
+
+
+def has_code(text: str | None) -> bool:
+    """Anything that could be a code, however written: such a message never goes to the model."""
+    return bool(_CODE_ANYWHERE.search(str(text or "")))
+
+
 def scrub(text: str) -> str:
     """A return code never goes into the transcript, the reply cache or a log: it opens someone's memory."""
     return _CODE_ANYWHERE.sub("[return code]", text)

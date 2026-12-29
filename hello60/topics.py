@@ -75,8 +75,11 @@ def _rule(rid: str) -> str:
     return settings.rules()[rid]["text"]
 
 
-def _age(a: int | None) -> str:
-    return "after 75" if a is None else str(a)
+def _between(e: int, l: int | None) -> str:
+    """"between 52 and 58", "at 52", or "from 52, or after 75 if returns are low"."""
+    if l is None:
+        return f"from {e}, or after 75 if returns are low"
+    return f"at {e}" if e == l else f"between {e} and {l}"
 
 
 def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
@@ -98,16 +101,22 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
         yours = AnswerPart(text=txt, cites=["GAP"])
     elif topic == "when_stop":
         f = calc.freedom_range(p)
-        yours = AnswerPart(text=(f"At your current saving, your money may last to 90 if you stop working between "
-                                 f"{_age(f['earliest'])} and {_age(f['latest'])}. Your goal was to stop at {p.stop_age}."),
-                           cites=["FREEDOM"])
+        if f["earliest"] is None:
+            when = ("At your current saving, your money may not last to 90 if you stop working before 75, even if "
+                    "returns go well.")
+        else:
+            when = (f"At your current saving, your money may last to 90 if you stop working "
+                    f"{_between(f['earliest'], f['latest'])}.")
+        yours = AnswerPart(text=f"{when} Your goal was to stop at {p.stop_age}.", cites=["FREEDOM"])
     elif topic == "step_up":
         a, b = calc.sixty(p), calc.sixty(p, calc.STEP_UP)
         fe = calc.freedom_age(p, "high", calc.STEP_UP)
         fl = calc.freedom_age(p, "low", calc.STEP_UP)
         yours = AnswerPart(text=(f"In today's rupees, your wealth at 60 may be {words_inr(a['low'])} to {words_inr(a['high'])} "
                                  f"as now, or {words_inr(b['low'])} to {words_inr(b['high'])} if you raise your saving "
-                                 f"10% each year. You could stop between {_age(fe)} and {_age(fl)}."),
+                                 f"10% each year. " + (
+                                     "That alone doesn't make stopping before 75 work, but it does raise your wealth "
+                                     "at 60." if fe is None else f"You could stop {_between(fe, fl)}.")),
                            cites=["SIXTY_A", "SIXTY_B", "FREEDOM"])
     elif topic == "emergency_fund":
         i = calc.idle_cash(p)

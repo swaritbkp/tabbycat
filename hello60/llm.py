@@ -21,7 +21,7 @@ from functools import lru_cache
 
 from pydantic import BaseModel, Field, ValidationError
 
-from . import metrics, settings
+from . import memory, metrics, settings
 from .guard import number_guard, redact_pii
 from .tracing import current_session, note_model_call, step, tool
 
@@ -138,10 +138,11 @@ def _chat(system: str, user: str, max_tokens: int = 300, p: Prompt | None = None
             for model in (settings.MODEL, *settings.MODEL_FALLBACKS):
                 for attempt in range(2):
                     try:
-                        r = _post(model, system, redact_pii(user), max_tokens, schema)
+                        # names, emails and phones masked, and any return code (it opens someone's memory)
+                        r = _post(model, system, redact_pii(memory.scrub(user)), max_tokens, schema)
                         if r.status_code == 400 and schema is not None:
                             schema = None                    # this model can't do structured output: plain JSON
-                            r = _post(model, system, redact_pii(user), max_tokens)
+                            r = _post(model, system, redact_pii(memory.scrub(user)), max_tokens)
                         if r.status_code in RETRY_STATUSES and attempt == 0:
                             time.sleep(0.4)
                             continue

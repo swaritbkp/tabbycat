@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 
 import httpx
 
-from . import metrics
+from . import memory, metrics
 from .guard import redact_pii
 
 BASE_URL = os.getenv("FI_BASE_URL", "https://api.futureagi.com").rstrip("/")
@@ -184,7 +184,7 @@ def run(eval_name: str, inputs: dict[str, str], where: str, timeout: float = 6.0
     if not _budget():
         return done(None, "over_budget")
     inputs = map_inputs(eval_name, inputs, client)
-    payload = {"eval_name": eval_name, "inputs": {k: redact_pii(v)[:4000] for k, v in inputs.items()},
+    payload = {"eval_name": eval_name, "inputs": {k: redact_pii(memory.scrub(v))[:4000] for k, v in inputs.items()},
                "model": MODEL, "span_id": None, "custom_eval_name": None, "trace_eval": False,
                "is_async": False, "error_localizer": False}
     headers = {"X-Api-Key": api, "X-Secret-Key": secret, "Content-Type": "application/json",

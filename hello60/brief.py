@@ -133,7 +133,8 @@ def draft(s: Session) -> dict:
         "## 3. What Hello60 showed them",
         (f"- Wealth at 60, today's rupees: {words_inr(a['low'])} to {words_inr(a['high'])} as now; "
          f"{words_inr(b['low'])} to {words_inr(b['high'])} with a 10% yearly step-up. [SIXTY_A, SIXTY_B]"),
-        f"- Freedom age: {_age(f['earliest'])} to {_age(f['latest'])}. [FREEDOM]",
+        ("- Freedom age: after 75 at today's saving. [FREEDOM]" if f["earliest"] is None else
+         f"- Freedom age: {_age(f['earliest'])} to {_age(f['latest'])}. [FREEDOM]"),
         *([(f"- After tax if all withdrawn at 60 (draft, cautious): {words_inr(t['low'])} to "
              f"{words_inr(t['high'])}. [SIXTY_TAX]")] if settings.AFTER_TAX and (t := calc.sixty_after_tax(p)) else []),
         "",

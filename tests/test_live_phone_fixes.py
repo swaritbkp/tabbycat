@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import re
+from typing import ClassVar
 
 import pytest
 from fastapi.testclient import TestClient
@@ -121,7 +122,7 @@ def test_the_email_attachment_never_carries_the_session_id():
 
 def test_each_calendar_event_keeps_one_uid_so_updates_still_work():
     ch = booked()
-    uid = lambda text: re.search(r"^UID:(.+)$", text, re.M).group(1).strip()  # noqa: E731
+    uid = lambda text: re.search(r"^UID:(.+)$", text, re.MULTILINE).group(1).strip()
     a, b = (uid(c.get(f"/sessions/{ch.sid}/booking.ics").text) for _ in range(2))
     assert a == b
     other = booked()
@@ -170,7 +171,7 @@ def test_the_model_call_itself_scrubs_codes(monkeypatch):
 
     class R:
         status_code = 200
-        headers: dict = {}
+        headers: ClassVar[dict] = {}
 
         def raise_for_status(self):
             return None
