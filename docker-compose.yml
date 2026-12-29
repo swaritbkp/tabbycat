@@ -13,4 +13,11 @@ services:
     environment:
       DATABASE_URL: postgresql://hello60:hello60@db:5432/hello60
     depends_on: {db: {condition: service_healthy}}
-volumes: {pgdata: {}}
+  # Optional memory service (Omega Memory): docker compose --profile memory up --build. Set MEMORY_SERVICE_TOKEN and
+  # OMEGA_MEMORY_FILE_KEY in .env, and HELLO60_MEMORY_URL=http://memory:8787 with HELLO60_MEMORY_TOKEN for the app.
+  memory:
+    profiles: [memory]
+    build: ./memory-service
+    env_file: [{path: .env, required: false}]
+    volumes: [memdata:/data]
+volumes: {pgdata: {}, memdata: {}}

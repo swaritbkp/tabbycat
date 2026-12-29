@@ -208,7 +208,7 @@ def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend
     d("6 lakh")
     assert d.stage == "readback"
     r = rows(d)
-    assert r["Saved so far"] == "₹6 lakh" and r["You spend"] == "₹70,000 a month"
+    assert r["Saved so far"] == "₹6,00,000" and r["You spend"] == "₹70,000 a month"
     d.tap("confirm")
     assert d.card("sixty")
 
@@ -272,7 +272,7 @@ def test_one_person_never_sees_another_persons_facts(backend):
     code_b = CODE.search(b.said).group(0)
     assert rows(come_back(code_a))["Your age"] == "31"
     back_b = come_back(code_b)
-    assert rows(back_b)["Your age"] == "44" and rows(back_b)["You spend"] == "₹1.2 lakh a month"
+    assert rows(back_b)["Your age"] == "44" and rows(back_b)["You spend"] == "₹1,20,000 a month"
     back_b.tap("confirm")
     back_b("forget me")
     assert rows(come_back(code_a))["You spend"] == "₹60,000 a month", "B's forget me leaves A alone"

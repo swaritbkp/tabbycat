@@ -85,12 +85,27 @@ test("the code is stored only as a hash, expires, and a new code replaces the ol
   const { personId } = await m.save(undefined, ASHA);
   const first = (await m.issueCode(personId)).code;
   const all = JSON.stringify(await store.list());
-  assert.ok(!all.includes(normaliseCode(first)) && !all.includes(first), "no plain code in the store");
+  assert.ok(!all.includes(normaliseCode(first) ?? "never") && !all.includes(first), "no plain code in the store");
   const second = (await m.issueCode(personId)).code;
   assert.equal(await m.recall(first), null, "an older code stops working");
   assert.ok(await m.recall(second));
   now += 31 * 24 * 3600 * 1000;
   assert.equal(await m.recall(second), null, "a code runs out after thirty days");
+  t.done();
+});
+
+test("once a code runs out, the sweep erases that person's answers too", async () => {
+  const t = tempStore();
+  let now = Date.now();
+  const m = memoryAt(t.open(), () => now);
+  const old = await m.save(undefined, ASHA);
+  await m.issueCode(old.personId);
+  now += 31 * 24 * 3600 * 1000;
+  const fresh = await m.save(undefined, RAVI);
+  await m.issueCode(fresh.personId);
+  assert.equal(await m.sweep(), 6);
+  assert.deepEqual(await m.facts(old.personId), {});
+  assert.deepEqual(await m.facts(fresh.personId), RAVI, "a person with a live code is kept");
   t.done();
 });
 

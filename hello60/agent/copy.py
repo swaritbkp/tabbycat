@@ -54,6 +54,22 @@ COPY: dict[str, str] = {
     "readback.ask": "Here's what I heard. Is this right?",
     "readback.later": "I'll answer that right after your Sixty. Is the summary above right?",
     "readback.hint": "Tap That's right, or Change something.",
+    # memory (Omega Memory): only the five answers, only on a yes, forgotten on request
+    "memory.ask": "Should I remember these five answers for next time? Then you won't need to type them again. I keep "
+                  "nothing unless you say yes, and never your name, email or phone.",
+    "memory.no": "Okay, I won't keep them. They stay in this chat only.",
+    "memory.saved": "Done. I'll remember your five answers, and nothing else.",
+    "memory.updated": "I've updated what I remember.",
+    "memory.code.ask": "Type your return code. It's four groups of five letters.",
+    "memory.code.bad": "That code didn't match, or it has run out. Check it and try again, or start fresh.",
+    "memory.code.locked": "Too many tries with codes from this chat. Please wait a while, or start fresh.",
+    "memory.found": "Welcome back. Here's what you asked me to remember. Is it still right?",
+    "memory.found.part": "Welcome back. I have some of your answers, and need the rest first.",
+    "memory.forgot": "Done. I've forgotten {what}. I'll ask for it again next time.",
+    "memory.forgot.none": "I have nothing to forget in this chat. If you have a return code, start a new chat with "
+                          "it, then ask me.",
+    "memory.forgot.all": "Done. I've forgotten everything I kept about you, and your return code no longer works.",
+    "memory.down": "I can't remember things right now, so this chat carries on without that.",
     "change.ask": "Which one?",
     "updated": "Updated: {what} {value}.",
     "stop.after": "Your stop age needs to be after {age}.",
@@ -210,4 +226,4 @@ COPY: dict[str, str] = {
 # Hints inside the text box. Not replies, so examples with digits are fine here.
 PLACEHOLDER = {"age": "Your age, like 29", "stop": "Like 55", "spend": "Like 45k or 1.2 lakh", "save": "Like 15k",
                "saved": "Like 5 lakh", "text": "Type here", "question": "Ask a question",
-               "coach": "A sentence or two is plenty", "mc_money": "Type or tap", "contact": "Type here"}
+               "coach": "A sentence or two is plenty", "code": "Your return code", "mc_money": "Type or tap", "contact": "Type here"}

@@ -286,10 +286,14 @@ def wants(raw: str | None) -> str | None:
     return None
 
 
+# "I spend 70k now": a fact that changed, said as a plain statement (a question is never one).
+CHANGED_NOW = re.compile(r"^\s*(i|we|my|our)\b.*\b(now|these days|nowadays|any ?more)\b", re.IGNORECASE)
+
+
 def read_correction(raw: str | None) -> tuple[str, str] | None:
-    """("spend", text) for "actually I spend 60k". Money fields need an amount, ages need an age."""
+    """("spend", text) for "actually I spend 60k" or "I spend 70k now". Money fields need an amount, ages an age."""
     t = str(raw or "")
-    if not CORRECTION.search(t):
+    if not CORRECTION.search(t) and not (CHANGED_NOW.search(t) and not is_question(t)):
         return None
     for field, rx in FIELDS:
         if not rx.search(t):
@@ -374,3 +378,28 @@ def read_whatif(raw: str | None) -> dict | None:
         elif r is not None:
             out["unsure_amount"] = r.text
     return out
+
+
+# ---------- "forget my savings", "forget me" (memory.py) ----------
+
+FORGET = re.compile(r"\b(forget|delete|erase|remove|wipe|bhool ja\w*)\b", re.IGNORECASE)
+FORGET_ALL = re.compile(r"\b(me|everything|all of it|all my (answers|data|details)|my (data|details|answers)|"
+                        r"whatever you (know|have|remember|kept))\b", re.IGNORECASE)
+FORGET_SLOTS = [
+    ("stop", re.compile(r"\b(stop(ping)? age|stop working|retire\w*|optional|quit)\b", re.IGNORECASE)),
+    ("saved", re.compile(r"\b(savings|saved|so far|corpus|total|jama)\b", re.IGNORECASE)),
+    ("save", re.compile(r"\b(saving|save|sips?|invest\w*|bachat)\b", re.IGNORECASE)),
+    ("spend", re.compile(r"\b(spend\w*|expenses?|kharch\w*|budget)\b", re.IGNORECASE)),
+    ("age", re.compile(r"\b(age|how old|umar)\b", re.IGNORECASE)),
+]
+
+
+def read_forget(raw: str | None) -> str | None:
+    """"all" for "forget me", an answer's field for "forget my savings", else None ("forget it" is not one)."""
+    t = str(raw or "")
+    if len(t) > 120 or not FORGET.search(t):
+        return None
+    for field, rx in FORGET_SLOTS:
+        if rx.search(t):
+            return field
+    return "all" if FORGET_ALL.search(t) else None

@@ -1,0 +1,167 @@
+"""Remembering a person between chats, through the memory service (memory-service/, Omega Memory).
+
+Only the five answers a person confirmed on the read-back card, and only when they said yes to "Should I remember
+this for next time?". Never a name, email or phone. The Python calculators still do all the maths: memory only
+refills the five answers, and the person confirms them again before anything is worked out.
+
+    save(pid, facts)  -> pid       new person when pid is None; an answer that changed replaces the old one
+    code(pid)         -> code, expires_at
+    recall(code, client) -> (pid, facts) | None, or raises TooManyTries
+    forget(pid, slot) / forget_all(pid)
+
+Off when HELLO60_MEMORY_URL or HELLO60_MEMORY_TOKEN is empty. When the service can't be reached, every call raises
+MemoryDown and the chat carries on without memory. Tests swap BACKEND for an in-process fake.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from typing import Any, Protocol
+
+import httpx
+
+from .money import parse_money
+
+SLOTS = ("age", "spend", "save", "saved", "stop")
+CODE = re.compile(r"^[A-HJKMNP-Za-hjkmnp-z]{5}([\s-]?[A-HJKMNP-Za-hjkmnp-z]{5}){3}$")
+SLOT_WORDS = {"age": "your age", "spend": "what your home spends", "save": "what you save each month",
+              "saved": "your savings so far", "stop": "the age you'd like work to be optional"}
+
+
+class MemoryDown(RuntimeError):
+    """The memory service didn't answer, or answered with an error. The chat goes on without memory."""
+
+
+class TooManyTries(RuntimeError):
+    """Too many wrong return codes from this chat, or from everyone, for now."""
+
+
+class Backend(Protocol):
+    def call(self, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...
+
+
+class HttpBackend:
+    def __init__(self, url: str, token: str, timeout: float = 2.5) -> None:
+        self.url, self.token, self.timeout = url.rstrip("/"), token, timeout
+
+    def call(self, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        try:
+            # trust_env=False: the token goes straight to the memory service, never through a proxy from the env.
+            with httpx.Client(timeout=self.timeout, trust_env=False) as c:
+                r = c.post(self.url + path, json=body, headers={"authorization": f"Bearer {self.token}"})
+        except httpx.HTTPError as e:
+            raise MemoryDown(type(e).__name__) from None
+        try:
+            return r.status_code, r.json()
+        except ValueError:
+            raise MemoryDown("not json") from None
+
+
+def _from_env() -> Backend | None:
+    url, token = os.getenv("HELLO60_MEMORY_URL", ""), os.getenv("HELLO60_MEMORY_TOKEN", "")
+    return HttpBackend(url, token) if url and token else None
+
+
+BACKEND: Backend | None = _from_env()
+
+
+def enabled() -> bool:
+    return BACKEND is not None
+
+
+def _call(path: str, body: dict[str, Any], ok: tuple[int, ...] = (200,)) -> tuple[int, dict[str, Any]]:
+    if BACKEND is None:
+        raise MemoryDown("off")
+    status, data = BACKEND.call(path, body)
+    if status not in ok:
+        raise MemoryDown(f"{path} {status}")
+    return status, data
+
+
+def is_code(raw: str | None) -> bool:
+    return bool(raw) and bool(CODE.match(str(raw).strip()))
+
+
+def client_id(session_id: str) -> str:
+    """Which chat a code attempt came from, for the wrong-tries limit; a hash, so the session id stays here."""
+    return hashlib.sha256(f"hello60-chat:{session_id}".encode()).hexdigest()[:32]
+
+
+def facts_from_draft(draft: dict) -> dict[str, dict]:
+    """The confirmed answers, as the memory service takes them: whole rupees and ages, with the period for money."""
+    out: dict[str, dict] = {}
+    for f in ("age", "stop"):
+        if draft.get(f) is not None:
+            out[f] = {"value": int(draft[f])}
+    for f in ("spend", "save", "saved"):
+        if draft.get(f) is None:
+            continue
+        v = {"value": int(parse_money(str(draft[f])).rupees)}
+        if f != "saved":
+            v["period"] = draft.get(f"{f}_period") or "month"
+        out[f] = v
+    return out
+
+
+def draft_from_facts(facts: dict[str, dict]) -> dict:
+    """Remembered answers back into the chat's draft, in the form the read-back reads."""
+    d: dict = {}
+    for f, v in facts.items():
+        if f not in SLOTS or not isinstance(v, dict) or not isinstance(v.get("value"), int):
+            continue
+        d[f] = v["value"] if f in ("age", "stop") else str(v["value"])
+        if f in ("spend", "save"):
+            d[f"{f}_period"] = v.get("period") if v.get("period") in ("month", "year") else "month"
+    return d
+
+
+def save(pid: str | None, facts: dict[str, dict]) -> str:
+    body: dict[str, Any] = {"facts": facts}
+    if pid:
+        body["person_id"] = pid
+    return str(_call("/v1/facts", body)[1]["person_id"])
+
+
+def code(pid: str) -> tuple[str, str]:
+    d = _call("/v1/codes", {"person_id": pid})[1]
+    return str(d["code"]), str(d["expires_at"])
+
+
+def recall(raw_code: str, session_id: str) -> tuple[str, dict] | None:
+    status, d = _call("/v1/recall", {"code": raw_code.strip(), "client": client_id(session_id)}, ok=(200, 404, 429))
+    if status == 429:
+        raise TooManyTries()
+    if status == 404:
+        return None
+    return str(d["person_id"]), dict(d.get("facts") or {})
+
+
+def forget(pid: str, slot: str) -> bool:
+    """True when the answer was there and is now verifiably erased."""
+    d = _call("/v1/forget", {"person_id": pid, "slot": slot})[1]
+    if not d.get("verified"):
+        raise MemoryDown("not verified")
+    return bool(d.get("found"))
+
+
+def forget_all(pid: str) -> int:
+    d = _call("/v1/forget-all", {"person_id": pid})[1]
+    if not d.get("verified"):
+        raise MemoryDown("not verified")
+    return int(d.get("erased", 0))
+
+
+_CODE_ANYWHERE = re.compile(r"(?<![A-Za-z])[A-HJKMNP-Za-hjkmnp-z]{5}(?:[\s-]?[A-HJKMNP-Za-hjkmnp-z]{5}){3}(?![A-Za-z])")
+
+
+def scrub(text: str) -> str:
+    """A return code never goes into the transcript, the reply cache or a log: it opens someone's memory."""
+    return _CODE_ANYWHERE.sub("[return code]", text)
+
+
+def scrub_reply(reply: dict) -> dict:
+    for m in reply.get("messages", []):
+        if m.get("text"):
+            m["text"] = scrub(m["text"])
+    return reply

@@ -51,8 +51,10 @@ hello60/
   tracing.py       Future AGI traceAI
   store.py         repository interface and in-memory store
   pgstore.py       Postgres store
+  memory.py        client for the memory service: remember, return code, update, forget (off when unset)
   app.py           FastAPI routes (attendee, coach, demo personas, explain, host, health and ready)
 evals/             seed cases and runner (fails on any miss)
+memory-service/    TypeScript service on Omega Memory; only hello60/memory.py calls it, with a token
 scripts/           check_docs.py (docs match the code)
 docs/              architecture, API, tasks, evals, demo, privacy, personas, submission
 ```

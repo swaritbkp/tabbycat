@@ -51,6 +51,7 @@ class Session:
     deep: dict = field(default_factory=dict)                  # deeper look: risk answers and result, holdings
     badges: list[str] = field(default_factory=list)           # badges already shown (progress.py)
     plans: dict = field(default_factory=dict)                 # what-if tried, goals, promise, letter (no contact data)
+    memory: dict = field(default_factory=dict)                # Omega Memory: random person id, answers kept (memory.py)
     version: int = 0                                          # optimistic lock; bumped by every save
 
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0 (Dec 29, 2026): Omega Memory (branch feature/omega-memory; brief from Pankaj)
+- memory-service/: a small TypeScript service on `@future-agi/omega-memory` 1.15.3 (pinned). Omega's sealed file
+  store is the store of record; one user-scoped record per answer; verifiable deletion; a token from the Python app.
+- The chat asks once, after the first Sixty, whether to remember the five answers (default no). A yes gives a return
+  code (letters only, stored as a hash, 30 days, wrong tries limited). A new chat with the code reads the answers back
+  for a yes before any calculation, and asks only for answers memory doesn't have.
+- "I spend 70k now" is read as a change; once confirmed it replaces the remembered amount. "Forget my savings"
+  erases that answer; "forget me" erases everything. If the service is down the chat says so and carries on.
+- The code never reaches the transcript, the reply cache or a log. Once a code runs out, an hourly sweep erases
+  that person's answers too.
+
 ## 0.13.1 (Dec 28, 2026): faults found by the 90 held-out questions (docs/FIX_LOG.md)
 - Reading amounts: Hindi numbers up to 99 and quarters ("pachpan hazaar", "paune do lakh"), several amounts added up
   and shown, ranges with a unit on both sides, and a question back when amounts could mean two things.

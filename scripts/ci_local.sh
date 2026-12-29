@@ -7,6 +7,9 @@ if python3 -m mypy --version >/dev/null 2>&1; then echo "== types"; python3 -m m
 echo "== config";      python3 -m hello60.config_check
 echo "== docs";        python3 scripts/check_docs.py
 echo "== phone js";    node --check hello60/static/app.js
+if [ -d memory-service/node_modules ]; then
+  echo "== memory service"; (cd memory-service && npm run -s typecheck && npm test 2>&1 | grep -E "^# (pass|fail)")
+fi
 COV=""; if python3 -c "import pytest_cov" 2>/dev/null; then COV="--cov --cov-report=term:skip-covered"; fi
 echo "== tests";       python3 -m pytest -q $COV
 if [ -n "${TEST_DATABASE_URL:-}" ]; then

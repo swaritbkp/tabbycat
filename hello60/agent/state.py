@@ -10,15 +10,18 @@ from typing import Any
 INTAKE = ("age", "spend", "save", "saved", "stop", "equity")
 
 TRANSITIONS: dict[str, set[str]] = {
-    "intro": {"age"},
-    "age": {"spend", "readback"},
-    "spend": {"save", "unit", "readback"},
-    "save": {"saved", "unit", "readback"},
-    "saved": {"stop", "unit", "readback"},
+    "intro": {"age", "code"},
+    # A returning person (memory.py) is asked only the answers memory doesn't have, so a later one can come next.
+    "code": {*INTAKE, "readback"},
+    "age": {"spend", "readback", *INTAKE},
+    "spend": {"save", "unit", "readback", *INTAKE},
+    "save": {"saved", "unit", "readback", *INTAKE},
+    "saved": {"stop", "unit", "readback", *INTAKE},
     "stop": {"equity", "readback"},
     "equity": {"readback"},
     "unit": {"spend", "save", "saved", "stop", "readback"},
-    "readback": {"change", "coach_offer", *INTAKE},
+    "readback": {"change", "coach_offer", "remember", *INTAKE},
+    "remember": {"coach_offer"},
     "change": {*INTAKE, "readback"},
     "sample": {"coach_offer"},
     "coach_offer": {"coach", "free", "readback"},

@@ -18,11 +18,11 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from .. import calc, coach, deep, llm, market, metrics, progress, service, settings, webhook
+from .. import calc, coach, deep, llm, market, memory, metrics, progress, service, settings, webhook
 from ..guard import looks_like_injection, redact_pii
 from ..obs import event
 from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
@@ -108,7 +108,13 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
     st = s.stage
     if st == "intro":
         return [Chip(id="hello_start", label="Let's start", primary=True),
-                Chip(id="samples", label="Try a sample person", echo=False, client="samples")], \
+                Chip(id="samples", label="Try a sample person", echo=False, client="samples")] + \
+            ([Chip(id="memory_code", label="I have a return code")] if memory.enabled() else []), \
+            Input(placeholder=PLACEHOLDER["text"])
+    if st == "code":
+        return [Chip(id="code_fresh", label="Start fresh")], Input(placeholder=PLACEHOLDER["code"])
+    if st == "remember":
+        return [Chip(id="remember_no", label="No, thanks"), Chip(id="remember_yes", label="Yes, remember")], \
             Input(placeholder=PLACEHOLDER["text"])
     if st in QUESTIONS:
         _, kind = QUESTIONS[st]
@@ -248,6 +254,9 @@ def ask(t: Turn, field: str) -> None:
 def next_field(t: Turn, field: str) -> None:
     if t.s.draft.pop("edit", False):
         return readback(t)
+    if t.s.memory.get("loaded"):                 # back with a return code: only what memory didn't have
+        missing = [f for f in memory.SLOTS if f not in t.s.draft]
+        return ask(t, missing[0]) if missing else readback(t)
     i = state.INTAKE.index(field)
     ask(t, state.INTAKE[i + 1])
 
@@ -379,7 +388,7 @@ def on_equity_text(t: Turn, raw: str) -> None:
 
 # ---------------------------------------------------------------- read-back, Sixty, the talk-back
 
-def readback(t: Turn) -> None:
+def readback(t: Turn, intro: str = "readback.ask") -> None:
     s = t.s
     keep = {f: getattr(s.person, f) for f in SECOND_LOOK_FIELDS} if s.person and s.second_look else None
     out, pending = tools.read_back(s, s.draft)
@@ -396,7 +405,7 @@ def readback(t: Turn) -> None:
         s.draft["edit"] = True
         return ask(t, {"monthly_spend": "spend", "monthly_saving": "save", "savings_so_far": "saved"}[bad.field])
     state.move(s, "readback")
-    t.say("readback.ask")
+    t.say(intro)
     amount = {x.field: (render.exact(x.rupees_monthly, "read_back").shown + " a month") if x.rupees_monthly is not None
               else render.exact(x.rupees, "read_back").shown for x in out}
     eq = dict(EQUITY).get(s.draft.get("equity") or "", "Not sure")
@@ -459,7 +468,121 @@ def confirm(t: Turn) -> None:
         q = t.s.pending_q.pop(0)
         t.say("pending.repeat", q=text(q))
         answer(t, q)
+    if offer_memory(t):
+        return
     offer_coach(t)
+
+
+# ---------------------------------------------------------------- memory (memory.py, Omega Memory)
+
+def offer_memory(t: Turn) -> bool:
+    """After the first Sixty, ask once whether to remember the five answers. True if it asked. For someone already
+    remembered, a confirmed change replaces the old answer instead."""
+    s = t.s
+    if not memory.enabled() or s.sample:
+        return False
+    if s.memory.get("pid"):
+        update_memory(t)
+        return False
+    if s.memory.get("asked"):
+        return False
+    s.memory["asked"] = True
+    state.move(s, "remember")
+    t.say("memory.ask")
+    return True
+
+
+def update_memory(t: Turn) -> None:
+    s = t.s
+    kept, gone = s.memory.setdefault("saved", {}), set(s.memory.get("forgotten", []))
+    changed = {k: v for k, v in memory.facts_from_draft(s.draft).items() if kept.get(k) != v and k not in gone}
+    if not changed:
+        return
+    try:
+        memory.save(s.memory["pid"], changed)
+    except memory.MemoryDown:
+        t.say("memory.down")
+        return
+    kept.update(changed)
+    t.intent = "memory:update"
+    t.say("memory.updated")
+
+
+def on_remember(t: Turn, yes: bool, raw: str = "") -> None:
+    s = t.s
+    if not yes:
+        t.intent = "memory:no"
+        t.say("memory.no")
+        offer_coach(t)
+        if raw and nlu.is_question(raw):
+            answer(t, raw)
+        return
+    facts = memory.facts_from_draft(s.draft)
+    try:
+        pid = memory.save(None, facts)
+        code, until = memory.code(pid)
+    except memory.MemoryDown:
+        t.say("memory.down")
+        return offer_coach(t)
+    s.memory.update(pid=pid, saved=facts)
+    t.intent = "memory:yes"
+    t.say("memory.saved")
+    day = datetime.fromisoformat(until).astimezone(timezone(timedelta(hours=5, minutes=30)))
+    t.out.append(Msg(kind="say", text=f"Your return code is {code}. Type it at the start of a new chat. It works until "
+                                      f"{day.day} {day:%B %Y}. Keep it private, like a PIN.",
+                     origin="tool", tone="yours", key="memory.code", sources=["memory"]))
+    offer_coach(t)
+
+
+def on_code(t: Turn, raw: str) -> None:
+    s = t.s
+    t.intent = "memory:code"
+    if not memory.is_code(raw):
+        t.say("memory.code.bad")
+        return
+    try:
+        hit = memory.recall(raw, s.session_id)
+    except memory.TooManyTries:
+        t.say("memory.code.locked")
+        return
+    except memory.MemoryDown:
+        t.say("memory.down")
+        t.say("intake.intro")
+        return ask(t, "age")
+    if hit is None:
+        t.say("memory.code.bad")
+        return
+    pid, facts = hit
+    found = memory.draft_from_facts(facts)
+    s.draft.update(found)
+    s.memory = {"pid": pid, "saved": memory.facts_from_draft(found), "loaded": True, "asked": True}
+    missing = [f for f in memory.SLOTS if f not in s.draft]
+    if not missing:
+        return readback(t, "memory.found")
+    t.say("memory.found.part")
+    ask(t, missing[0])
+
+
+def on_forget(t: Turn, what: str) -> None:
+    s, pid = t.s, t.s.memory.get("pid")
+    t.intent = f"memory:forget:{what}"
+    if not pid:
+        t.say("memory.forgot.none")
+    else:
+        try:
+            if what == "all":
+                memory.forget_all(pid)
+                s.memory = {"asked": True}
+                t.say("memory.forgot.all")
+            else:
+                memory.forget(pid, what)
+                s.memory.get("saved", {}).pop(what, None)
+                s.memory["forgotten"] = sorted({*s.memory.get("forgotten", []), what})
+                t.say("memory.forgot", what=text(memory.SLOT_WORDS[what], "copy"))
+        except memory.MemoryDown:
+            t.say("memory.down")
+    if s.stage in QUESTIONS:
+        t.say(QUESTIONS[s.stage][0])
 
 
 def offer_coach(t: Turn) -> None:
@@ -1190,6 +1313,8 @@ def on_correction(t: Turn, field: str, raw: str) -> bool:
             d[f"{field}_period"] = r.period or "month"
         shown = render.exact(nlu.rupees(r), "person")
     t.intent = f"correction:{field}"
+    if field in s.memory.get("forgotten", []):
+        s.memory["forgotten"].remove(field)
     t.say("updated", what=text(LABEL[field].lower(), "copy"), value=shown)
     if s.answers_confirmed or s.stage in ("readback", "change", "coach_offer", "coach", "free", "topics"):
         if all(k in d for k in ("age", "spend", "save", "saved", "stop")):
@@ -1229,6 +1354,11 @@ def handle(t: Turn, inp: TurnIn) -> None:
             t.say(QUESTIONS[s.stage][0])
         return
 
+    if raw and not a and memory.enabled() and s.stage != "code":
+        forget = nlu.read_forget(raw)
+        if forget:
+            return on_forget(t, forget)
+
     if raw and not a and s.stage in state.CORRECTABLE:
         fix = nlu.read_correction(raw)
         if fix and on_correction(t, *fix):
@@ -1244,8 +1374,25 @@ def handle(t: Turn, inp: TurnIn) -> None:
                                   f"emailed to you. {settings.rules()['R-DPDP-CONSENT']['text']} Typing your answers "
                                   "means you agree to that."))
             return
+        if a == "memory_code" and memory.enabled():
+            state.move(s, "code")
+            t.say("memory.code.ask")
+            return
+        if raw and memory.enabled() and memory.is_code(raw):
+            state.move(s, "code")
+            return on_code(t, raw)
         t.say("intake.intro")
         return ask(t, "age")
+    if st == "code":
+        if a == "code_fresh":
+            t.say("intake.intro")
+            return ask(t, "age")
+        if raw:
+            return on_code(t, raw)
+        t.say("memory.code.ask")
+        return
+    if st == "remember":
+        return on_remember(t, a == "remember_yes" or bool(raw and nlu.is_yes(raw)), raw)
     if st == "sample":
         sample = s.sample or {}
         show_sixty(t, sample.get("name", "A sample person"))
@@ -1476,12 +1623,12 @@ def receipt(t: Turn, log: dict) -> dict | None:
 def _record(s: Session, inp: TurnIn, before: str, t: Turn, log: dict, ms: int) -> None:
     said = ("[contact form]" if inp.contact else
             f"[tap] {inp.action}{(':' + redact_pii(inp.value)) if inp.value and inp.action != 'share' else ''}"
-            if inp.action else redact_pii((inp.text or "")[:500]))
+            if inp.action else memory.scrub(redact_pii((inp.text or "")[:500])))
     s.transcript.append({
         "turn": s.turn_seq, "at": datetime.now(UTC).isoformat(timespec="seconds"), "from": before, "to": s.stage,
         "in": said, "intent": t.intent, "via": t.via, "tools": [x["name"] for x in log["tools"]],
         "model": log["model"], "policy": t.events, "ms": ms,
-        "out": [{"kind": m.kind, "text": redact_pii(m.text) if m.text else None, "card": m.card, "origin": m.origin,
+        "out": [{"kind": m.kind, "text": memory.scrub(redact_pii(m.text)) if m.text else None, "card": m.card, "origin": m.origin,
                  "key": m.key, "sources": m.sources} for m in t.out]})
     del s.transcript[:-TRANSCRIPT_MAX]
 
@@ -1534,7 +1681,7 @@ def _run(session_id: str, inp: TurnIn) -> TurnOut:
             ms = int(1000 * (time.monotonic() - started))
             _record(s, inp, before, t, log, ms)
             if inp.turn_id:
-                s.seen[inp.turn_id] = out.model_dump(mode="json")
+                s.seen[inp.turn_id] = memory.scrub_reply(out.model_dump(mode="json"))
                 for k in list(s.seen)[:-SEEN_KEEP]:
                     s.seen.pop(k)
             REPO.save(s)
