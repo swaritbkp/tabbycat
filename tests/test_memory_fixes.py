@@ -228,6 +228,13 @@ def test_memory_intent_reads_only_what_the_schema_allows(monkeypatch):
     ("my savings dropped by 2 lakh", "Saved so far", "₹3,00,000", "₹5,00,000"),
     ("I cut my expenses by 5k", "You spend", "₹55,000 a month", "₹60,000 a month"),
     ("I raised my SIP by 5k", "You save", "₹25,000 a month", "₹20,000 a month"),
+    # Pankaj, Dec 29: when they say both how much and what it is now, the new amount they state wins.
+    ("my expenses went up by 10k to 70k", "You spend", "₹70,000 a month", "₹60,000 a month"),
+    ("my expenses went up to 70k by 10k", "You spend", "₹70,000 a month", "₹60,000 a month"),
+    ("my expenses went up by 15k to 70k", "You spend", "₹70,000 a month", "₹60,000 a month"),
+    ("my savings dropped by 2 lakh to 3 lakh", "Saved so far", "₹3,00,000", "₹5,00,000"),
+    ("I raised my SIP by 5k to 25k", "You save", "₹25,000 a month", "₹20,000 a month"),
+    ("my expenses went up by 10k due to rent", "You spend", "₹70,000 a month", "₹60,000 a month"),
 ])
 def test_by_changes_by_that_much_and_shows_old_and_new(monkeypatch, text, row, value, was):
     monkeypatch.setattr(memory, "BACKEND", None)
