@@ -230,12 +230,11 @@ COPY: dict[str, str] = {
     "book.slots": "Here are {first}'s free times. {first} reads your answers before you talk, so the call starts "
                   "where you are.",
     "book.mode": "Phone, video or in person?",
-    "book.contact": "Last step: your name and email, so {first} can reach you. They go only to {first}, not into "
-                    "this chat.",
+    "book.contact": "Last step: your name and email for the confirmation. They go only to {first}, not into this chat.",
     "email.intro": "Fine. {first} will check your numbers and email them to you. No call needed.",
     "contact.hint": "Please use the short form above. Your name and email go only to {first}.",
     "book.taken": "That time was just taken. Here are the times still free.",
-    "book.done": "Your meeting is booked. Add it to your calendar. Nothing changes unless you decide it should.",
+    "book.done": "Your meeting is booked. Add it to your calendar.",
     "email.done": "Done. {first} will check your numbers and email them to you.",
     "slot.hint": "Pick a time from the card above, or tap an option below.",
     "contact.bad": "That form didn't go through: {why}",

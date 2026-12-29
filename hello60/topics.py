@@ -115,8 +115,8 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
         yours = AnswerPart(text=(f"In today's rupees, your wealth at 60 may be {words_inr(a['low'])} to {words_inr(a['high'])} "
                                  f"as now, or {words_inr(b['low'])} to {words_inr(b['high'])} if you raise your saving "
                                  f"10% each year. " + (
-                                     "That alone doesn't make stopping before 75 work, but it does raise your wealth "
-                                     "at 60." if fe is None else f"You could stop {_between(fe, fl)}.")),
+                                     "That alone doesn't bring stopping work before 75, though it does raise your "
+                                     "wealth at 60 to that higher range." if fe is None else f"You could stop {_between(fe, fl)}.")),
                            cites=["SIXTY_A", "SIXTY_B", "FREEDOM"])
     elif topic == "emergency_fund":
         i = calc.idle_cash(p)

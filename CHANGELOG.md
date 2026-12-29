@@ -2,7 +2,7 @@
 
 ## 0.14.2 (Dec 29, 2026): six fixes from Pankaj's live phone test (branch fix/live-phone-test)
 - Privacy: calendar files (meeting, promise, check-up, and the email attachment) no longer carry the session id,
-  which opens the chat's answers and its delete. Each event's id is a one-way hash, the same for the same booking.
+  which opens the chat's answers and its delete. Each event's id is a keyed hash (HMAC with a server secret), the same for the same booking.
 - Privacy: a return code never reaches the AI model. A message with a code is never sorted by the model, and every
   model call scrubs codes as a second guard (Future AGI eval inputs too). A code typed in a running chat is no
   longer a yes: the chat says to open a new chat and type it there.
@@ -12,7 +12,7 @@
 - "After 75" is said once: a promise or step-up that still leaves work optional only after 75 says so, and what
   it does raise (the money at sixty). No more "between after 75 and after 75" or "at after 75".
 - A booking no longer promises a confirmation email (none is sent at booking): "Your meeting is booked. Add it to
-  your calendar."
+  your calendar." (exact wording from the brief)
 
 ## 0.14.1 (Dec 29, 2026): one fix
 - "My expenses went up by 10k to 70k" now reads ₹70,000, the amount it is now, not ₹1,00,000. When a message

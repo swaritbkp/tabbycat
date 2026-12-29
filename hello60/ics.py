@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import os
 from datetime import UTC, datetime, timedelta, timezone
 
 
@@ -11,9 +13,11 @@ def _esc(s: str) -> str:
 
 def event_uid(session_id: str, kind: str) -> str:
     """A stable id for one calendar event that never shows the session id: that id opens the chat's answers and its
-    delete, and a calendar file is forwarded and shared. The session id is random (96 bits), so this one-way hash
-    can't be turned back into it, and it stays the same for the same booking, so calendar updates still match."""
-    return hashlib.sha256(f"hello60-calendar|{kind}|{session_id}".encode()).hexdigest()[:32]
+    delete, and a calendar file is forwarded and shared. A keyed hash (HMAC-SHA256 with the host token, a server
+    secret) can't be turned back into the id or worked out without the key, and it stays the same for the same
+    booking, so calendar updates still match."""
+    key = os.getenv("HELLO60_HOST_TOKEN") or "hello60-calendar"      # local runs without a token still get a hash
+    return hmac.new(key.encode(), f"{kind}|{session_id}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def _utc(dt: datetime) -> str:

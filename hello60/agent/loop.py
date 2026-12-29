@@ -1626,9 +1626,9 @@ def handle(t: Turn, inp: TurnIn) -> None:
                 return on_code(t, inp.value)
             t.say("memory.code.ask")
             return
-        if raw and memory.enabled() and memory.find_code(raw):
+        if raw and memory.enabled() and memory.is_code(raw):
             state.move(s, "code")
-            return on_code(t, memory.find_code(raw))
+            return on_code(t, raw)
         t.say("intake.intro")
         return ask(t, "age")
     if st == "code":
@@ -1789,7 +1789,7 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if st == "promise_size":
             if a == "promise_size":
                 return promise_size(t, inp.value)
-            pick = nlu.read_years(raw)                  # a small whole number, like "5" or "5%"
+            pick = nlu.read_age(raw)
             return promise_size(t, str(pick / 100) if pick else None)
         return promise_month(t, inp.value if a == "promise_month" else raw)
     # free and topics
