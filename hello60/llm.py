@@ -229,6 +229,17 @@ class ReadOut(BaseModel):
     confidence: float = Field(ge=0, le=1)
 
 
+class MemoryIntent(BaseModel):
+    """What memory_intent may return. Only an intent and which answers: never a number (amounts come from the rules)."""
+    intent: str = Field(pattern="^(forget|change|recall|none)$")
+    fields: list[str] = Field(default_factory=list, max_length=6)
+    all: bool = False
+    confidence: float = Field(default=1.0, ge=0, le=1)
+
+
+MEMORY_FIELDS = ("age", "spend", "save", "saved", "stop", "equity")
+
+
 class RouteOut(BaseModel):
     intent: str = Field(pattern="^(question|book|check|thanks|other)$")
     confidence: float = Field(ge=0, le=1)
@@ -249,6 +260,17 @@ def read_reply(reply: str, expect: str) -> str | None:
     if out is None or out.value is None or out.confidence < 0.7:
         return None
     return out.value
+
+
+@tool("memory_intent", "Sort a message about what Hello60 remembers: forget, change, recall or none (no numbers)")
+def memory_intent(message: str) -> MemoryIntent | None:
+    p = prompt("memory_intent")
+    out = _json_out(_chat(p.text, f"<message>{message.replace('<', ' ')[:400]}</message>", 60, p,
+                          _schema(MemoryIntent)), MemoryIntent)
+    if out is None or out.confidence < 0.8:
+        return None
+    assert isinstance(out, MemoryIntent)
+    return out.model_copy(update={"fields": [f for f in dict.fromkeys(out.fields) if f in MEMORY_FIELDS]})
 
 
 @tool("route_message", "Sort a free message: question, book, check, thanks or other")

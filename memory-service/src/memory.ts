@@ -110,8 +110,10 @@ export class PersonMemory {
     const kept = r.metadata?.facts;
     if (typeof kept !== "object" || kept === null || Array.isArray(kept)) return out;
     for (const [slot, f] of Object.entries(kept)) {
-      if (!isSlot(slot) || typeof f !== "object" || f === null || Array.isArray(f) || typeof f.value !== "number") continue;
-      out[slot] = f.period === "month" || f.period === "year" ? { value: f.value, period: f.period } : { value: f.value };
+      if (!isSlot(slot) || typeof f !== "object" || f === null || Array.isArray(f)) continue;
+      if (slot === "equity" ? typeof f.value !== "string" : typeof f.value !== "number") continue;
+      const value = f.value as number | string;
+      out[slot] = f.period === "month" || f.period === "year" ? { value, period: f.period } : { value };
     }
     return out;
   }

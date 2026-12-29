@@ -6,12 +6,13 @@
  *   MEMORY_DIR             where the sealed store lives; mount a volume here so it survives a restart (default ./data)
  *   MEMORY_CODE_TTL_DAYS   how long a return code works (default 30)
  *   MEMORY_NEW_PEOPLE_PER_MINUTE  ceiling on new people a minute (default 120)
- *   PORT, HOST             default 8787 on 0.0.0.0
+ *   PORT, HOST             default 8787 on :: (IPv6 and IPv4)
  */
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { FileMemoryStore } from "@future-agi/omega-memory";
 import { PersonMemory } from "./memory.ts";
+import { cachedProbe, probeStore } from "./health.ts";
 import { NewPeople, WrongTries, createMemoryServer } from "./server.ts";
 
 function fail(why: string): never {
@@ -40,6 +41,7 @@ const server = createMemoryServer(mem, {
   token,
   tries: new WrongTries({ perClient: 5, windowMs: 15 * 60_000, globalPerMinute: 60 }),
   newPeople: new NewPeople(Number(process.env.MEMORY_NEW_PEOPLE_PER_MINUTE ?? "120")),
+  health: cachedProbe(() => probeStore(dir, key)),
 });
 // Answers whose return code has run out are erased on start and every hour.
 const sweep = () => mem.sweep().then((n) => n && console.log(JSON.stringify({ event: "memory_swept", records: n })),
@@ -47,5 +49,6 @@ const sweep = () => mem.sweep().then((n) => n && console.log(JSON.stringify({ ev
 void sweep();
 setInterval(sweep, 3600_000).unref();
 const port = Number(process.env.PORT ?? "8787");
-server.listen(port, process.env.HOST ?? "0.0.0.0", () => console.log(JSON.stringify({ event: "memory_ready", port })));
+// "::" answers on IPv6 and IPv4 (Railway's private network is IPv6).
+server.listen(port, process.env.HOST ?? "::", () => console.log(JSON.stringify({ event: "memory_ready", port })));
 for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => server.close(() => process.exit(0)));

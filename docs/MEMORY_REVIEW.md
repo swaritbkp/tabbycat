@@ -13,7 +13,7 @@ disqualify, so every path below runs through the real reader, the calculators an
 | Forgets something | Two phrasings | 13 phrasings for one answer, 6 for everything; checked gone in the next chat |
 | Shows what it remembers | No | "What do you remember about me?" reads Omega Memory itself, not the chat's copy |
 | Gets more useful over time | Refills five answers | "Since last time: home spend ₹90,000 a month (was ₹60,000 a month). Work could become optional at 74 or later now; last time it was at 69 or later", from the calculators |
-| Proof | 18 chat tests | 50 memory evals, 50 of 50 on the real service; a phone walk-through in a browser; 23 service tests |
+| Proof | 18 chat tests | 67 memory evals, 67 of 67 on the real service; a phone walk-through in a browser; 26 service tests |
 | Security | Token, hashed codes, sealed store | Plus a code index, a cap on new people, erasure receipts with no content, the code kept out of every log, trace and transcript |
 | Observability | None for memory | A Future AGI span per memory step, Prometheus counts and latency on both sides, /ready says when memory is down |
 | Scale | Not measured; five records per person | Measured; one record per person (saves 3 to 8 times faster) and a code index (recall in milliseconds) |
@@ -28,8 +28,8 @@ disqualify, so every path below runs through the real reader, the calculators an
 
 ## Measured
 
-- **Memory evals:** 50 of 50 on Omega Memory (`python3 -m evals.run_memory`): change 19, forget 16, recall 4,
-  remember 4, coming back 5, not-a-command 2.
+- **Memory evals:** 67 of 67 on Omega Memory (`python3 -m evals.run_memory`), including Pankaj's nine questions
+  that must not erase anything.
 - **Scale, one service on a sealed file store** (`node memory-service/bench/bench.ts 2000`):
 
 | People kept | Save | Return code | Recall by code | Change one answer | Forget one answer |
@@ -40,6 +40,16 @@ disqualify, so every path below runs through the real reader, the calculators an
   Times are medians. A change or a forget costs most, because Omega's verifiable delete also scrubs the old value
   from the store's own log. That is the price of a forget that is checked. It's fine for events of a few thousand
   people. Past that, the next step is one of Omega's database backends behind the same `MemoryStore` seam.
+
+## Pankaj's seven fixes (Dec 29, after his own testing)
+
+His testing found what the self-written evals didn't, which is the point of held-out tests. All seven are fixed on
+the branch, each with a test written first: questions that only mention "stop", "clear" or "keep" no longer erase
+anything, and every forget is asked first; the model sorts forget, change and recall when it's on; "by 10k" is a
+difference and one item's cost isn't the home's spend; the shares answer is the sixth remembered answer, so the
+freedom age is the same when someone comes back; "forget me" clears this chat's answers too; the service's health
+check makes a real write; and a right code gets past the overall wrong-code limit. Memory evals are now 67 cases,
+67 of 67 on the real service, including his nine questions as cases that must not erase anything.
 
 ## Still open, and why
 

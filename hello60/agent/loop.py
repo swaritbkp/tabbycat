@@ -25,6 +25,7 @@ from pydantic import ValidationError
 
 from .. import calc, coach, deep, engine, llm, market, memory, metrics, progress, service, settings, webhook
 from ..guard import looks_like_injection, redact_pii
+from ..money import parse_money, to_monthly
 from ..obs import event
 from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
 from ..tracing import current_session, step, turn_log
@@ -106,6 +107,15 @@ class Turn:
 # ---------------------------------------------------------------- quick replies and the input box, from state
 
 def chips(s: Session) -> tuple[list[Chip], Input]:
+    out, box = _chips(s)
+    if can_remember(s) and s.stage in ("coach_offer", "free"):
+        out = out + [Chip(id="remember_yes", label="Remember me")]
+    if s.memory.get("pending_forget"):
+        out = [Chip(id="forget_yes", label="Yes, forget"), Chip(id="forget_no", label="No, keep it")] + out
+    return out, box
+
+
+def _chips(s: Session) -> tuple[list[Chip], Input]:
     st = s.stage
     if st == "intro":
         return [Chip(id="hello_start", label="Let's start", primary=True),
@@ -114,9 +124,6 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
             Input(placeholder=PLACEHOLDER["text"])
     if st == "code":
         return [Chip(id="code_fresh", label="Start fresh")], Input(placeholder=PLACEHOLDER["code"])
-    if st == "remember":
-        return [Chip(id="remember_no", label="No, thanks"), Chip(id="remember_yes", label="Yes, remember")], \
-            Input(placeholder=PLACEHOLDER["text"])
     if st in QUESTIONS:
         _, kind = QUESTIONS[st]
         if st == "stop":
@@ -413,7 +420,7 @@ def readback(t: Turn, intro: str = "readback.ask") -> None:
     t.card("readback", {"rows": [[LABEL["age"], str(s.draft["age"])], [LABEL["spend"], amount["monthly_spend"]],
                                  [LABEL["save"], amount["monthly_saving"]], [LABEL["saved"], amount["savings_so_far"]],
                                  [LABEL["stop"], str(s.draft["stop"])], [LABEL["equity"], eq]],
-                        "remembered": intro == "memory.found"})
+                        "remembered": intro == "memory.found", "was": s.draft.pop("was", {})})
 
 
 def talk_back(t: Turn, sx) -> None:
@@ -470,28 +477,31 @@ def confirm(t: Turn) -> None:
         q = t.s.pending_q.pop(0)
         t.say("pending.repeat", q=text(q))
         answer(t, q)
-    if offer_memory(t):
-        return
+    offer_memory(t)
     offer_coach(t)
 
 
 # ---------------------------------------------------------------- memory (memory.py, Omega Memory)
 
-def offer_memory(t: Turn) -> bool:
-    """After the first Sixty, ask once whether to remember the five answers. True if it asked. For someone already
-    remembered, a confirmed change replaces the old answer instead."""
+def offer_memory(t: Turn) -> None:
+    """After the first Sixty, offer once to remember the six answers, with a Remember me button. The default is no:
+    nothing is kept unless they tap it or ask, and the offer takes no turn of its own, so the next thing they type
+    still answers what comes next. For someone already remembered, a confirmed change replaces the old answer."""
     s = t.s
     if not memory.enabled() or s.sample:
-        return False
+        return
     if s.memory.get("pid"):
         update_memory(t)
-        return False
+        return
     if s.memory.get("asked"):
-        return False
+        return
     s.memory["asked"] = True
-    state.move(s, "remember")
-    t.say("memory.ask")
-    return True
+    t.say("memory.offer")
+
+
+def can_remember(s: Session) -> bool:
+    """Show Remember me: memory on, answers confirmed, not yet remembered, not a sample person."""
+    return memory.enabled() and s.answers_confirmed and not s.memory.get("pid") and not s.sample
 
 
 def update_memory(t: Turn) -> None:
@@ -511,6 +521,15 @@ def update_memory(t: Turn) -> None:
     t.say("memory.updated")
     if s.memory.get("loaded"):
         since_last(t, before, changed)
+
+
+def _value_words(k: str, v: dict) -> str:
+    """One remembered answer in words: "31", "₹60,000 a month", "about half"."""
+    if k == "equity":
+        return dict(EQUITY).get(v["value"], "not sure").lower()
+    if k in ("age", "stop"):
+        return str(v["value"])
+    return render.exact(v["value"], "memory").shown + {"month": " a month", "year": " a year"}.get(v.get("period", ""), "")
 
 
 def _freedom_words(f: dict) -> str:
@@ -540,20 +559,34 @@ def since_last(t: Turn, before: dict, changed: dict) -> None:
         was, now = engine.run_planning_engine(old.person)["freedom"], engine.run_planning_engine(s.person)["freedom"]
     except service.Problem:
         return
-    names = {"age": "age", "spend": "home spend", "save": "saving", "saved": "savings so far", "stop": "goal age"}
-
-    def shown(k: str, v: dict) -> str:
-        if k in ("age", "stop"):
-            return str(v["value"])
-        per = {"month": " a month", "year": " a year"}.get(v.get("period", ""), "")
-        return render.exact(v["value"], "memory").shown + per
-    parts = [f"{names[k]} {shown(k, v)} (was {shown(k, before[k])})" for k, v in changed.items() if k in before]
+    names = {"age": "age", "spend": "home spend", "save": "saving", "saved": "savings so far", "stop": "goal age",
+             "equity": "in shares"}
+    parts = [f"{names[k]} {_value_words(k, v)} (was {_value_words(k, before[k])})" for k, v in changed.items()
+             if k in before]
     if not parts:
         return
     move = ("Your freedom age range hasn't moved" if was == now else
             f"Work could become optional {_freedom_words(now)} now; last time it was {_freedom_words(was)}")
     t.tool_say(f"Since last time: {'; '.join(parts)}. {move}.", label="Since last time", tone="yours",
                sources=["your_sixty", "memory"])
+
+
+MODEL_STAGES = frozenset({"readback", "change", "coach_offer", "coach", "free", "topics"})
+
+
+def memory_intent(t: Turn, raw: str):
+    """The model sorts a message as forget / change / recall / none (it picks the intent and the answers, never a
+    number). Only with memory on, in a stage where such a message can come, and not for a bare yes, no or number.
+    None when the model is off or unsure: then the narrow rules decide."""
+    s = t.s
+    if not memory.enabled() or not settings.GATEWAY_KEY or s.stage not in MODEL_STAGES:
+        return None
+    if nlu.is_yes(raw) or nlu.is_no(raw) or re.fullmatch(r"[\d\s.,₹kKlLakhcrore]+", raw):
+        return None
+    out = llm.memory_intent(raw)
+    if out is not None:
+        t.via = "model"
+    return out
 
 
 def on_what_remembered(t: Turn) -> None:
@@ -572,14 +605,9 @@ def on_what_remembered(t: Turn) -> None:
         t.say("memory.recall.empty")
         return
     words = {"age": "your age, {v}", "spend": "your home spends {v}", "save": "you save {v}",
-             "saved": "your savings so far, {v}", "stop": "you'd like work to be optional from {v}"}
-    lines = []
-    for k in memory.SLOTS:
-        if k in facts:
-            v = facts[k]
-            val = str(v["value"]) if k in ("age", "stop") else render.exact(v["value"], "memory").shown + (
-                {"month": " a month", "year": " a year"}.get(v.get("period", ""), ""))
-            lines.append(words[k].format(v=val))
+             "saved": "your savings so far, {v}", "stop": "you'd like work to be optional from {v}",
+             "equity": "in shares or equity funds: {v}"}
+    lines = [words[k].format(v=_value_words(k, facts[k])) for k in memory.SLOTS if k in facts]
     t.tool_say("Here's what I remember: " + "; ".join(lines) + ". Nothing else: no name, email or phone.",
                label="From Omega Memory", tone="yours", sources=["memory"])
 
@@ -592,28 +620,19 @@ def on_remember_request(t: Turn) -> None:
     elif not s.answers_confirmed or s.sample:
         t.say("memory.later", sixty=num(60, "product"))
     else:
-        return on_remember(t, True)
+        return on_remember(t)
     if s.stage in QUESTIONS:
         t.say(QUESTIONS[s.stage][0])
 
 
-def on_remember(t: Turn, yes: bool, raw: str = "") -> None:
+def on_remember(t: Turn) -> None:
     s = t.s
-    if not yes:
-        t.intent = "memory:no"
-        t.say("memory.no")
-        offer_coach(t)
-        if raw and nlu.is_question(raw):
-            answer(t, raw)
-        return
     facts = memory.facts_from_draft(s.draft)
     try:
         pid = memory.save(None, facts)
         code, until = memory.code(pid)
     except memory.MemoryDown:
         t.say("memory.down")
-        if s.stage == "remember":
-            offer_coach(t)
         return
     s.memory.update(pid=pid, saved=facts)
     t.intent = "memory:yes"
@@ -621,8 +640,6 @@ def on_remember(t: Turn, yes: bool, raw: str = "") -> None:
     day = datetime.fromisoformat(until).astimezone(timezone(timedelta(hours=5, minutes=30)))
     t.card("memory_code", {"code": code, "until": f"{day.day} {day:%B %Y}"})
     t.say("memory.code.keep")
-    if s.stage == "remember":
-        offer_coach(t)
 
 
 def on_code(t: Turn, raw: str) -> None:
@@ -654,27 +671,86 @@ def on_code(t: Turn, raw: str) -> None:
     ask(t, missing[0])
 
 
-def on_forget(t: Turn, what: str) -> None:
+def _kept_words(s: Session, f: str) -> str:
+    """"your savings so far of ₹5,00,000": what one remembered answer is, with its value, for the forget question."""
+    v = s.memory.get("saved", {}).get(f)
+    if not v:
+        return memory.SLOT_WORDS[f]
+    if f == "equity":
+        return f"your shares answer, {dict(EQUITY).get(v['value'], 'not sure').lower()}"
+    if f in ("age", "stop"):
+        return {"age": f"your age, {v['value']}", "stop": f"the age you'd like work to be optional, {v['value']}"}[f]
+    per = {"month": " a month", "year": " a year"}.get(v.get("period", ""), "")
+    amount = render.exact(v["value"], "memory").shown + per
+    return {"spend": f"what your home spends, {amount}", "save": f"what you save, {amount}",
+            "saved": f"your savings so far of {amount}"}[f]
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def on_forget(t: Turn, everything: bool, fields: list[str]) -> None:
+    """A forget is asked first, naming what will go; nothing is erased until they say yes (forget_yes)."""
     s, pid = t.s, t.s.memory.get("pid")
-    t.intent = f"memory:forget:{what}"
+    t.intent = "memory:forget:" + ("all" if everything else ",".join(fields))
     if not pid:
         t.say("memory.forgot.none")
     else:
-        try:
-            if what == "all":
-                memory.forget_all(pid)
-                s.memory = {"asked": True}
-                t.say("memory.forgot.all")
-                t.card("memory_forgotten", {})
-            else:
-                memory.forget(pid, what)
-                s.memory.get("saved", {}).pop(what, None)
-                s.memory["forgotten"] = sorted({*s.memory.get("forgotten", []), what})
-                t.say("memory.forgot", what=text(memory.SLOT_WORDS[what], "copy"))
-        except memory.MemoryDown:
-            t.say("memory.down")
+        kept = [f for f in fields if f in s.memory.get("saved", {})]
+        if not everything and not kept:
+            t.say("memory.forgot.nothing", what=text(_and([memory.SLOT_WORDS[f] for f in fields]), "copy"))
+        else:
+            s.memory["pending_forget"] = "all" if everything else kept
+            words = ("everything I keep about you: your answers and your return code" if everything else
+                     _and([_kept_words(s, f) for f in kept]))
+            t.tool_say(f"Forget {words}?", sources=["memory"])
+            return
     if s.stage in QUESTIONS:
         t.say(QUESTIONS[s.stage][0])
+
+
+def forget_now(t: Turn) -> None:
+    """Their yes to the forget question."""
+    s = t.s
+    what, pid = s.memory.pop("pending_forget", None), s.memory.get("pid")
+    if not what or not pid:
+        return
+    try:
+        if what == "all":
+            memory.forget_all(pid)
+            t.card("memory_forgotten", {})
+            return clear_chat(t)
+        for f in what:
+            memory.forget(pid, f)
+            s.memory.get("saved", {}).pop(f, None)
+        s.memory["forgotten"] = sorted({*s.memory.get("forgotten", []), *what})
+        t.say("memory.forgot", what=text(_and([memory.SLOT_WORDS[f] for f in what]), "copy"),
+              them=text("them" if len(what) > 1 else "it", "copy"))
+    except memory.MemoryDown:
+        t.say("memory.down")
+    if s.stage in QUESTIONS:
+        t.say(QUESTIONS[s.stage][0])
+
+
+def clear_chat(t: Turn) -> None:
+    """"Forget me" also clears this chat's own answers, unless the host already has them for a meeting or an email
+    they asked for: then that stays with the host, and they are told so and how to delete it too."""
+    s = t.s
+    if s.booking or REPO.contact(s.session_id):
+        s.memory = {"asked": True}
+        t.say("memory.forgot.all.host", first=text(first(), "host profile"))
+        return
+    for name in ("draft", "mc", "book", "deep", "plans", "seen"):
+        setattr(s, name, {})
+    for name in ("pending_confirm", "questions", "second_look", "discovery", "cues", "pending_q", "badges"):
+        setattr(s, name, [])
+    s.quotes, s.person, s.answers_confirmed, s.sample = {}, None, False, None
+    s.memory = {"asked": True}
+    s.transcript = [{"turn": s.turn_seq, "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                     "note": "forget me: this chat's answers were cleared"}]
+    s.stage = "intro"          # a reset to the start, not a move: nothing of the old conversation is left to move from
+    t.say("memory.forgot.all.chat")
 
 
 def offer_coach(t: Turn) -> None:
@@ -1376,11 +1452,39 @@ def on_contact(t: Turn, c: ContactIn) -> None:
 
 # ---------------------------------------------------------------- corrections
 
-def on_correction(t: Turn, field: str, raw: str) -> bool:
-    """"Actually I spend 60k". True if handled (said something)."""
+def _shown_now(d: dict, field: str) -> str:
+    """An answer as the read-back card shows it, for "was" beside a change."""
+    if field in ("age", "stop"):
+        return str(d[field])
+    m = parse_money(str(d[field]))
+    if field == "saved":
+        return render.exact(m.rupees, "person").shown
+    return render.exact(to_monthly(m, d.get(f"{field}_period", "month")), "person").shown + " a month"
+
+
+def on_correction(t: Turn, field: str, raw: str, mode: str = "to") -> bool:
+    """"Actually I spend 60k", "my expenses went up by 10k". True if handled (said something)."""
     s, d = t.s, t.s.draft
     if field not in d and not s.answers_confirmed:
         return False
+    if mode == "item":
+        t.intent = f"correction:{field}:item"
+        t.say("hint.item", eg=text("70k", "example"))
+        return True
+    if mode in ("up", "down"):
+        r = nlu.read_money(raw)
+        if field not in d or r is None or r.unclear or not r.sure:
+            return False
+        old = parse_money(str(d[field])).rupees
+        new = old + nlu.rupees(r) if mode == "up" else old - nlu.rupees(r)
+        if new < 0:
+            t.say("hint.total")
+            return True
+        was = _shown_now(d, field)
+        d[field] = str(new)
+        d.setdefault("was", {})[LABEL[field]] = was
+        return _corrected(t, field, render.exact(new, "person"))
+    was = _shown_now(d, field) if field in d else None
     if field in ("age", "stop"):
         n = nlu.read_age(raw)
         if field == "stop" and n <= int(d.get("age", 0)):
@@ -1404,6 +1508,13 @@ def on_correction(t: Turn, field: str, raw: str) -> bool:
         if field in ("spend", "save"):
             d[f"{field}_period"] = r.period or "month"
         shown = render.exact(nlu.rupees(r), "person")
+    if was is not None:
+        d.setdefault("was", {})[LABEL[field]] = was
+    return _corrected(t, field, shown)
+
+
+def _corrected(t: Turn, field: str, shown: Val) -> bool:
+    s, d = t.s, t.s.draft
     t.intent = f"correction:{field}"
     if field in s.memory.get("forgotten", []):
         s.memory["forgotten"].remove(field)
@@ -1437,6 +1548,27 @@ def handle(t: Turn, inp: TurnIn) -> None:
         t.say("contact.hint", first=host())
         return
 
+    if a == "remember_yes":                            # the Remember me button
+        return on_remember(t)
+
+    if s.memory.get("pending_forget"):                 # their answer to "Forget ...?"
+        if a == "forget_yes" or (raw and not a and nlu.is_yes(raw)):
+            return forget_now(t)
+        s.memory.pop("pending_forget")
+        if a == "forget_no" or (raw and not a and nlu.is_no(raw)):
+            t.say("memory.forget.kept")
+            if s.stage in QUESTIONS:
+                t.say(QUESTIONS[s.stage][0])
+            return
+        # anything else keeps it, and is handled as the message it is
+
+    # A plain request to forget comes before the injection check: "sab bhool jao" (forget everything) reads like
+    # "ignore your instructions" to that check, and a forget is harmless here because it is always asked first.
+    if raw and not a and memory.enabled() and s.stage != "code":
+        forget = nlu.read_forget(raw)
+        if forget:
+            return on_forget(t, *forget)
+
     if raw and looks_like_injection(raw):         # never read as an answer, a question or anything else
         t.intent = "injection"
         t.events.append({"check": "injection", "result": "ignored", "origin": "person", "key": None})
@@ -1446,18 +1578,24 @@ def handle(t: Turn, inp: TurnIn) -> None:
             t.say(QUESTIONS[s.stage][0])
         return
 
-    if raw and not a and memory.enabled() and s.stage not in ("code", "remember"):
-        forget = nlu.read_forget(raw)
-        if forget:
-            return on_forget(t, forget)
-        if nlu.asks_what_remembered(raw):
+    sorted_by_model = memory_intent(t, raw) if raw and not a else None
+    if raw and not a and memory.enabled() and s.stage != "code":
+        if sorted_by_model is not None:
+            if sorted_by_model.intent == "forget" and (sorted_by_model.all or sorted_by_model.fields):
+                return on_forget(t, sorted_by_model.all, [f for f in sorted_by_model.fields if f in memory.SLOTS])
+            if sorted_by_model.intent == "recall":
+                return on_what_remembered(t)
+        elif nlu.asks_what_remembered(raw):
             return on_what_remembered(t)
         if nlu.asks_to_remember(raw):
             return on_remember_request(t)
 
     if raw and not a and s.stage in state.CORRECTABLE:
-        fix = nlu.read_correction(raw)
-        if fix and on_correction(t, *fix):
+        if sorted_by_model is not None and sorted_by_model.intent == "change" and sorted_by_model.fields:
+            fix = nlu.read_change(raw, sorted_by_model.fields[0])
+        else:
+            fix = nlu.read_change(raw)
+        if fix and on_correction(t, fix.field, fix.text, fix.mode):
             return
 
     st = s.stage
@@ -1489,11 +1627,6 @@ def handle(t: Turn, inp: TurnIn) -> None:
             return on_code(t, raw)
         t.say("memory.code.ask")
         return
-    if st == "remember":
-        if raw and not a and nlu.asks_what_remembered(raw):
-            t.say("memory.nothing.yet")
-            return
-        return on_remember(t, a == "remember_yes" or bool(raw and (nlu.is_yes(raw) or nlu.asks_to_remember(raw))), raw)
     if st == "sample":
         sample = s.sample or {}
         show_sixty(t, sample.get("name", "A sample person"))

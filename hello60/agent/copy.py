@@ -54,30 +54,36 @@ COPY: dict[str, str] = {
     "readback.ask": "Here's what I heard. Is this right?",
     "readback.later": "I'll answer that right after your Sixty. Is the summary above right?",
     "readback.hint": "Tap That's right, or Change something.",
-    # memory (Omega Memory): only the five answers, only on a yes, forgotten on request
-    "memory.ask": "Should I remember these five answers for next time? Then you won't need to type them again. I keep "
-                  "nothing unless you say yes, and never your name, email or phone.",
-    "memory.no": "Okay, I won't keep them. They stay in this chat only.",
-    "memory.saved": "Done. I'll remember your five answers, and nothing else.",
+    # memory (Omega Memory): only the six answers, only on a yes, forgotten on request
+    "memory.offer": "One more thing: I can remember these six answers for next time, so you won't need to type them "
+                    "again. I keep nothing unless you tap Remember me, and never your name, email or phone.",
+    "memory.saved": "Done. I'll remember your six answers, and nothing else.",
     "memory.updated": "I've updated what I remember.",
     "memory.code.ask": "Type your return code. It's four groups of five letters.",
     "memory.code.bad": "That code didn't match, or it has run out. Check it and try again, or start fresh.",
     "memory.code.locked": "Too many tries with codes from this chat. Please wait a while, or start fresh.",
     "memory.found": "Welcome back. Here's what you asked me to remember. Is it still right?",
     "memory.found.part": "Welcome back. I have some of your answers, and need the rest first.",
-    "memory.forgot": "Done. I've forgotten {what}. I'll ask for it again next time.",
+    "memory.forgot": "Done. I've forgotten {what}. I'll ask for {them} again next time.",
     "memory.forgot.none": "I have nothing to forget in this chat. If you have a return code, start a new chat with "
                           "it, then ask me.",
     "memory.forgot.all": "Done. I've forgotten everything I kept about you, and your return code no longer works.",
     "memory.down": "I can't remember things right now, so this chat carries on without that.",
+    "memory.forget.kept": "Okay, I'll keep it.",
+    "memory.forgot.nothing": "I'm not keeping {what}, so there's nothing to forget.",
+    "memory.forgot.all.chat": "Done. I've forgotten everything I kept about you, your return code no longer works, and "
+                              "this chat's answers are cleared too. Tap Let's start to begin again.",
+    "memory.forgot.all.host": "Done. I've forgotten everything I kept about you, and your return code no longer works. "
+                              "What you shared for your meeting with {first} stays with {first}. To delete that too, "
+                              "choose Delete my answers in the menu.",
+    "hint.item": "Is that one part of your spending? Tell me what your home spends in all, like this: I spend about "
+                 "{eg} a month now.",
     "memory.code.keep": "Keep the code private, like a PIN. Type it, or open your return link, at the start of a new chat.",
     "memory.recall.none": "I'm not remembering anything for this chat. If you have a return code, start a new chat "
                           "with it.",
     "memory.recall.empty": "I don't have any of your answers now. You asked me to forget them.",
-    "memory.nothing.yet": "Nothing yet: I'm not remembering anything about you. Should I remember these five answers "
-                          "for next time?",
-    "memory.already": "I'm already remembering your five answers, and your return code still works.",
-    "memory.later": "I can remember your five answers once you've seen your Sixty, you at {sixty}.",
+    "memory.already": "I'm already remembering your six answers, and your return code still works.",
+    "memory.later": "I can remember your six answers once you've seen your Sixty, you at {sixty}.",
     "change.ask": "Which one?",
     "updated": "Updated: {what} {value}.",
     "stop.after": "Your stop age needs to be after {age}.",

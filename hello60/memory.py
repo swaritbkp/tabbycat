@@ -1,8 +1,8 @@
 """Remembering a person between chats, through the memory service (memory-service/, Omega Memory).
 
-Only the five answers a person confirmed on the read-back card, and only when they said yes to "Should I remember
-this for next time?". Never a name, email or phone. The Python calculators still do all the maths: memory only
-refills the five answers, and the person confirms them again before anything is worked out.
+Only the six answers a person confirmed on the read-back card, and only when they tap Remember me or ask for it.
+Never a name, email or phone. The Python calculators still do all the maths: memory only
+refills the six answers, and the person confirms them again before anything is worked out.
 
     save(pid, facts)  -> pid       new person when pid is None; an answer that changed replaces the old one
     code(pid)         -> code, expires_at
@@ -30,10 +30,13 @@ from . import metrics
 from .money import parse_money
 from .tracing import note_tool, step
 
-SLOTS = ("age", "spend", "save", "saved", "stop")
+SLOTS = ("age", "spend", "save", "saved", "stop", "equity")
+REQUIRED = ("age", "spend", "save", "saved", "stop")          # the shares answer is optional, as in the chat
+EQUITY = ("hardly_any", "about_a_quarter", "about_half", "most", "not_sure")
 CODE = re.compile(r"^[A-HJKMNP-Za-hjkmnp-z]{5}([\s-]?[A-HJKMNP-Za-hjkmnp-z]{5}){3}$")
 SLOT_WORDS = {"age": "your age", "spend": "what your home spends", "save": "what you save each month",
-              "saved": "your savings so far", "stop": "the age you'd like work to be optional"}
+              "saved": "your savings so far", "stop": "the age you'd like work to be optional",
+              "equity": "how much of your savings is in shares"}
 
 
 class MemoryDown(RuntimeError):
@@ -143,6 +146,8 @@ def facts_from_draft(draft: dict) -> dict[str, dict]:
         if f != "saved":
             v["period"] = draft.get(f"{f}_period") or "month"
         out[f] = v
+    if draft.get("equity") in EQUITY:
+        out["equity"] = {"value": draft["equity"]}
     return out
 
 
@@ -150,6 +155,9 @@ def draft_from_facts(facts: dict[str, dict]) -> dict:
     """Remembered answers back into the chat's draft, in the form the read-back reads."""
     d: dict = {}
     for f, v in facts.items():
+        if f == "equity" and isinstance(v, dict) and v.get("value") in EQUITY:
+            d["equity"] = v["value"]
+            continue
         if f not in SLOTS or not isinstance(v, dict) or not isinstance(v.get("value"), int):
             continue
         d[f] = v["value"] if f in ("age", "stop") else str(v["value"])

@@ -302,25 +302,65 @@ def _new_value(t: str) -> str:
     return m.group("new") if m else t
 
 
-def read_correction(raw: str | None) -> tuple[str, str] | None:
-    """("spend", text) for "actually I spend 60k", "I spend 70k now" or "my expenses went up to 70k". Money fields
-    need an amount, ages an age."""
+BY = re.compile(r"\bby\b(?P<amt>.+)$", re.IGNORECASE)
+UP = re.compile(r"\b(up|increas\w*|rose|rise|raised?|grew|grown|more|added|hiked?|badh\w*|higher)\b", re.IGNORECASE)
+DOWN = re.compile(r"\b(down|decreas\w*|dropped|drop|fell|fall|cut|reduc\w*|less|lower\w*|ghat\w*)\b", re.IGNORECASE)
+# "I now spend 5k on petrol": an amount for one item, which must never replace the home's whole spend.
+ITEM = re.compile(r"\d[\d.,]*\s*(k|lakh|lac|thousand|crore|cr)?\b[^.?!]*?\b(on|for|towards)\s+(?!(a|an|the|per|each|"
+                  r"every|everything|all|total|home|household|living|family|my family|us|month|year|now)\b)[a-z]",
+                  re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Change:
+    """A changed answer: the field, the text holding the amount, and how it applies: "to" (the new amount), "up" or
+    "down" (by that much), or "item" (one item's cost, not the field's total)."""
+    field: str
+    text: str
+    mode: str = "to"
+
+
+def read_change(raw: str | None, field: str | None = None) -> Change | None:
+    """A changed answer in their words. With field (the model chose it), the rules still read the amount; without,
+    the message must also say it changed ("actually", "now", "went up", ...). Questions and what-ifs never count."""
     t = str(raw or "")
-    plain = not is_question(t) and not WHATIF_CUE.search(t)
-    if not CORRECTION.search(t) and not (plain and (CHANGED_NOW.search(t) or CHANGE_VERB.search(t))):
-        return None
-    new = _new_value(t)
-    for field, rx in FIELDS:
-        if not rx.search(t):
+    if field is None:
+        plain = not is_question(t) and not WHATIF_CUE.search(t)
+        if not CORRECTION.search(t) and not (plain and (CHANGED_NOW.search(t) or CHANGE_VERB.search(t))):
+            return None
+    by = BY.search(t)
+    for f, rx in FIELDS:
+        if field is not None and f != field:
             continue
-        if (read_age(new) is None) if field in ("age", "stop") else (read_money(new) is None):
+        if field is None and not rx.search(t):
             continue
-        # "my savings" with no "a month" is the total saved, not the monthly saving.
-        if field == "save" and re.search(r"\bsavings\b", t, re.IGNORECASE) and not re.search(
-                r"\b(save|saving|sip|invest\w*)\b", t, re.IGNORECASE) and read_money(new).period is None:
-            return "saved", new
-        return field, new
+        if f in ("spend", "save") and ITEM.search(t):
+            return Change(f, t, "item")
+        if by and f not in ("age", "stop") and read_money(by.group("amt")) is not None:
+            head = t[:by.start()]
+            way = "up" if UP.search(head) else "down" if DOWN.search(head) else None
+            if way is None:
+                return None
+            target = "saved" if f == "save" and _total_savings(t, by.group("amt")) else f
+            return Change(target, by.group("amt"), way)
+        new = _new_value(t)
+        if (read_age(new) is None) if f in ("age", "stop") else (read_money(new) is None):
+            continue
+        return Change("saved" if f == "save" and _total_savings(t, new) else f, new, "to")
     return None
+
+
+def _total_savings(t: str, amount: str) -> bool:
+    """"My savings" with no "a month" is the total saved, not the monthly saving."""
+    m = read_money(amount)
+    return bool(re.search(r"\bsavings\b", t, re.IGNORECASE)) and not re.search(
+        r"\b(save|saving|sip|invest\w*)\b", t, re.IGNORECASE) and m is not None and m.period is None
+
+
+def read_correction(raw: str | None) -> tuple[str, str] | None:
+    """("spend", text) for "actually I spend 60k", "I spend 70k now" or "my expenses went up to 70k"."""
+    c = read_change(raw)
+    return (c.field, c.text) if c else None
 
 
 def has_number_words(raw: str | None) -> bool:
@@ -401,38 +441,51 @@ def read_whatif(raw: str | None) -> dict | None:
 
 # ---------- memory (memory.py): "forget my savings", "forget me", "what do you remember?", "remember me" ----------
 
-FORGET = re.compile(r"\b(forget|delete|erase|remove|wipe|clear|unsave|bhool ja\w*|mita\w*|hata\w*)\b|"
-                    r"\b(don'?t|do not|stop|no longer|never)\s+(remember\w*|keep\w*|sav\w*|stor\w*)\b", re.IGNORECASE)
+# Without the model, only a plain request to forget counts: it starts with the verb (after "please", "can you"...)
+# and names what to forget. "If I stop saving...", "can I delete my loan", "forget about retirement" and "don't keep
+# me waiting" are not requests. Every forget is asked first anyway.
+FORGET_REQUEST = re.compile(r"^\s*(please\s+|kindly\s+|can you\s+|could you\s+|pls\s+)?(forget|erase|delete|remove|"
+                            r"wipe|drop|clear|unsave)\s+(?!about\b|it\b|that\b)(?P<what>.+)$|^\s*(please\s+)?"
+                            r"(don'?t|do not|stop|no longer)\s+(?:(?:remember(?:ing)?)\s+(?P<what2>(me|my|anything|everything|what)\b.*)|"
+                            r"(?:stor(?:e|ing)|sav(?:e|ing)|keep(?:ing)?)\s+(?P<what4>(my|anything|everything)\b.*))$|(?P<what3>^\s*(sab|sab kuch|mera data)\s+"
+                            r"(bhool|mita|hata)\w*.*)$", re.IGNORECASE)
 FORGET_ALL = re.compile(r"\b(me|everything|all of it|all my (answers|data|details|numbers)|"
-                        r"my (data|details|answers|numbers|memory|info\w*)|about me|what you (know|have|remember|kept)|"
-                        r"whatever you (know|have|remember|kept)|sab kuch|sab)\b", re.IGNORECASE)
+                        r"my (data|details|answers|numbers|memory|record|records|info\w*)|about me|what you (know|have|"
+                        r"remember|kept)|whatever you (know|have|remember|kept)|sab kuch|sab)\b", re.IGNORECASE)
 FORGET_SLOTS = [
-    ("stop", re.compile(r"\b(stop(ping)? age|stop working|retire\w*|optional|quit|freedom age)\b", re.IGNORECASE)),
+    ("stop", re.compile(r"\b(stop(ping)? age|stop working|retire\w* age|retire\w*|optional|freedom age)\b", re.IGNORECASE)),
     ("saved", re.compile(r"\b(savings|saved|so far|corpus|total|jama|nest egg)\b", re.IGNORECASE)),
     ("save", re.compile(r"\b(saving|save|sips?|invest\w*|bachat|monthly saving)\b", re.IGNORECASE)),
-    ("spend", re.compile(r"\b(spend\w*|expenses?|kharch\w*|budget|how much i spend)\b", re.IGNORECASE)),
-    ("age", re.compile(r"\b(age|how old|umar)\b", re.IGNORECASE)),
+    ("spend", re.compile(r"\b(spend\w*|expenses?|kharch\w*|budget)\b", re.IGNORECASE)),
+    ("age", re.compile(r"\b(age|how old|umar)\b(?! (i'?d|to|when|work))", re.IGNORECASE)),
+    ("equity", re.compile(r"\b(shares?|equity|stocks?)\b", re.IGNORECASE)),
 ]
+
+
+def read_forget(raw: str | None) -> tuple[bool, list[str]] | None:
+    """A plain request to forget: (True, []) for everything, (False, fields) for some answers, else None."""
+    t = str(raw or "")
+    m = FORGET_REQUEST.search(t) if len(t) <= 160 else None
+    if not m:
+        return None
+    what = m.group("what") or m.group("what2") or m.group("what3") or m.group("what4") or ""
+    fields = [f for f, rx in FORGET_SLOTS if rx.search(what)]
+    if "stop" in fields and "age" in fields and not re.search(r"\bmy age\b", what, re.IGNORECASE):
+        fields.remove("age")
+    if fields:
+        return False, fields
+    return (True, []) if FORGET_ALL.search(what) or m.group("what3") else None
+
+
 RECALL = re.compile(r"\b(what|anything|which)\b[^?]{0,30}\b(do you|did you|have you|you)\s+(still\s+)?"
                     r"(remember\w*|know|keep|kept|store|stored|save|saved|have)\b[^?]{0,25}\b(me|my|about)\b|"
                     r"\bdo you (still )?remember (me|my|what)\b|\bwhat did i tell you\b|"
                     r"^\s*what (do|did) you (still )?(remember|keep|save|store)\b|"
                     r"\b(show|tell) me what you (remember|kept|know|have)\b|\bwhat'?s in (my )?memory\b|"
                     r"\b(kya|kya kya) yaad\b", re.IGNORECASE)
-REMEMBER = re.compile(r"^\s*(please\s+|can you\s+|could you\s+)?(remember\s+(me|this|these|it|them|my (answers|numbers|"
+REMEMBER = re.compile(r"^\s*(yes,?\s+|yes please,?\s+|ok,?\s+|sure,?\s+)?(please\s+|can you\s+|could you\s+)?(remember\s+(me|this|these|it|them|my (answers|numbers|"
                       r"details))|(save|keep|store)\s+(my (answers|numbers|details)|these (answers|numbers)|them))\b",
                       re.IGNORECASE)
-
-
-def read_forget(raw: str | None) -> str | None:
-    """"all" for "forget me", an answer's field for "forget my savings", else None ("forget it" is not one)."""
-    t = str(raw or "")
-    if len(t) > 160 or not FORGET.search(t):
-        return None
-    for field, rx in FORGET_SLOTS:
-        if rx.search(t):
-            return field
-    return "all" if FORGET_ALL.search(t) else None
 
 
 def asks_what_remembered(raw: str | None) -> bool:
@@ -441,4 +494,4 @@ def asks_what_remembered(raw: str | None) -> bool:
 
 def asks_to_remember(raw: str | None) -> bool:
     t = str(raw or "")
-    return len(t) <= 120 and bool(REMEMBER.search(t)) and not FORGET.search(t)
+    return len(t) <= 120 and bool(REMEMBER.search(t)) and not FORGET_REQUEST.search(t)

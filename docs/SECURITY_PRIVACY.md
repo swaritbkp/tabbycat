@@ -58,10 +58,11 @@ brief, which the host sees anyway.
 | Threat | Control | Test |
 |---|---|---|
 | Someone reads another person's answers | Random 128-bit person ids; every read goes through Omega's tenant gate as that owner; a code maps to one owner | `test_one_person_never_sees_another_persons_facts`, `back-stranger-isolation` |
-| Guessing a return code | 20 letters (about 90 bits); five wrong tries per chat per 15 minutes and 60 a minute overall; codes expire after 30 days | `test_wrong_codes_are_limited`, service `wrong tries` tests |
+| Guessing a return code | 20 letters (about 90 bits); five wrong tries per chat per 15 minutes; past 60 wrong a minute overall, wrong codes are refused but a right one gets through (no lock-out of everyone); codes expire after 30 days | `test_wrong_codes_are_limited`, service `wrong tries` tests |
 | A code leaks through logs or traces | Stored only as a hash; scrubbed from the transcript, the reply cache and tapped values; spans carry only the step and outcome; a return link's code is read and wiped from the address bar before anything else | `test_the_code_is_never_kept_in_the_transcript`, service log test |
 | Personal details reach memory | The service takes five whole numbers and nothing else; Omega's write gate masks personal data on top | `never takes a name, email or phone` |
 | Stored answers read from disk | Omega's sealed file store (AES-256-GCM); the service refuses to start without a key | `facts are sealed on disk` |
+| A question erases memory | Every forget is asked first, naming what goes, and erased only on a yes; without the model only a plain request counts | `test_an_ordinary_question_never_erases_memory`, `not-a-forget-*` evals |
 | A forget that isn't | `verifiablyDeleteMemory` (record, links, the store's log) re-checked; a receipt with no content; a sweep erases people whose code ran out | `forgetting one fact erases it verifiably`, `receipt` and `sweep` tests |
 | Anyone calls the service | Shared token, constant-time compare; meant for a private network only | `every other call needs the app's token` |
 | Flooding the store | 120 new people a minute, 8 KB bodies | `new people a minute have a ceiling` |

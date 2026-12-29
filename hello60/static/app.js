@@ -404,12 +404,12 @@
   }
   const CARDS = {
     memory_code: (d) => `<div class="card"><h2>Your return code</h2><p class="code" translate="no">${esc(d.code)}</p>
-      <p class="soft small">Works until ${esc(d.until)}. Only your five answers are kept, never your name, email or phone.</p>
+      <p class="soft small">Works until ${esc(d.until)}. Only your six answers are kept, never your name, email or phone.</p>
       <div class="actions"><button class="btn" type="button" data-mem="copy">Copy code</button>
       <button class="btn quiet" type="button" data-mem="keep">Keep on this phone</button>
       <button class="btn quiet" type="button" data-mem="link">Send me a return link</button></div></div>`,
     memory_forgotten: () => "",
-    readback: (d) => `<div class="card"><h2>${d.remembered ? "Here's what I remember" : "Here's what I heard"}</h2>${d.remembered ? `<p class="soft small">From your last visit, kept in Omega Memory</p>` : ""}<dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`,
+    readback: (d) => `<div class="card"><h2>${d.remembered ? "Here's what I remember" : "Here's what I heard"}</h2>${d.remembered ? `<p class="soft small">From your last visit, kept in Omega Memory</p>` : ""}<dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}${d.was?.[k] ? ` <span class="soft small">(was ${esc(d.was[k])})</span>` : ""}</dd></div>`).join("")}</dl></div>`,
     sixty: (d) => {
       const sx = d.sx, st = !!d.stepUp, r = st ? sx.sixty_b : sx.sixty_a;
       const e = st ? sx.freedom_step_up_earliest : sx.freedom_earliest, l = st ? sx.freedom_step_up_latest : sx.freedom_latest;

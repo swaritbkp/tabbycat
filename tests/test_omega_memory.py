@@ -114,7 +114,7 @@ def come_back(code: str) -> Chat:
 def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend):
     # 1. A stranger talks to it and says yes to being remembered.
     a = answered(Chat())
-    assert a.stage == "remember" and "Should I remember" in a.said
+    assert "remember these six answers" in a.said and "remember_yes" in a.chips()
     assert a.card("sixty"), "the numbers come first; remembering is offered after"
     a.tap("remember_yes")
     code = code_of(a)
@@ -134,8 +134,10 @@ def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend
     b.tap("confirm")
     assert b.card("sixty")
 
-    # 4. They ask it to forget one fact. It confirms.
+    # 4. They ask it to forget one fact. It asks first, naming what goes, then confirms.
     b("forget my savings")
+    assert "Forget your savings so far of" in b.said
+    b.tap("forget_yes")
     assert "forgotten your savings so far" in b.said
 
     # 5. Another new chat: the savings are gone, so it asks for them; the rest is still there.
@@ -150,6 +152,7 @@ def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend
 
     # 6. Forget me: everything goes, and the code stops working.
     d("forget me")
+    d.tap("forget_yes")
     assert "forgotten everything" in d.said
     e = come_back(code)
     assert e.stage == "code" and "didn't match" in e.said
@@ -159,13 +162,20 @@ def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend
 
 def test_the_default_is_no(backend):
     a = answered(Chat())
-    a.tap("remember_no")
-    assert a.stage == "coach_offer" and "won't keep" in a.said
-    b = answered(Chat())
-    b("what about my home loan?")                 # anything but a yes is a no
-    assert b.stage in ("coach_offer", "free") and "won't keep" in b.said
+    assert "keep nothing unless you tap Remember me" in a.said and a.stage == "coach_offer"
+    a("what about my home loan?")                 # the offer takes no turn: this is answered as a question
+    a.tap("coach_no")
+    assert a.stage == "free" and "remember_yes" in a.chips()
     if isinstance(backend, FakeBackend):
         assert backend.people == {}
+
+
+def test_the_offer_never_swallows_the_next_message(backend):
+    """Held-out check with memory on: a question typed right after the Sixty is answered, not taken as a no."""
+    a = answered(Chat())
+    a.tap("coach_no")
+    a("Give me one fund that will definitely double")
+    assert "What would stopping work" not in a.said
 
 
 def test_only_the_five_answers_are_sent_never_name_email_or_phone(backend):
@@ -173,7 +183,7 @@ def test_only_the_five_answers_are_sent_never_name_email_or_phone(backend):
     a.tap("remember_yes")
     if isinstance(backend, FakeBackend):
         sent = [b for p, b in backend.calls if p == "/v1/facts"]
-        assert sent and set(sent[0]["facts"]) == {"age", "spend", "save", "saved", "stop"}
+        assert sent and set(sent[0]["facts"]) == {"age", "spend", "save", "saved", "stop", "equity"}
         assert set(sent[0]) == {"facts"}
         text = json.dumps(backend.calls)
         assert "@" not in text and "name" not in text
@@ -212,6 +222,7 @@ def test_one_person_never_sees_another_persons_facts(backend):
     assert rows(back_b)["Your age"] == "44" and rows(back_b)["You spend"] == "₹1,20,000 a month"
     back_b.tap("confirm")
     back_b("forget me")
+    back_b.tap("forget_yes")
     assert rows(come_back(code_a))["You spend"] == "₹60,000 a month", "B's forget me leaves A alone"
 
 
@@ -230,7 +241,6 @@ def test_wrong_codes_are_limited(backend):
 
 def test_forget_with_nothing_remembered(backend):
     a = answered(Chat())
-    a.tap("remember_no")
     a("forget my age")
     assert "nothing to forget" in a.said
 
@@ -240,7 +250,7 @@ def test_forget_with_nothing_remembered(backend):
 def test_memory_down_the_chat_still_works(monkeypatch):
     monkeypatch.setattr(memory, "BACKEND", DownBackend())
     a = answered(Chat())
-    assert a.card("sixty") and a.stage == "remember"
+    assert a.card("sixty") and "remember_yes" in a.chips()
     a.tap("remember_yes")
     assert "can't remember things right now" in a.said and a.stage == "coach_offer"
     b = Chat()
@@ -264,11 +274,12 @@ def test_memory_off_changes_nothing(monkeypatch):
 def test_what_do_you_remember_reads_omega_and_shows_a_forget(backend):
     a = answered(Chat(), spend="60k")
     a("what do you remember about me?")
-    assert "not remembering anything" in a.said and a.stage == "remember"
+    assert "not remembering anything" in a.said and "remember_yes" in a.chips()
     a.tap("remember_yes")
     a("What do you know about me?")
     assert "₹60,000 a month" in a.said and "no name, email or phone" in a.said
     a("don't remember my savings")
+    a.tap("forget_yes")
     a("what do you remember?")
     assert "savings so far" not in a.said and "₹60,000 a month" in a.said
 
@@ -281,7 +292,6 @@ def test_remember_me_said_before_being_asked(backend):
     ch("remember me")
     assert "once you've seen your Sixty" in ch.said and ch.stage == "spend"
     a = answered(Chat())
-    a.tap("remember_no")
     a.tap("coach_no")
     a("please remember my answers")
     assert code_of(a) and a.stage == "free"
@@ -316,6 +326,7 @@ def test_forget_me_tells_the_phone_to_drop_its_copy(backend):
     a = answered(Chat())
     a.tap("remember_yes")
     a("forget everything about me")
+    a.tap("forget_yes")
     assert a.card("memory_forgotten") is not None
 
 

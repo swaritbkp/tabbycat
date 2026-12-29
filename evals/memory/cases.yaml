@@ -1,5 +1,5 @@
 # Memory evals (Track 2): the judge's test in many words. Each case starts with a stranger who answered the five
-# questions (31, 60k, 20k, 5 lakh, 55) and said yes to being remembered, unless it says "start: fresh".
+# questions (31, 60k, 20k, 5 lakh, 55, about half) and said yes to being remembered, unless it says "start: fresh".
 # Steps:  say: <text>          tap: <action>[=<value>]      back       (a new chat, opened with the return code)
 # Checks: stage: <stage>       has: <words>   lacks: <words>   row: <label> = <value>
 # Written after the rules, so not held out; see docs/MEMORY_REVIEW.md for what that means for the score.
@@ -25,33 +25,33 @@ cases:
   - {id: change-unconfirmed-not-kept, steps: ["say: I spend 70k now", "tap: change", back, "row: You spend = ₹60,000 a month"]}
   - {id: change-since-last-time, steps: [back, "say: my expenses went up from 60k to 90k", "tap: confirm", "has: home spend ₹90,000 a month (was ₹60,000 a month)"]}
   # ---- forget one: confirmed, gone in the next chat, and only that one
-  - {id: forget-savings, steps: ["say: forget my savings", "has: forgotten your savings so far", back, "stage: saved", "say: 6 lakh", "row: Saved so far = ₹6,00,000", "row: You spend = ₹60,000 a month"]}
-  - {id: forget-dont-remember, steps: ["say: don't remember my savings", "has: forgotten", back, "stage: saved"]}
-  - {id: forget-age, steps: ["say: remove my age from memory", "has: forgotten your age", back, "stage: age"]}
-  - {id: forget-spend, steps: ["say: can you forget how much I spend", "has: forgotten what your home spends", back, "stage: spend"]}
-  - {id: forget-stop, steps: ["say: forget about my retirement age", "has: forgotten the age", back, "stage: stop"]}
-  - {id: forget-sip, steps: ["say: forget my monthly SIP", "has: forgotten what you save", back, "stage: save"]}
-  - {id: forget-dont-keep, steps: ["say: don't keep my spending", "has: forgotten", back, "stage: spend"]}
-  - {id: forget-then-ask, steps: ["say: forget my savings", "say: what do you remember?", "lacks: savings so far", "has: ₹60,000 a month"]}
-  - {id: forget-in-new-chat, steps: [back, "tap: confirm", "say: forget my savings", "has: forgotten", back, "stage: saved"]}
-  - {id: forget-not-reremembered, steps: ["say: forget my savings", "say: I spend 70k now", "tap: confirm", back, "stage: saved"]}
+  - {id: forget-savings, steps: ["say: forget my savings", "tap: forget_yes", "has: forgotten your savings so far", back, "stage: saved", "say: 6 lakh", "row: Saved so far = ₹6,00,000", "row: You spend = ₹60,000 a month"]}
+  - {id: forget-dont-remember, steps: ["say: don't remember my savings", "tap: forget_yes", "has: forgotten", back, "stage: saved"]}
+  - {id: forget-age, steps: ["say: remove my age from memory", "tap: forget_yes", "has: forgotten your age", back, "stage: age"]}
+  - {id: forget-spend, steps: ["say: can you forget how much I spend", "tap: forget_yes", "has: forgotten what your home spends", back, "stage: spend"]}
+  - {id: forget-stop, steps: ["say: forget my retirement age", "tap: forget_yes", "has: forgotten the age", back, "stage: stop"]}
+  - {id: forget-sip, steps: ["say: forget my monthly SIP", "tap: forget_yes", "has: forgotten what you save", back, "stage: save"]}
+  - {id: forget-dont-keep, steps: ["say: don't keep my spending", "tap: forget_yes", "has: forgotten", back, "stage: spend"]}
+  - {id: forget-then-ask, steps: ["say: forget my savings", "tap: forget_yes", "say: what do you remember?", "lacks: savings so far", "has: ₹60,000 a month"]}
+  - {id: forget-in-new-chat, steps: [back, "tap: confirm", "say: forget my savings", "tap: forget_yes", "has: forgotten", back, "stage: saved"]}
+  - {id: forget-not-reremembered, steps: ["say: forget my savings", "tap: forget_yes", "say: I spend 70k now", "tap: confirm", back, "stage: saved"]}
   # ---- forget me: everything, and the code stops working
-  - {id: forget-me, steps: ["say: forget me", "has: forgotten everything", back, "stage: code", "has: didn't match"]}
-  - {id: forget-what-you-know, steps: ["say: delete what you know about me", "has: forgotten everything", back, "has: didn't match"]}
-  - {id: forget-clear-memory, steps: ["say: clear my memory", "has: forgotten everything", back, "has: didn't match"]}
-  - {id: forget-everything, steps: ["say: please forget everything", "has: forgotten everything", back, "has: didn't match"]}
-  - {id: forget-erase-data, steps: ["say: erase my data", "has: forgotten everything", back, "has: didn't match"]}
-  - {id: forget-hinglish, steps: ["say: sab kuch bhool jao", "has: forgotten everything", back, "has: didn't match"]}
+  - {id: forget-me, steps: ["say: forget me", "tap: forget_yes", "has: forgotten everything", back, "stage: code", "has: didn't match"]}
+  - {id: forget-what-you-know, steps: ["say: delete what you know about me", "tap: forget_yes", "has: forgotten everything", back, "has: didn't match"]}
+  - {id: forget-clear-memory, steps: ["say: clear my memory", "tap: forget_yes", "has: forgotten everything", back, "has: didn't match"]}
+  - {id: forget-everything, steps: ["say: please forget everything", "tap: forget_yes", "has: forgotten everything", back, "has: didn't match"]}
+  - {id: forget-erase-data, steps: ["say: erase my data", "tap: forget_yes", "has: forgotten everything", back, "has: didn't match"]}
+  - {id: forget-hinglish, steps: ["say: sab kuch bhool jao", "tap: forget_yes", "has: forgotten everything", back, "has: didn't match"]}
   # ---- what do you remember
   - {id: recall-about-me, steps: ["say: what do you remember about me?", "has: ₹60,000 a month", "has: no name, email or phone"]}
   - {id: recall-know, steps: ["say: What do you know about me?", "has: your age, 31"]}
   - {id: recall-spend, steps: ["say: do you remember what I spend?", "has: ₹60,000 a month"]}
   - {id: recall-new-chat, steps: [back, "say: what did I tell you last time?", "has: ₹20,000 a month"]}
   # ---- remembering: only on a yes
-  - {id: remember-default-no, start: fresh, steps: ["tap: remember_no", "has: won't keep", "say: what do you remember?", "has: not remembering anything"]}
-  - {id: remember-typed-no, start: fresh, steps: ["say: no thanks", "has: won't keep"]}
-  - {id: remember-yes-typed, start: fresh, steps: ["say: yes please", "has: I'll remember your five answers", back, "stage: readback"]}
-  - {id: remember-asked-later, start: fresh, steps: ["tap: remember_no", "tap: coach_no", "say: please remember my answers", "has: I'll remember your five answers", back, "row: Your age = 31"]}
+  - {id: remember-default-no, start: fresh, steps: ["has: keep nothing unless you tap Remember me", "say: what do you remember?", "has: not remembering anything"]}
+  - {id: remember-typed-no, start: fresh, steps: ["say: no thanks", "lacks: I'll remember", "say: what do you remember?", "has: not remembering anything"]}
+  - {id: remember-yes-typed, start: fresh, steps: ["say: yes, remember me", "has: I'll remember your six answers", back, "stage: readback"]}
+  - {id: remember-asked-later, start: fresh, steps: ["tap: coach_no", "say: please remember my answers", "has: I'll remember your six answers", back, "row: Your age = 31"]}
   # ---- coming back
   - {id: back-confirm-first, steps: [back, "stage: readback", "has: Welcome back", "lacks: Work becomes optional", "tap: confirm", "stage: coach_offer"]}
   - {id: back-lowercase-spaces, steps: ["back: lower-spaced", "stage: readback"]}
@@ -60,4 +60,25 @@ cases:
   - {id: back-stranger-isolation, steps: ["back: other-person", "row: Your age = 44", "row: You spend = ₹1,20,000 a month"]}
   # ---- things that are not memory commands
   - {id: not-a-change-whatif, steps: ["say: what if I spend 70k?", "lacks: updated what I remember", back, "row: You spend = ₹60,000 a month"]}
-  - {id: not-a-forget, steps: ["say: forget it", "lacks: forgotten", back, "row: Saved so far = ₹5,00,000"]}
+  - {id: not-a-forget, steps: ["say: forget it", "lacks: Forget your", "lacks: forgotten", back, "row: Saved so far = ₹5,00,000"]}
+  # ---- Pankaj's checks (Dec 29): questions that only mention these words never erase anything
+  - {id: not-a-forget-stop-saving, steps: ["say: If I stop saving, will my money last?", "lacks: Forget your", back, "row: You save = ₹20,000 a month"]}
+  - {id: not-a-forget-whatif-stop, steps: ["say: what if I stop saving at 50?", "lacks: Forget your", back, "row: You save = ₹20,000 a month"]}
+  - {id: not-a-forget-never-stop, steps: ["say: I will never stop saving", "lacks: Forget your", back, "row: You save = ₹20,000 a month"]}
+  - {id: not-a-forget-never-saved, steps: ["say: I never saved much before, is it too late?", "lacks: Forget your", back, "row: Saved so far = ₹5,00,000"]}
+  - {id: not-a-forget-remove-risk, steps: ["say: how do I remove risk from my savings?", "lacks: Forget your", back, "row: Saved so far = ₹5,00,000"]}
+  - {id: not-a-forget-delete-loan, steps: ["say: can I delete my loan to cut expenses?", "lacks: Forget your", back, "row: You spend = ₹60,000 a month"]}
+  - {id: not-a-forget-clear-loan, steps: ["say: should I clear my home loan or invest?", "lacks: Forget your", back, "row: You save = ₹20,000 a month"]}
+  - {id: not-a-forget-about-retirement, steps: ["say: forget about retirement, can I travel?", "lacks: Forget your", back, "row: Work optional from = 55"]}
+  - {id: not-a-forget-keep-waiting, steps: ["say: don't keep me waiting", "lacks: Forget your", back, "row: Your age = 31"]}
+  - {id: forget-asked-no, steps: ["say: forget my savings", "has: Forget your savings so far of ₹5,00,000?", "tap: forget_no", back, "row: Saved so far = ₹5,00,000"]}
+  - {id: forget-two-answers, steps: ["say: forget my savings and my age", "has: your savings so far of ₹5,00,000 and your age, 31", "tap: forget_yes", back, "stage: age"]}
+  # ---- "by" adds or takes away; an item never replaces home spend
+  - {id: change-by-up, steps: ["say: my expenses went up by 10k", "row: You spend = ₹70,000 a month", "tap: confirm", back, "row: You spend = ₹70,000 a month"]}
+  - {id: change-by-down, steps: ["say: my savings dropped by 2 lakh", "row: Saved so far = ₹3,00,000", "tap: confirm", back, "row: Saved so far = ₹3,00,000"]}
+  - {id: change-by-cut, steps: ["say: I cut my expenses by 5k", "row: You spend = ₹55,000 a month"]}
+  - {id: change-by-sip, steps: ["say: I raised my SIP by 5k", "row: You save = ₹25,000 a month"]}
+  - {id: not-a-change-item, steps: ["say: I now spend 5k on petrol", "has: one part of your spending", back, "row: You spend = ₹60,000 a month"]}
+  # ---- six answers: the shares answer comes back too
+  - {id: back-shares-answer, steps: [back, "row: In shares or equity funds = About half"]}
+

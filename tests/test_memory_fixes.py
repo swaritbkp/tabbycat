@@ -102,7 +102,6 @@ def test_an_ordinary_question_never_erases_memory(fake, q):
 
 def test_someone_never_remembered_gets_an_answer_not_nothing_to_forget(fake):
     ch = answered(remember=False)
-    ch.tap("remember_no")
     ch.tap("coach_no")
     ch("If I stop saving, will my money last?")
     assert "nothing to forget" not in ch.said
@@ -138,8 +137,16 @@ def test_anything_but_yes_keeps_it_and_the_message_is_still_handled(fake):
 
 # ---------------------------------------------------------------- 2. the model sorts; rules are narrow when it's off
 
-def model(intents: dict):
-    return lambda text: intents.get(text)
+@pytest.fixture
+def model_on(monkeypatch):
+    """The model is on, but only memory_intent answers (stubbed per test); every other model job stays quiet."""
+    from hello60 import settings
+    monkeypatch.setattr(settings, "GATEWAY_KEY", "test-only")
+    monkeypatch.setattr(llm, "_chat", lambda *a, **k: None)
+
+    def use(intents: dict):
+        monkeypatch.setattr(llm, "memory_intent", lambda text: intents.get(text))
+    return use
 
 
 @pytest.mark.parametrize("text,field,row,value", [
@@ -149,39 +156,39 @@ def model(intents: dict):
     ("I was wrong about my savings, it's 25 lakh", "saved", "Saved so far", "₹25,00,000"),
     ("I'd rather stop at 58", "stop", "Work optional from", "58"),
 ])
-def test_the_model_finds_a_change_and_the_rules_read_the_amount(fake, monkeypatch, text, field, row, value):
-    monkeypatch.setattr(llm, "memory_intent", model({text: llm.MemoryIntent(intent="change", fields=[field])}))
+def test_the_model_finds_a_change_and_the_rules_read_the_amount(fake, model_on, text, field, row, value):
+    model_on({text: llm.MemoryIntent(intent="change", fields=[field])})
     ch = answered()
     ch(text)
     assert ch.last["stage"] == "readback" and ch.rows()[row] == value
 
 
-def test_a_change_with_no_amount_the_rules_can_read_is_ignored(fake, monkeypatch):
-    monkeypatch.setattr(llm, "memory_intent", model({"my spend changed": llm.MemoryIntent(intent="change", fields=["spend"])}))
+def test_a_change_with_no_amount_the_rules_can_read_is_ignored(fake, model_on):
+    model_on({"my spend changed": llm.MemoryIntent(intent="change", fields=["spend"])})
     ch = answered()
     ch("my spend changed")
     assert ch.last["stage"] != "readback"
 
 
 @pytest.mark.parametrize("text", ["take my savings off your records", "drop my savings from memory"])
-def test_the_model_finds_a_forget_and_it_is_still_asked_first(fake, monkeypatch, text):
-    monkeypatch.setattr(llm, "memory_intent", model({text: llm.MemoryIntent(intent="forget", fields=["saved"])}))
+def test_the_model_finds_a_forget_and_it_is_still_asked_first(fake, model_on, text):
+    model_on({text: llm.MemoryIntent(intent="forget", fields=["saved"])})
     ch = answered()
     ch(text)
     assert "Forget your savings so far of ₹5,00,000?" in ch.said and "saved" in kept(fake)
 
 
 @pytest.mark.parametrize("text", ["delete my record", "I want to be forgotten", "sab bhool jao"])
-def test_the_model_finds_forget_me(fake, monkeypatch, text):
-    monkeypatch.setattr(llm, "memory_intent", model({text: llm.MemoryIntent(intent="forget", all=True)}))
+def test_the_model_finds_forget_me(fake, model_on, text):
+    model_on({text: llm.MemoryIntent(intent="forget", all=True)})
     ch = answered()
     ch(text)
     assert "Forget everything" in ch.said
 
 
 @pytest.mark.parametrize("text", ["do you still have my numbers?", "what have you got on me?"])
-def test_the_model_finds_a_recall_question(fake, monkeypatch, text):
-    monkeypatch.setattr(llm, "memory_intent", model({text: llm.MemoryIntent(intent="recall")}))
+def test_the_model_finds_a_recall_question(fake, model_on, text):
+    model_on({text: llm.MemoryIntent(intent="recall")})
     ch = answered()
     ch(text)
     assert "Here's what I remember" in ch.said
@@ -285,16 +292,12 @@ def test_forget_me_clears_this_chats_answers(fake):
 
 
 def test_forget_me_says_what_stays_with_the_host_after_a_booking(fake):
+    from hello60.store import REPO
     ch = answered()
-    ch.tap("coach_no")
-    ch.tap("book")
-    slot = next(m["data"] for m in ch.last["messages"] if m["kind"] == "card")
-    iso = slot["slots"][0]["iso"] if "slots" in slot else None
-    if iso:
-        ch.tap("slot", iso)
-        ch.tap("mode", "call")
-        ch(action="contact", contact={"name": "Asha", "email": "asha@example.com", "consent": True})
+    sess = REPO.get(ch.sid)
+    sess.booking = {"slot": "2027-01-06T15:00:00+05:30", "mode": "call"}
+    REPO.save(sess)
     ch("forget me")
     ch.tap("forget_yes")
-    if iso:
-        assert "stay with" in ch.said
+    assert "stays with Neha" in ch.said and not fake.people
+    assert REPO.get(ch.sid).person is not None, "the host's brief still has what they shared for the meeting"

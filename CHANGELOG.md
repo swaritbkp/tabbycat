@@ -1,6 +1,13 @@
 # Changelog
 
 ## 0.14.0 (Dec 29, 2026): Omega Memory (branch feature/omega-memory; brief from Pankaj; review: docs/MEMORY_REVIEW.md)
+- Pankaj's seven fixes: a forget is asked first, naming what goes, and questions never erase memory; the model sorts
+  forget, change and recall (intent and answer only), narrow rules when it's off; "by 10k" changes by 10k and the
+  read-back shows old beside new, and one item's cost never replaces home spend (this applies with memory off too);
+  the shares answer is remembered (six answers); "forget me" clears this chat's answers or says what stays with the
+  host; the service's /health makes a real write and it listens on IPv6; a right code passes the overall wrong-code
+  limit. The remember offer is now a Remember me button that never takes the next message as a no (with memory
+  on, the held-out run had dropped to 64 of 90; now 75 of 90, the same as main). Memory evals now 67 cases.
 - Review pass (6.5 to 10): one-tap return (a code kept on the phone by choice, or a private return link); "what do
   you remember about me?" read from Omega; 15 ways to change and 19 ways to forget, Hinglish included; "since last
   time" with both freedom ranges from the calculators; one record per person and a code index (measured to 2,000

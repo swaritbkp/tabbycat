@@ -1,11 +1,13 @@
 /**
- * The only things Hello60 may remember: the five answers a person confirmed on the read-back card.
+ * The only things Hello60 may remember: the six answers a person confirmed on the read-back card.
  * Anything else (a name, an email, a phone, free text) is refused here, before it can reach the store.
  */
-export const SLOTS = ["age", "spend", "save", "saved", "stop"] as const;
+export const SLOTS = ["age", "spend", "save", "saved", "stop", "equity"] as const;
 export type Slot = (typeof SLOTS)[number];
 export type Period = "month" | "year";
-export interface Fact { readonly value: number; readonly period?: Period }
+/** The shares answer is one of the chat's own choices, never free text. */
+export const EQUITY = ["hardly_any", "about_a_quarter", "about_half", "most", "not_sure"] as const;
+export interface Fact { readonly value: number | string; readonly period?: Period }
 export type Facts = { readonly [K in Slot]?: Fact };
 
 const AGE: Record<"age" | "stop", [number, number]> = { age: [18, 70], stop: [30, 75] };
@@ -32,6 +34,13 @@ export function parseFacts(input: unknown): Facts {
     const keys = Object.keys(raw);
     if (keys.some((k) => k !== "value" && k !== "period")) throw new BadInput(`${slot} takes only value and period`);
     const value = raw.value;
+    if (slot === "equity") {
+      if (typeof value !== "string" || !(EQUITY as readonly string[]).includes(value) || "period" in raw) {
+        throw new BadInput(`equity must be one of ${EQUITY.join(", ")}`);
+      }
+      out.equity = { value };
+      continue;
+    }
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
       throw new BadInput(`${slot} needs a whole number`);
     }
@@ -56,6 +65,7 @@ export function parseFacts(input: unknown): Facts {
 /** What the record says, in words, so a person reading an export sees what is kept. The numbers live in metadata. */
 export function describe(slot: Slot, f: Fact): string {
   const per = f.period ? ` a ${f.period}` : "";
+  if (slot === "equity") return `Share of savings in shares or equity funds: ${String(f.value).replaceAll("_", " ")}.`;
   return {
     age: `Age ${f.value}.`,
     spend: `Home spend of ${f.value} rupees${per}.`,

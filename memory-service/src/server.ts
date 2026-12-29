@@ -2,7 +2,7 @@
  * The HTTP face of Hello60's memory. Only the Python app calls it, with a shared secret token; it is not meant to
  * be reachable from the internet. JSON in, JSON out, small bodies, no other routes.
  *
- *   GET  /health          {ok, store}                                    no token
+ *   GET  /health          {ok, store}; 503 when a real write fails       no token
  *   POST /v1/facts        {person_id?, facts}      -> {person_id, saved}  save or replace confirmed answers
  *   POST /v1/codes        {person_id}              -> {code, expires_at}  a new return code; older ones stop working
  *   POST /v1/recall       {code, client}           -> {person_id, facts}  404 wrong or expired, 429 too many tries
@@ -44,8 +44,13 @@ export class WrongTries {
     return mine;
   }
 
-  blocked(client: string): boolean {
-    return this.recent(client).length >= this.perClient || this.global.length >= this.globalPerMinute;
+  blockedClient(client: string): boolean {
+    return this.recent(client).length >= this.perClient;
+  }
+
+  blockedGlobal(): boolean {
+    this.recent("");
+    return this.global.length >= this.globalPerMinute;
   }
 
   wrong(client: string): void {
@@ -145,6 +150,8 @@ export interface ServerOptions {
   readonly newPeople?: NewPeople;
   readonly metrics?: Metrics;
   readonly log?: (line: Record<string, unknown>) => void;
+  /** A real write to the store's folder; /health is 503 when it fails, so a broken volume shows as down. */
+  readonly health?: () => Promise<boolean>;
 }
 
 const KNOWN = new Set(["/health", "/metrics", "/v1/facts", "/v1/codes", "/v1/recall", "/v1/facts/get", "/v1/forget", "/v1/forget-all"]);
@@ -174,13 +181,14 @@ export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server 
     "/v1/recall": async (b) => {
       const client = typeof b.client === "string" && b.client.length <= 128 ? b.client : "";
       if (!client || typeof b.code !== "string") throw new BadInput("code and client are needed");
-      if (o.tries.blocked(client)) return [429, { error: "too_many_tries" }];
+      // Five wrong codes lock that chat, even for a right one: that is the guard against guessing from one place.
+      if (o.tries.blockedClient(client)) return [429, { error: "too_many_tries" }];
+      // A right code always gets through the overall ceiling, so one person can't lock everyone else out.
       const hit = await mem.recall(b.code);
-      if (!hit) {
-        o.tries.wrong(client);
-        return [404, { error: "no_match" }];
-      }
-      return [200, { person_id: hit.personId, facts: hit.facts }];
+      if (hit) return [200, { person_id: hit.personId, facts: hit.facts }];
+      const flooded = o.tries.blockedGlobal();
+      o.tries.wrong(client);
+      return flooded ? [429, { error: "too_many_tries" }] : [404, { error: "no_match" }];
     },
     "/v1/facts/get": async (b) => [200, { facts: await mem.facts(personId(b, true)) }],
     "/v1/forget": async (b) => {
@@ -192,7 +200,10 @@ export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server 
 
   const handle = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<number> => {
     try {
-      if (req.method === "GET" && path === "/health") return reply(res, 200, { ok: true, store: "omega-memory" });
+      if (req.method === "GET" && path === "/health") {
+        const ok = o.health ? await o.health() : true;
+        return reply(res, ok ? 200 : 503, { ok, store: "omega-memory", ...(ok ? {} : { why: "the store can't be written" }) });
+      }
       if (!authorised(req)) return reply(res, 401, { error: "unauthorised" });
       if (req.method === "GET" && path === "/metrics") {
         const st = await mem.stats();

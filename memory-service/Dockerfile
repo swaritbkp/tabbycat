@@ -1,7 +1,9 @@
 # Hello60 memory service (Omega Memory). Build from this folder: docker build -t hello60-memory .
 # Node 22.18 or later runs the TypeScript directly; no build step.
+# On Railway, set RAILWAY_RUN_UID=0 on this service: Railway mounts volumes as root, and as user "node" every save
+# would fail. /health makes a real write, so that case shows as down.
 FROM node:22-slim
-ENV NODE_ENV=production PORT=8787 MEMORY_DIR=/data
+ENV NODE_ENV=production PORT=8787 MEMORY_DIR=/data HOST=::
 WORKDIR /srv
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
