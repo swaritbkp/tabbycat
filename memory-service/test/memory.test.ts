@@ -1,0 +1,116 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ASHA, RAVI, memoryAt, tempStore } from "./helpers.ts";
+import { normaliseCode } from "../src/memory.ts";
+
+test("remembers, gives a return code, and the code brings the facts back", async () => {
+  const t = tempStore();
+  const m = memoryAt(t.open());
+  const { personId, saved } = await m.save(undefined, ASHA);
+  assert.match(personId, /^p_[0-9a-f]{32}$/);
+  assert.deepEqual([...saved].sort(), ["age", "save", "saved", "spend", "stop"]);
+  const { code } = await m.issueCode(personId);
+  assert.match(code, /^[A-Z]{5}(-[A-Z]{5}){3}$/);
+  const back = await m.recall(code.toLowerCase().replaceAll("-", " "));
+  assert.equal(back?.personId, personId);
+  assert.deepEqual(back?.facts, ASHA);
+  t.done();
+});
+
+test("an update replaces the old amount, it does not add a second one", async () => {
+  const t = tempStore();
+  const store = t.open();
+  const m = memoryAt(store);
+  const { personId } = await m.save(undefined, ASHA);
+  await m.save(personId, { spend: { value: 70000, period: "month" } });
+  const facts = await m.facts(personId);
+  assert.deepEqual(facts.spend, { value: 70000, period: "month" });
+  assert.deepEqual(facts.age, ASHA.age);
+  const spendRecords = (await store.list("user", { identity: { ownerId: personId } })).filter((r) => r.tags.includes("spend"));
+  assert.equal(spendRecords.length, 1);
+  t.done();
+});
+
+test("forgetting one fact erases it verifiably and keeps the rest", async () => {
+  const t = tempStore();
+  const store = t.open();
+  const m = memoryAt(store);
+  const { personId } = await m.save(undefined, ASHA);
+  const r = await m.forget(personId, "saved");
+  assert.deepEqual(r, { slot: "saved", found: true, verified: true });
+  const facts = await m.facts(personId);
+  assert.equal(facts.saved, undefined);
+  assert.deepEqual(facts.spend, ASHA.spend);
+  assert.equal((await m.forget(personId, "saved")).found, false);
+  const ops = JSON.stringify(await store.listOperations());
+  assert.ok(!ops.includes("800000"), "the forgotten amount is scrubbed from the store's own log too");
+  t.done();
+});
+
+test("forget me erases every fact and the return code", async () => {
+  const t = tempStore();
+  const m = memoryAt(t.open());
+  const { personId } = await m.save(undefined, ASHA);
+  const { code } = await m.issueCode(personId);
+  const r = await m.forgetAll(personId);
+  assert.equal(r.verified, true);
+  assert.equal(r.erased, 6);
+  assert.deepEqual(await m.facts(personId), {});
+  assert.equal(await m.recall(code), null);
+  t.done();
+});
+
+test("one person never sees another person's facts", async () => {
+  const t = tempStore();
+  const m = memoryAt(t.open());
+  const a = await m.save(undefined, ASHA);
+  const b = await m.save(undefined, RAVI);
+  const ca = (await m.issueCode(a.personId)).code;
+  const cb = (await m.issueCode(b.personId)).code;
+  assert.notEqual(ca, cb);
+  assert.deepEqual((await m.recall(ca))?.facts, ASHA);
+  assert.deepEqual((await m.recall(cb))?.facts, RAVI);
+  await m.forget(a.personId, "spend");
+  await m.forgetAll(a.personId);
+  assert.deepEqual(await m.facts(b.personId), RAVI, "erasing one person leaves the other untouched");
+  t.done();
+});
+
+test("the code is stored only as a hash, expires, and a new code replaces the old one", async () => {
+  const t = tempStore();
+  let now = Date.UTC(2026, 11, 29);
+  const store = t.open();
+  const m = memoryAt(store, () => now);
+  const { personId } = await m.save(undefined, ASHA);
+  const first = (await m.issueCode(personId)).code;
+  const all = JSON.stringify(await store.list());
+  assert.ok(!all.includes(normaliseCode(first)) && !all.includes(first), "no plain code in the store");
+  const second = (await m.issueCode(personId)).code;
+  assert.equal(await m.recall(first), null, "an older code stops working");
+  assert.ok(await m.recall(second));
+  now += 31 * 24 * 3600 * 1000;
+  assert.equal(await m.recall(second), null, "a code runs out after thirty days");
+  t.done();
+});
+
+test("facts are sealed on disk and survive a restart", async () => {
+  const t = tempStore();
+  const m = memoryAt(t.open());
+  const { personId } = await m.save(undefined, ASHA);
+  const { code } = await m.issueCode(personId);
+  const raw = readFileSync(t.file, "utf8");
+  assert.ok(!raw.includes("60000") && !raw.includes("800000") && !raw.includes(personId), "nothing readable on disk");
+  const again = memoryAt(t.open());
+  assert.deepEqual((await again.recall(code))?.facts, ASHA);
+  t.done();
+});
+
+test("codes that are not codes are refused without a store read", async () => {
+  const t = tempStore();
+  const m = memoryAt(t.open());
+  for (const bad of ["", "hello", "ABCDE-FGHJK", "1234-5678-9012-3456", "A".repeat(500)]) {
+    assert.equal(await m.recall(bad), null);
+  }
+  t.done();
+});
