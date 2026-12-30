@@ -1,0 +1,10 @@
+{"note": "Live app 0.14.3, Dec 30, 2026, 6:20 PM IST. Made-up person: 34, spends 60k, saves 20k, 8 lakh saved, goal 55, about half in equity. Same question as fix log entry 1. Session erased after this was copied.",
+ "turn": 11, "at": "2026-12-30T12:50:53+00:00", "in": "When can I stop working?", "ms": 1406, "via": "model",
+ "tools": ["answer_question"],
+ "model": [{"ms": 1275, "prompt": "memory_intent@1", "outcome": "ok"}],
+ "out": [
+  {"origin": "tool", "sources": ["answer_question"], "text": "Future values are shown as a range across low, middle and high return assumptions, not as a promise. Hello60 checks whether money lasts until age 90."},
+  {"origin": "tool", "sources": ["answer_question"], "text": "At your current saving, your money may last to 90 if you stop working from 72, or after 75 if returns are low. Your goal was to stop at 55."},
+  {"origin": "tool", "sources": ["answer_question"], "text": "The rest of this question, including anything about specific products, is one to discuss with your distributor. It is saved for your meeting."}],
+ "policy": [],
+ "how_i_got_this": "3 lines from fixed wording and tools. Every number came from a tool, never from the model. AI model, to memory_intent: used, after our checks. Every reply passed the policy check (3 checked)."}

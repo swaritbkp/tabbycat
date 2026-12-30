@@ -24,6 +24,12 @@ and the conversation eval `conv-fix-when-stop`.
 **Lesson.** A number guard proves no new numbers; it does not prove the numbers keep their meaning. Wording a
 personal number is a calculation, so code does it.
 
+**After, on the live app (0.14.3, Dec 30, 2026, 6:20 PM IST).** A made-up 34-year-old with a goal of 55 asked the same
+question. The reply: "At your current saving, your money may last to 90 if you stop working from 72, or after 75 if
+returns are low. Your goal was to stop at 55." Its origin is the tool, not the model; the only model call in that turn
+was `memory_intent@1`. The redacted turn is in [evals/proof/after_trace_2026-12-30.json](../evals/proof/after_trace_2026-12-30.json);
+the same run is in Future AGI tracing (project HELLO60). The ages differ from the before because the savings differ.
+
 ## 2. "What will my 60k expenses become when I stop working?" got the wrong answer (same session)
 
 **Before.** The classifier model sent it to the stop-age topic, so the person heard the same freedom-age sentence.
