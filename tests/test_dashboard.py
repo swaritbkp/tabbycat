@@ -30,7 +30,10 @@ def test_sign_in_required_and_wrong_token():
     assert c.post("/host/briefs/brf_x/send", data={"answer_text": "x"}).status_code == 401
 
 
-def test_read_edit_send():
+def test_read_edit_send(monkeypatch):
+    from hello60 import followup, settings
+    monkeypatch.setattr(settings, "SMTP_URL", "smtp://user:pass@mail.example.com:587")
+    monkeypatch.setattr(followup, "send_email", lambda to, subject, body, ics=None: "sent")
     c = _client()
     _, b = _brief(c)
     r = c.post("/host/login", data={"token": "test-token-long-enough-for-hello60"}, follow_redirects=False)
@@ -47,7 +50,10 @@ def test_read_edit_send():
     assert sent["status"] == "sent"
 
 
-def test_warns_on_new_numbers_and_forbidden_words():
+def test_warns_on_new_numbers_and_forbidden_words(monkeypatch):
+    from hello60 import followup, settings
+    monkeypatch.setattr(settings, "SMTP_URL", "smtp://user:pass@mail.example.com:587")
+    monkeypatch.setattr(followup, "send_email", lambda to, subject, body, ics=None: "sent")
     c = _client()
     _, b = _brief(c)
     _signin(c)

@@ -61,7 +61,9 @@ def hour_email(slot: datetime, mode: str) -> tuple[str, str]:
 def send_due(now: datetime | None = None) -> list[tuple[str, str]]:
     """Send every reminder that is due and not yet sent. Returns (session id, kind) for each one sent."""
     now = now or datetime.now(UTC)
-    sent = []
+    sent: list[tuple[str, str]] = []
+    if not followup.email_on():                    # email off: nothing can go, and none is marked as gone
+        return sent
     for sid, slot_iso in REPO.bookings():
         slot = datetime.fromisoformat(slot_iso)
         if slot <= now:

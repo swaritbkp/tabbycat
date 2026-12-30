@@ -20,12 +20,16 @@ def _booked():
     return sid, datetime.fromisoformat(slot)
 
 
-def test_reminders_go_once_each_in_their_window(capsys):
+def test_reminders_go_once_each_in_their_window(monkeypatch):
+    mails: list[str] = []
+    monkeypatch.setattr(upkeep.settings, "SMTP_URL", "smtp://user:pass@mail.example.com:587")
+    monkeypatch.setattr(upkeep.followup, "send_email",
+                        lambda to, subject, body, ics=None: mails.append(subject + "\n" + body) or "sent")
     sid, slot = _booked()
     assert (sid, "day_before") not in upkeep.send_due(slot - timedelta(hours=30))     # too early
     day = upkeep.send_due(slot - timedelta(hours=23))
     assert (sid, "day_before") in day and (sid, "hour_before") not in day
-    out = capsys.readouterr().out
+    out = "\n".join(mails)
     assert "Tomorrow: your meeting" in out and "is my sip enough to stop at 50" in out and "PF" in out
     assert (sid, "day_before") not in upkeep.send_due(slot - timedelta(hours=22))     # never twice
     hour = upkeep.send_due(slot - timedelta(minutes=50))
@@ -34,7 +38,19 @@ def test_reminders_go_once_each_in_their_window(capsys):
     assert all(x[0] != sid for x in upkeep.send_due(slot + timedelta(minutes=5)))     # past meetings: nothing
 
 
-def test_same_day_booking_gets_only_the_hour_reminder():
+def _email_on(monkeypatch):
+    monkeypatch.setattr(upkeep.settings, "SMTP_URL", "smtp://user:pass@mail.example.com:587")
+    monkeypatch.setattr(upkeep.followup, "send_email", lambda to, subject, body, ics=None: "sent")
+
+
+def test_with_email_off_no_reminder_is_marked_as_gone():
+    sid, slot = _booked()
+    assert upkeep.send_due(slot - timedelta(hours=23)) == []
+    assert REPO.claim_reminder(sid, "day_before")                 # still unclaimed, so it can go once email is on
+
+
+def test_same_day_booking_gets_only_the_hour_reminder(monkeypatch):
+    _email_on(monkeypatch)
     sid, slot = _booked()
     sent = upkeep.send_due(slot - timedelta(hours=2))
     assert (sid, "day_before") not in sent

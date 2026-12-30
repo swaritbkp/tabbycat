@@ -11,11 +11,16 @@ from urllib.parse import urlparse
 from . import settings
 
 
+def email_on() -> bool:
+    """Email is on only when HELLO60_SMTP_URL is set. Off, the host copies each message and sends it themselves."""
+    return bool(settings.SMTP_URL)
+
+
 def send_email(to: str, subject: str, body: str, ics: str | None = None) -> str:
-    """Send via SMTP if HELLO60_SMTP_URL is set (smtp://user:pass@host:port), else print. Returns 'sent' or 'printed'."""
-    if not settings.SMTP_URL:
-        print(f"--- email to {to}: {subject}\n{body}\n{'[meeting.ics attached]' if ics else ''}\n---")
-        return "printed"
+    """Send via SMTP if HELLO60_SMTP_URL is set (smtp://user:pass@host:port). Returns 'sent', or 'off' when email is
+    off: then nothing is sent and nothing is printed, so the address and the message never reach the server log."""
+    if not email_on():
+        return "off"
     if any(c in (to + subject) for c in "\r\n"):
         raise ValueError("line breaks are not allowed in an email address or subject")
     u = urlparse(settings.SMTP_URL)

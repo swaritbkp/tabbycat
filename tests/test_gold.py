@@ -216,7 +216,9 @@ def test_whatif_in_words_reads_back_then_answers():
 
 def test_followup_needs_its_own_box_and_goes_once(monkeypatch):
     sent = []
-    monkeypatch.setattr("hello60.followup.send_email", lambda to, subject, body, ics=None: sent.append((to, body)))
+    monkeypatch.setattr("hello60.settings.SMTP_URL", "smtp://user:pass@mail.example.com:587")
+    monkeypatch.setattr("hello60.followup.send_email",
+                        lambda to, subject, body, ics=None: sent.append((to, body)) or "sent")
     _, no_sid, go_no = confirmed("fu")
     go_no(action="book")
     go_no(action="email_only")

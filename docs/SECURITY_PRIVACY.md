@@ -9,6 +9,7 @@
 - **Access:** host dashboard behind a token compared in constant time; HttpOnly, SameSite=Strict cookie (Secure with `HELLO60_HTTPS=1`); 10 sign-in tries per 10 minutes. Per-host accounts after the hackathon.
 - **Abuse:** limits below; prompt-injection check before routing; coach answers that read like instructions are stored as removed.
 - **Calendar files:** never carry the session id (it opens the answers and the delete); each event's id is a keyed hash of it (HMAC-SHA256 with the host token), stable per booking (`test_no_calendar_file_carries_the_session_id`).
+- **Email off:** nothing is printed; the host copies each approved message, so no address or message text reaches the server log (`test_email_off_never_prints_the_address_or_the_message`).
 - **Logs:** one JSON line per request with request id, route, status and time; session ids only as a short hash; no names, emails, phone numbers, bodies or answer text (tested).
 - **Errors:** a 500 returns a request id and no internal detail.
 - **Secrets:** `.env` only, git-ignored and not loaded under tests; never in code, traces or chat. CI scans for committed keys.

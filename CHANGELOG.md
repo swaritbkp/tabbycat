@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.3 (Dec 30, 2026): step 4 of Pankaj's plan (branch fix/copy-message)
+- The contact step says "so Neha can reach you", not "for the confirmation".
+- With email off (no HELLO60_SMTP_URL), the host sees "Copy message" in place of "Send": approving shows the
+  message, the address and the subject to copy and send from their own email or WhatsApp. The brief is "approved",
+  never "sent". With email on, nothing changes.
+- With email off, the server log never prints the email address or the message text (it used to print both).
+  Reminders aren't marked as gone while email is off.
+
 ## 0.14.2 (Dec 29, 2026): six fixes from Pankaj's live phone test (branch fix/live-phone-test)
 - Privacy: calendar files (meeting, promise, check-up, and the email attachment) no longer carry the session id,
   which opens the chat's answers and its delete. Each event's id is a keyed hash (HMAC with a server secret), the same for the same booking.

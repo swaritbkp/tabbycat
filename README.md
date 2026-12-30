@@ -93,7 +93,7 @@ Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema i
 | `HELLO60_MODEL`, `HELLO60_MODEL_FALLBACKS` | Main model and backups, tried in order | `gpt-4o-mini`, none |
 | `DATABASE_URL` | Postgres | empty: in memory |
 | `HELLO60_DB_POOL_MAX` | Postgres connections per server | 10 |
-| `HELLO60_SMTP_URL` | Email sending | empty: printed |
+| `HELLO60_SMTP_URL` | Email sending | empty: off; the host copies each message (Copy message) and nothing is printed |
 | `HELLO60_RETAIN_DAYS` | Days before unbooked answers are deleted | 30 |
 | `HELLO60_MARKET_LIVE` | Live Nifty and Sensex levels in the chat (Yahoo Finance, no key). 0 turns them off; dated rates still show | 1 |
 | `HELLO60_RETAIN_BOOKED_DAYS` | Days after the meeting or email request before those answers and contact details are deleted | 90 |
@@ -110,7 +110,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 600 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 609 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -152,7 +152,7 @@ back to the person before it is used, so a misread (one case tried "say 10 crore
 
 **Evals on the live model:** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
-the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 600 tests.
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 609 tests.
 
 ## By the numbers
 57 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).

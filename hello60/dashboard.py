@@ -74,6 +74,21 @@ def _page(title: str, inner: str) -> HTMLResponse:
                         f"{inner}<p class=s>{foot}</p>")
 
 
+def send_words() -> tuple[str, str, str]:
+    """The host's buttons: with email off nothing is sent, so the host copies the message instead."""
+    if followup.email_on():
+        return "Approve and send", "Send", "Send anyway"
+    return "Copy message", "Copy message", "Copy anyway"
+
+
+def copy_page(to: str, subject: str, body: str, back: str) -> HTMLResponse:
+    """Email is off: the approved message, ready for the host to copy and send from their own Gmail or WhatsApp."""
+    return _page("Copy message", f"<div class=b><h2>Copy message</h2><p>Email is off, so Hello60 sent nothing. Copy "
+                 f"this message and send it yourself, from your own email or WhatsApp.</p><p><b>To:</b> "
+                 f"{html.escape(to)}</p><p><b>Subject:</b> {html.escape(subject)}</p>"
+                 f"<textarea readonly>{html.escape(body)}</textarea></div><p><a href={back}>Back</a></p>")
+
+
 def suggested_answer(session_id: str) -> str:
     s = REPO.get(session_id)
     text = "\n".join(q["yours"] for q in s.questions if q.get("yours"))
@@ -188,7 +203,7 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
             ans = html.escape(suggested_answer(b["session_id"]))
             form = (f"<form method=post action=/host/briefs/{bid}/send><p><b>Answer to send</b> "
                     f"<span class=s>(your disclaimers are added automatically)</span></p>"
-                    f"<textarea name=answer_text>{ans}</textarea><p><button>Approve and send</button></p></form>")
+                    f"<textarea name=answer_text>{ans}</textarea><p><button>{send_words()[0]}</button></p></form>")
         reason = (f"<p class=why>Why now: {html.escape('; '.join(why))}.</p>" if why else "")
         from .host_tools import wa_link
         sid = html.escape(b["session_id"])
@@ -277,20 +292,25 @@ def host_send(brief_id: str, answer_text: str = Form(...), confirm: str | None =
     warnings = check_answer(b["session_id"], answer_text)
     if warnings and confirm != "yes":
         w = "".join(f"<p class=w>{html.escape(x)}</p>" for x in warnings)
+        _, button, anyway = send_words()
         return _page("Check before sending",
                      f"<div class=b>{w}<form method=post><textarea name=answer_text>{html.escape(answer_text)}"
-                     f"</textarea><label><input type=checkbox name=confirm value=yes> Send anyway</label>"
-                     f"<p><button>Send</button></p></form></div>")
+                     f"</textarea><label><input type=checkbox name=confirm value=yes> {anyway}</label>"
+                     f"<p><button>{button}</button></p></form></div>")
     s = REPO.get(b["session_id"])
     contact = REPO.contact(s.session_id)
     b["status"] = "approved"
+    copy = None
     if contact:
         from .app import _booking_ics  # local import avoids a cycle
         subject, body = followup.approved_answer_email(answer_text)
-        followup.send_email(contact.email, subject, body, ics=_booking_ics(s.session_id, s.booking) if s.booking else None)
-        b["status"] = "sent"
+        if followup.send_email(contact.email, subject, body,
+                               ics=_booking_ics(s.session_id, s.booking) if s.booking else None) == "sent":
+            b["status"] = "sent"
+        else:                                         # email off: approved, and the host copies it
+            copy = copy_page(contact.email, subject, body, "/host")
     b["approved_answer"] = answer_text
     REPO.save_brief(b)
     audit.record("brief_" + b["status"], b["brief_id"], warnings=len(warnings), edited=answer_text !=
                  suggested_answer(b["session_id"]))
-    return RedirectResponse("/host", status_code=303)
+    return copy or RedirectResponse("/host", status_code=303)

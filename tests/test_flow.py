@@ -49,7 +49,7 @@ def test_full_flow():
     mine = next(x for x in briefs if x["session_id"] == sid)
     assert "[GAP]" in mine["markdown"] and "which fund" in mine["markdown"]
     ok = client.post(f"/host/briefs/{mine['brief_id']}/approve", headers=AUTH).json()
-    assert ok["status"] == "sent"
+    assert ok == {"status": "approved", "email": "off"}       # email off: approved, the host copies and sends it
 
 
 def test_adviser_needs_token():

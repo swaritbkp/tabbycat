@@ -6,7 +6,7 @@ For the distributor, RM or adviser running an event, and whoever sets Hello60 up
 1. **Set the host.** In `.env`: `HELLO60_PROFILE` (`mutual_fund_distributor`, `bank_rm` or `sebi_ria`), `HELLO60_HOST_NAME`, `HELLO60_HOST_REG_NO` (ARN or SEBI number) and a long random `HELLO60_HOST_TOKEN`.
 2. **Set your hours.** Edit `config/host_availability.yaml`: the weekly windows when you can meet, slot length, how far ahead slots start.
 3. **Check the rules.** In `rules/rules.yaml`, any rule with `valid_until` in the past needs a fresh figure (the PPF rate is set by quarter). Rules marked `draft` still show; verify them and set `status: verified`, `verified_by` and `verified_on`.
-4. **Start and check.** `make run`, then open `/ready`. `ready: true` means config and storage are fine. Anything under `degraded` (no model key, tracing off, email printed) still works, just more simply.
+4. **Start and check.** `make run`, then open `/ready`. `ready: true` means config and storage are fine. Anything under `degraded` (no model key, tracing off, email off) still works, just more simply.
 5. **Make the QR.** Point it at the event's chat page, for example `https://<your-host>/e/chd-2027-01-10`. The event id is letters, digits, dashes and underscores, up to 40 characters.
 
 ## Putting it online (the live link)

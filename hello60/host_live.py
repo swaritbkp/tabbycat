@@ -23,7 +23,7 @@ from fastapi import APIRouter, Cookie, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import audit, calc, fi_evals, settings
-from .dashboard import EVENT_OK, _ok, _page, call_first
+from .dashboard import EVENT_OK, _ok, _page, call_first, copy_page, send_words
 from .store import REPO
 
 router = APIRouter()
@@ -461,7 +461,7 @@ def followups_page(hello60_host: str | None = Cookie(default=None)):
                     f"Checked version{(' (' + html.escape(d.get('why') or '') + ')') if d.get('why') else ''}.")
             cards.append(f"<div class=b><p class=s>{html.escape(s.event_id)} · {note}</p>"
                          f"<form method=post action=/host/followups/{sid}/send><textarea name=text>"
-                         f"{html.escape(d['text'])}</textarea><p><button>Approve and send</button> "
+                         f"{html.escape(d['text'])}</textarea><p><button>{send_words()[0]}</button> "
                          "<span class=s>Edits are checked for numbers Hello60 didn't calculate.</span></p></form></div>")
         else:
             cards.append(f"<div class=b><p>{html.escape(s.event_id)}: asked {len(s.questions)} question(s), "
@@ -515,17 +515,22 @@ def followup_send(session_id: str, text: str = Form(..., max_length=3000), confi
         warnings.append("Your licence profile does not allow these words: " + ", ".join(bad) + ".")
     if warnings and confirm != "yes":
         w = "".join(f"<p class=w>{html.escape(x)}</p>" for x in warnings)
+        _, button, anyway = send_words()
         return _page("Check before sending", f"<div class=b>{w}<form method=post><textarea name=text>"
-                     f"{html.escape(text)}</textarea><label><input type=checkbox name=confirm value=yes> Send anyway"
-                     "</label><p><button>Send</button></p></form></div>")
+                     f"{html.escape(text)}</textarea><label><input type=checkbox name=confirm value=yes> {anyway}"
+                     f"</label><p><button>{button}</button></p></form></div>")
     contact = REPO.contact(session_id)
     if contact is None:
         raise HTTPException(409, "no email on file")
     body = text.strip() + "\n\n" + "\n".join(settings.disclaimer_lines())
-    followup.send_email(contact.email, f"Following up on {settings.HOST_NAME.split()[0]}'s money talk", body)
+    subject = f"Following up on {settings.HOST_NAME.split()[0]}'s money talk"
+    status = followup.send_email(contact.email, subject, body)
     s.plans["followup_sent"] = datetime.now(UTC).isoformat(timespec="seconds")
     s.plans.pop("followup_draft", None)
     REPO.save(s)
     REPO.log_consent(session_id, "one follow-up email", "used")
-    audit.record("followup_sent", session_id, warnings=len(warnings), edited=text.strip() != d.get("text", "").strip())
+    audit.record("followup_sent" if status == "sent" else "followup_copied", session_id, warnings=len(warnings),
+                 edited=text.strip() != d.get("text", "").strip())
+    if status != "sent":                              # email off: the host copies it and sends it themselves
+        return copy_page(contact.email, subject, body, "/host/followups")
     return RedirectResponse("/host/followups", status_code=303)
