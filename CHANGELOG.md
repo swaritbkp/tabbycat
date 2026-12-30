@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.4 (Dec 30, 2026): Show message again (asked by Pankaj)
+- An approved brief that wasn't emailed (email off) has a "Show message again" link on the host page, so the host
+  can copy the message after the first time. It only shows the message; nothing changes.
+
 ## 0.14.3 (Dec 30, 2026): step 4 of Pankaj's plan (branch fix/copy-message)
 - The contact step says "so Neha can reach you", not "for the confirmation".
 - With email off (no HELLO60_SMTP_URL), the host sees "Copy message" in place of "Send": approving shows the

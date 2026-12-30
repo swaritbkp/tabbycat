@@ -81,4 +81,5 @@ The step endpoints below stay for integrations and tests; the agent's tools call
 | GET /host/report/{id} | - | one event's report, each rate defined | Signed in; spread and topics only for 5 or more |
 | POST /host/logout | - | redirect | Clears the host cookie |
 | POST /host/login | token (form) | redirect | Sets an HttpOnly, SameSite=Strict cookie for 12 hours; 10 tries per 10 minutes |
-| POST /host/briefs/{id}/send | answer_text, confirm? (form) | redirect or a warning page | Warns on new numbers or forbidden words; tick "Send anyway" to override |
+| POST /host/briefs/{id}/send | answer_text, confirm? (form) | redirect, a warning page, or the message to copy (email off) | Warns on new numbers or forbidden words; tick "Send anyway" (or "Copy anyway") to override |
+| GET /host/briefs/{id}/message | - | the approved message to copy | Email off: "Show message again" on an approved brief; changes nothing; 404 unless approved |

@@ -204,6 +204,8 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
             form = (f"<form method=post action=/host/briefs/{bid}/send><p><b>Answer to send</b> "
                     f"<span class=s>(your disclaimers are added automatically)</span></p>"
                     f"<textarea name=answer_text>{ans}</textarea><p><button>{send_words()[0]}</button></p></form>")
+        if b["status"] == "approved" and REPO.contact(b["session_id"]):     # email off: the host copies it
+            form = f"<p><a href=/host/briefs/{bid}/message>Show message again</a></p>"
         reason = (f"<p class=why>Why now: {html.escape('; '.join(why))}.</p>" if why else "")
         from .host_tools import wa_link
         sid = html.escape(b["session_id"])
@@ -276,6 +278,22 @@ def host_logout(hello60_host: str | None = Cookie(default=None)):
     r = RedirectResponse("/host", status_code=303)
     r.delete_cookie(COOKIE, httponly=True, samesite="strict", secure=os.getenv("HELLO60_HTTPS") == "1")
     return r
+
+
+@router.get("/host/briefs/{brief_id}/message", response_class=HTMLResponse)
+def host_message_again(brief_id: str, hello60_host: str | None = Cookie(default=None)):
+    """The approved message again, to copy: email off, so the host sends it themselves. Changes nothing."""
+    if not _ok(hello60_host):
+        raise HTTPException(401, "sign in first")
+    try:
+        b = REPO.brief(brief_id)
+    except KeyError:
+        raise HTTPException(404, "brief not found") from None
+    contact = REPO.contact(b["session_id"])
+    if b["status"] != "approved" or not b.get("approved_answer") or contact is None:
+        raise HTTPException(404, "no approved message to show")
+    subject, body = followup.approved_answer_email(b["approved_answer"])
+    return copy_page(contact.email, subject, body, "/host")
 
 
 @router.post("/host/briefs/{brief_id}/send", response_class=HTMLResponse)
