@@ -157,3 +157,25 @@ def test_ready_says_email_is_off_not_printed():
     r = TestClient(app).get("/ready").json()
     assert not any("printed" in d for d in r["degraded"])
     assert any(d.startswith("email off") for d in r["degraded"])
+
+
+# ---------------------------------------------------------------- 4. "Show message again" on an approved brief
+
+def test_an_approved_brief_can_show_its_message_again():
+    sid = emailed()
+    c = host()
+    bid = brief_of(sid)["brief_id"]
+    c.post(f"/host/briefs/{bid}/send", data={"answer_text": "Thank you for asking."})
+    page = c.get("/host").text
+    assert "Show message again" in page and f"/host/briefs/{bid}/message" in page
+    again = c.get(f"/host/briefs/{bid}/message")
+    assert again.status_code == 200 and "Copy message" in again.text
+    assert "Thank you for asking." in again.text and EMAIL in again.text
+    assert brief_of(sid)["status"] == "approved"                     # looking again changes nothing
+
+
+def test_show_message_again_needs_sign_in_and_an_approved_brief():
+    sid = emailed()
+    bid = brief_of(sid)["brief_id"]
+    assert TestClient(app).get(f"/host/briefs/{bid}/message").status_code == 401
+    assert host().get(f"/host/briefs/{bid}/message").status_code == 404     # still a draft: nothing to show
