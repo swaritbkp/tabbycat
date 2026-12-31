@@ -361,6 +361,7 @@ def test_v2_on_both_backends_extras_device_panel_and_export(backend):
     journal, and the export verifies."""
     a = answered(Chat())
     a.tap("remember_yes")
+    a.tap("device_keep_yes")
     a.tap("coach_no")
     a("My daughter is 5")
     a("I moved to Pune")

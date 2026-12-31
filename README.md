@@ -17,11 +17,11 @@ reason to call. Every other real-business entry automates back-office work; this
 ## For judges: try these, then check us
 | Try this on the live app or locally | What you should see | Proof in the repo |
 |---|---|---|
-| Answer five questions, tap Remember me | A return code; this phone will ask "is this you?" next time | `tests/test_angels.py` |
+| Answer five questions, tap Remember me | A return code, then "Is this your own phone?" (off unless they say yes) | `tests/test_angels.py` |
 | "My daughter is 5", "I moved to Pune" | Kept and used for cover; the money check stops asking them | tests, item 1 |
 | "What's my blood group?" "What's my name?" | "I don't know", and what memory does keep, never a guess | tests, item 1 |
 | "I want to stop at 55 or 58" | Which should I use? Two buttons, nothing assumed | tests, item 1 |
-| New chat (Menu, Start over) on the same phone | "Is that you?", nothing shown until yes | tests, item 3 |
+| On their own phone (said yes), a new chat (Menu, Start over) | "Is that you?", nothing shown until yes | tests, item 3 |
 | New chat on another phone, type the code | Answers read back, last time's goals and promise named | tests, item 4 |
 | "We spend 70k now" | Read back old beside new, then kept; the host's brief says "Home spend up ₹10,000 a month since 31 Dec" | tests, item 2 |
 | Come back with someone else's code and say "I'm 31" | "Are you the same person?" before anything changes | tests, item 7 |
@@ -58,8 +58,8 @@ The 90 held-out questions: 83 on the first live run, 90 after the fixes (see [ev
 What is kept, only after a tap on Remember me: the six confirmed answers, and the plan details they add (family size
 and youngest's age, city, goals, a saving promise, risk band, holdings by category, topics asked). Every value is a
 number, a short id or a choice; free text, names, emails and phones are refused by the memory service itself. The
-return code and the phone token are stored only as hashes. The phone token rides in an HttpOnly, SameSite=Strict
-cookie the page can't read.
+return code and the phone token are stored only as hashes. The phone is remembered only when they say it is their own,
+and the token rides in an HttpOnly, SameSite=Strict cookie the page can't read.
 
 A deletion receipt, as the service writes it for "forget my city" (no content, only a keyed digest):
 ```json

@@ -120,6 +120,8 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
         out = [Chip(id="forget_yes", label="Yes, forget"), Chip(id="forget_no", label="No, keep it")] + out
     if s.memory.get("identity"):
         out = [Chip(id="same_yes", label="Yes, it's me"), Chip(id="same_no", label="No, start fresh")]
+    if s.memory.get("ask_phone"):
+        out = [Chip(id="device_keep_yes", label="Yes, my own phone"), Chip(id="device_keep_no", label="No, shared phone")] + out
     two = s.memory.get("either")
     if two:
         out = [Chip(id="either", label=two["a"], value=two["a"]), Chip(id="either", label=two["b"], value=two["b"])] + out
@@ -721,18 +723,13 @@ def on_remember(t: Turn) -> None:
     except memory.MemoryDown:
         t.say("memory.down")
         return
-    s.memory.update(pid=pid, saved=facts, extras=extras)
-    try:
-        token, _ = memory.device(pid)                 # this phone may ask "is this you?" next time (a sealed cookie)
-        DEVICE_OUT.set(("set", token))
-        s.memory["device"] = True
-    except memory.MemoryDown:
-        pass
+    s.memory.update(pid=pid, saved=facts, extras=extras, ask_phone=True)
     t.intent = "memory:yes"
     t.say("memory.saved")
     day = datetime.fromisoformat(until).astimezone(timezone(timedelta(hours=5, minutes=30)))
     t.card("memory_code", {"code": code, "until": f"{day.day} {day:%B %Y}"})
     t.say("memory.code.keep")
+    t.say("memory.phone.ask")
 
 
 def on_code(t: Turn, raw: str) -> None:
@@ -886,6 +883,28 @@ def device_not_me(t: Turn) -> None:
     except memory.MemoryDown:
         pass
     t.say("memory.device.no")
+
+
+def on_keep_phone(t: Turn, yes: bool) -> None:
+    """"Is this your own phone?": off unless they say yes, since a shared phone would show the next person their
+    answers after one tap. The return code works either way."""
+    s = t.s
+    t.intent = "memory:phone:" + ("yes" if yes else "no")
+    if yes and s.memory.get("pid"):
+        try:
+            token, _ = memory.device(s.memory["pid"])
+        except memory.MemoryDown:
+            t.say("memory.down")
+            return
+        DEVICE_OUT.set(("set", token))
+        s.memory["device"] = True
+        t.say("memory.phone.yes")
+    else:
+        t.say("memory.phone.no")
+    if s.stage in QUESTIONS:
+        t.say(QUESTIONS[s.stage][0])
+    elif s.stage == "coach_offer":
+        t.say("coach.offer", first=host())
 
 
 def on_device_forget(t: Turn) -> None:
@@ -2042,6 +2061,9 @@ def handle(t: Turn, inp: TurnIn) -> None:
         return on_remember(t)
     if a == "device_forget":                           # "Not on this phone" on the code card
         return on_device_forget(t)
+    if a in ("device_keep_yes", "device_keep_no") and s.memory.pop("ask_phone", None):
+        return on_keep_phone(t, a == "device_keep_yes")
+    s.memory.pop("ask_phone", None)                    # anything else: the phone is not remembered
     if a in ("same_yes", "same_no") and s.memory.get("identity"):
         return on_same_person(t, a == "same_yes")
     if s.memory.get("identity") and raw and not a:      # typed instead of tapping

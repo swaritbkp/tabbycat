@@ -102,7 +102,11 @@ COPY: dict[str, str] = {
     "hint.item": "Is that one part of your spending? Tell me what your home spends in all, like this: I spend about "
                  "{eg} a month now.",
     "memory.code.keep": "Keep the code private, like a PIN. Type it, or open your return link, at the start of a new "
-                        "chat. On this phone I'll just ask if it's you; on a shared phone, tap Not on this phone.",
+                        "chat. It works on any phone.",
+    "memory.phone.ask": "Is this your own phone? If it is, I can remember you on it too, so next time it just asks if "
+                        "it's you. On a shared phone, say no: the code is enough.",
+    "memory.phone.yes": "Done. Next time on this phone I'll ask if it's you before showing anything.",
+    "memory.phone.no": "Okay, this phone won't remember you. Use your code next time.",
     "memory.recall.none": "I'm not remembering anything for this chat. If you have a return code, start a new chat "
                           "with it.",
     "memory.recall.empty": "I don't have any of your answers now. You asked me to forget them.",

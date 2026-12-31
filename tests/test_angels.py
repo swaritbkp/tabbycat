@@ -190,6 +190,7 @@ def test_extras_never_hold_free_text_or_names(fake):
 def test_the_same_phone_is_asked_is_this_you_and_shows_nothing_before_yes(fake):
     ch = answered(Chat())
     ch.tap("remember_yes")
+    ch.tap("device_keep_yes")
     assert "h60_device" in c.cookies
     back = Chat(same_phone=True)
     back.tap("hello")
@@ -204,6 +205,7 @@ def test_not_me_starts_fresh_and_the_phone_forgets_but_the_code_still_works(fake
     ch = answered(Chat())
     ch.tap("remember_yes")
     code = ch.card("memory_code")["code"]
+    ch.tap("device_keep_yes")
     back = Chat(same_phone=True)
     back.tap("hello")
     back.tap("device_no")
@@ -220,6 +222,7 @@ def test_not_me_starts_fresh_and_the_phone_forgets_but_the_code_still_works(fake
 def test_not_on_this_phone_from_the_code_card(fake):
     ch = answered(Chat())
     ch.tap("remember_yes")
+    ch.tap("device_keep_yes")
     ch.tap("device_forget")
     assert "This phone won't ask for you again" in ch.said
     back = Chat(same_phone=True)
@@ -229,7 +232,8 @@ def test_not_on_this_phone_from_the_code_card(fake):
 
 def test_the_device_token_never_reaches_the_page_or_the_transcript(fake):
     ch = answered(Chat())
-    r = c.post(f"/sessions/{ch.sid}/turn", json={"action": "remember_yes"})
+    ch.tap("remember_yes")
+    r = c.post(f"/sessions/{ch.sid}/turn", json={"action": "device_keep_yes"})
     token = c.cookies.get("h60_device")
     assert token and token not in r.text
     assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
@@ -243,6 +247,7 @@ def test_the_device_token_never_reaches_the_page_or_the_transcript(fake):
 def test_forget_me_also_makes_the_phone_forget(fake):
     ch = at_menu(answered(Chat()))
     ch.tap("remember_yes")
+    ch.tap("device_keep_yes")
     ch("forget everything about me")
     ch.tap("forget_yes")
     back = Chat(same_phone=True)
@@ -378,6 +383,7 @@ def test_after_forget_me_nothing_is_left_in_memory_the_record_the_crm_queue_or_t
     monkeypatch.setattr(webhook, "enabled", lambda: True)
     ch = at_menu(answered(Chat()))
     ch.tap("remember_yes")
+    ch.tap("device_keep_yes")
     ch("forget everything about me")
     ch.tap("forget_yes")
     assert fake.people == {} and fake.devices == {} and fake.codes == {} and fake.events == {}
@@ -515,3 +521,31 @@ def test_pankaj_2_a_queued_forget_that_finishes_also_clears_this_chats_copy(fake
     ch("where do I live?")
     assert "erased your city" in ch.said
     assert "Pune" not in ch.said.split("erased your city")[1] and "I don't know your city" in ch.said
+
+
+def test_pankaj_3_the_phone_is_not_remembered_unless_they_say_it_is_their_own(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    assert "h60_device" not in c.cookies, "off by default"
+    assert "Is this your own phone?" in ch.said
+    assert ch.chips()[:2] == ["device_keep_yes", "device_keep_no"]
+    code = ch.card("memory_code")["code"]
+    ch.tap("device_keep_no")
+    assert "h60_device" not in c.cookies
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" not in back.said and "hello_start" in back.chips()
+    other = Chat()
+    other.tap("hello")
+    other.tap("memory_code", code)
+    assert other.card("readback") is not None, "the return code works either way"
+
+
+def test_pankaj_3_their_own_phone_on_a_yes(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    ch.tap("device_keep_yes")
+    assert "h60_device" in c.cookies
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" in back.said
