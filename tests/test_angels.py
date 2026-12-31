@@ -387,3 +387,33 @@ def test_after_forget_me_nothing_is_left_in_memory_the_record_the_crm_queue_or_t
     back = Chat(same_phone=True)
     back.tap("hello")
     assert "Is that you?" not in back.said
+
+
+# ---------------------------------------------------------------- item 2: the host sees what changed
+
+def test_the_brief_of_a_returner_opens_on_what_changed_and_they_rank_higher(fake, monkeypatch):
+    from hello60 import brief
+    from hello60.dashboard import call_first
+    from hello60.store import REPO
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    code = ch.card("memory_code")["code"]
+    ch.tap("promise_start")
+    ch.tap("promise_size", "0.1")
+    ch("April")
+    back = Chat()
+    back.tap("hello")
+    back.tap("memory_code", code)
+    back.tap("change")
+    back.tap("edit", "spend")
+    back("70k")
+    back.tap("confirm")
+    md = brief.draft(REPO.get(back.sid))["markdown"]
+    assert "## Since their last visit" in md
+    assert "Home spend up ₹10,000 a month since" in md and "₹60,000 a month then, ₹70,000 a month now" in md
+    assert "Saving promise from last time: raise saving by 10% each Apr" in md
+    score, why = call_first(back.sid)
+    first_score, _ = call_first(ch.sid)
+    assert score > first_score and any("came back to Hello60 on their own, and changed home spend" in w for w in why)
+    row = next(r for r in REPO.funnel() if r["event_id"] == REPO.get(back.sid).event_id)
+    assert row["returned"] >= 1 and row["remembered"] >= 2

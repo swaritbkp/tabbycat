@@ -324,7 +324,9 @@ class PostgresRepo:
                 "count(*) filter (where (s.state->>'answers_confirmed')::boolean) as finished, "
                 "count(*) filter (where jsonb_array_length(coalesce(s.state->'questions', '[]'::jsonb)) > 0) as asked, "
                 "count(b.session_id) as booked, "
-                "count(*) filter (where c.session_id is not null and b.session_id is null) as emailed "
+                "count(*) filter (where c.session_id is not null and b.session_id is null) as emailed, "
+                "count(*) filter (where s.state->'memory'->>'pid' is not null) as remembered, "
+                "count(*) filter (where (s.state->'memory'->>'loaded')::boolean) as returned "
                 "from sessions s left join bookings b using (session_id) left join contacts c using (session_id) "
                 "group by s.event_id order by started desc").fetchall()
         return [dict(r) for r in rows]

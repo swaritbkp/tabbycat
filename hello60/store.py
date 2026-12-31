@@ -294,12 +294,14 @@ class MemoryRepo:
         for sid in list(self._s):
             s = self.get(sid)
             row = out.setdefault(s.event_id, {"event_id": s.event_id, "started": 0, "finished": 0, "asked": 0,
-                                              "booked": 0, "emailed": 0})
+                                              "booked": 0, "emailed": 0, "remembered": 0, "returned": 0})
             row["started"] += 1
             row["finished"] += s.answers_confirmed
             row["asked"] += bool(s.questions)
             row["booked"] += s.session_id in self._slots.values()
             row["emailed"] += s.session_id in self._c and s.session_id not in self._slots.values()
+            row["remembered"] += bool((s.memory or {}).get("pid"))
+            row["returned"] += bool((s.memory or {}).get("loaded"))
         return sorted(out.values(), key=lambda r: -r["started"])
 
     def purge_unbooked(self, older_than: datetime) -> int:

@@ -6,7 +6,7 @@ distributor or RM host the brief is facts and questions only: no advice and no p
 """
 from __future__ import annotations
 
-from . import calc, coach, settings
+from . import calc, coach, memory, settings
 from .money import words_inr
 from .store import Session, new_id
 
@@ -97,6 +97,76 @@ def _area_heads(s: Session) -> dict[str, str]:
     return lines
 
 
+LABELS = {"age": "age", "spend": "home spend", "save": "monthly saving", "saved": "savings so far",
+          "stop": "stop age", "equity": "share in equity"}
+_EQ = {"hardly_any": "hardly any", "about_a_quarter": "about a quarter", "about_half": "about half", "most": "most",
+       "not_sure": "not sure"}
+
+
+def since_last_visit(s: Session) -> dict[str, tuple[dict, dict]]:
+    """For someone back by code or phone: each confirmed answer that differs from what memory held, old beside new."""
+    last = (s.memory or {}).get("last") or {}
+    if not last or not s.answers_confirmed:
+        return {}
+    now = memory.facts_from_draft(s.draft)
+    return {k: (last["facts"][k], now[k]) for k in memory.SLOTS
+            if k in (last.get("facts") or {}) and k in now and last["facts"][k] != now[k]}
+
+
+def _fact_words(k: str, v: dict) -> str:
+    if k == "equity":
+        return _EQ.get(str(v.get("value")), "not sure")
+    if k in ("age", "stop"):
+        return str(v["value"])
+    return words_inr(v["value"]) + {"month": " a month", "year": " a year"}.get(v.get("period", ""), "")
+
+
+def _day(iso: str | None) -> str:
+    from datetime import datetime
+    try:
+        d = datetime.fromisoformat(str(iso))
+    except ValueError:
+        return "their last visit"
+    return f"{d.day} {d:%b}"
+
+
+def _return_lines(s: Session) -> list[str]:
+    """The returning prospect, opened on what changed: memory turned into a reason to call."""
+    mem = s.memory or {}
+    last = mem.get("last")
+    if not mem.get("loaded") or not last:
+        return []
+    out = ["", "## Since their last visit (from Omega Memory, kept with their consent)"]
+    changed = since_last_visit(s)
+    for k, (old, new) in changed.items():
+        when = _day((last.get("since") or {}).get(k))
+        if k in ("spend", "save", "saved") and old.get("period") == new.get("period"):
+            diff = new["value"] - old["value"]
+            per = {"month": " a month", "year": " a year"}.get(new.get("period", ""), "")
+            out.append(f"- {LABELS[k].capitalize()} {'up' if diff > 0 else 'down'} {words_inr(abs(diff))}{per} since "
+                       f"{when}: {_fact_words(k, old)} then, {_fact_words(k, new)} now.")
+        else:
+            out.append(f"- {LABELS[k].capitalize()}: {_fact_words(k, old)} on {when}, {_fact_words(k, new)} now.")
+    if not changed:
+        out.append(f"- Their six answers are the same as on {_day(last.get('at') or next(iter((last.get('since') or {}).values()), None))}.")
+    ex = last.get("extras") or {}
+    p = ex.get("pledge")
+    if p:
+        out.append(f"- Saving promise from last time: raise saving by {round(100 * float(p['pct']))}% each "
+                   f"{p['month']}. Ask how it went.")
+    for g in ex.get("goals") or []:
+        label = calc.GOALS.get(g["kind"], {}).get("label", g["kind"].replace("_", " "))
+        out.append(f"- Goal from last time: {label.lower()}, {words_inr(g['cost'])} in today's money, in {g['years']} years.")
+    if ex.get("dependants"):
+        d = ex["dependants"]
+        out.append(f"- Family: {d['count']} dependent child{'ren' if d['count'] != 1 else ''}"
+                   + (f", youngest aged {d['youngest_age']}." if d.get("youngest_age") is not None else "."))
+    if ex.get("city"):
+        out.append(f"- City: {ex['city'].get('name', 'not named')} ({ex['city']['tier'].replace('tier2', 'tier 2')}).")
+    out.append("- Open the call with what changed; it's why they came back.")
+    return out
+
+
 def draft(s: Session) -> dict:
     p = s.person
     if p is None:
@@ -110,6 +180,9 @@ def draft(s: Session) -> dict:
         f"- Age {p.age}; would like to stop at {p.stop_age}.",
         (f"- Household spend {words_inr(p.monthly_spend)} a month (EMIs not included); saving "
          f"{words_inr(p.monthly_saving)} a month; savings so far {words_inr(p.savings_so_far)}."),
+    ]
+    lines += _return_lines(s)
+    lines += [
         "",
         "## 2. Their goals and concerns, in their words",
     ]
