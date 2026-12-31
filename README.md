@@ -231,6 +231,14 @@ the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core mod
 - **Prompts:** versioned prompt files; the version is on every model span.
 - **Gateway and guardrails:** personal-data masking, prompt-injection check, budget, failover.
 
+**As it looks in Future AGI** (project HELLO60, taken Dec 31 from the live app):
+
+![One agent_turn trace: the person corrects a number, the model reads it, the app reads it back](docs/screenshots/future-agi/trace_memory_update.jpg)
+
+- [One trace, above](docs/screenshots/future-agi/trace_memory_update.jpg): "We spend 70k now" in the rehearsal. `memory_intent` calls the model once (gpt-4o-mini, 1.5 s), `read_back` shows old beside new, intent `correction:saved`.
+- [Traces over the week](docs/screenshots/future-agi/traces.jpg): turns per day and average latency.
+- [detect_hallucination](docs/screenshots/future-agi/eval_detect_hallucination.jpg) (131 runs) and [is_harmful_advice](docs/screenshots/future-agi/eval_is_harmful_advice.jpg) (125 runs): runs per day, pass rate and each result. The Dec 28 runs include the plain-chatbot comparison above.
+
 ## Docs
 [Agent design](docs/AGENT_DESIGN.md) · [Deeper look and progress](docs/DEEP_CHECK.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Host runbook](docs/RUNBOOK.md) · [Speed targets](docs/SLO.md) · [Fix log](docs/FIX_LOG.md) · [Evals](docs/EVALS.md) · [Security and privacy](docs/SECURITY_PRIVACY.md) · [Future AGI setup](docs/FUTURE_AGI_SETUP.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Changelog](CHANGELOG.md) · [Spec](docs/SPEC.md) · [Formulas](docs/FORMULAS.md) · [Personas](docs/PERSONAS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
 
