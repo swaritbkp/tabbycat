@@ -6,7 +6,7 @@ Each entry keeps the "before" exactly as it was recorded, so the fix can be show
 
 **How it was found.** Pankaj tested as a 34-year-old with a goal of stopping at 55 and asked "When can I stop
 working?". The turn is in Future AGI tracing (project HELLO60, `agent_turn` spans around 9:00 AM IST on Dec 28) and
-in our own redacted transcript (session `ses_xbKArD5GFpf3f5Z7`, turns 11 and 14; prompt `answer_wording@3`, outcome
+in our own redacted transcript (a test chat, since deleted from the live app; turns 11 and 14; prompt `answer_wording@3`, outcome
 "ok", so the output guard passed it).
 
 **Before.** The calculator wrote: "At your current saving, money may last to 90 if you stop between 68 and after 75.
