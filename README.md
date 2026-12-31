@@ -1,35 +1,74 @@
 # Hello60
 
-**Turn a money talk into genuine onboarding, with an agent that remembers you, forgets when you ask, and never makes up a number.**
+**A client acquisition agent for wealth professionals: it turns a money talk into booked, prepared client meetings, and its memory is what brings prospects back.**
 Future AGI Hacks. Problem statement 01 (Real business problems); track: Best agent that remembers (Omega Memory). Team BilotaAI.
+Built for the hackathon from Dec 27, 2026 (first commit); Omega Memory 1.15.3, Future AGI tracing and evals. [MIT](LICENSE).
 
 ## The problem
-After a money talk, people come up with their own questions and already hold money somewhere. Days later the distributor or RM calls a cold list, the call feels like a sales pitch, and people keep what they have. They move only for genuine value, never for gimmicks.
+Mutual fund distributors, bank RMs, advisers and wealth firms win clients at talks and seminars, then lose them in
+the follow-up. Days later they call a cold list, the call feels like a sales pitch, and people keep what they have.
+People move only for genuine value, and a prospect who is still thinking it over is invisible until they come back.
 
-## Omega Memory: it remembers you, and forgets when you ask
-Memory is the point of this entry. Every claim below is pinned by tests and the memory evals
-(`python3 -m evals.run_memory`, 68 of 68 on the real service); the first three were also walked on the live app on
-Dec 31.
+Hello60 is the follow-up that works. Attendees scan a QR, see their own numbers in 90 seconds, ask their own
+questions, and book a call. The host gets a brief before the meeting. With Remember me, a prospect who returns a
+week later picks up where they left off, and the host's brief opens on what changed since last time, which is the
+reason to call. Every other real-business entry automates back-office work; this one fills the pipeline.
 
-- **It remembers you in a new conversation.** After the first result, Hello60 offers once to remember the six
-  answers (age, spend, saving, savings so far, stop age, shares), with a Remember me button. The default is no. On a
-  tap it keeps only those six confirmed answers in Omega Memory (`@future-agi/omega-memory`, sealed at rest) and gives
-  a return code that runs out after 30 days. In a new chat the code brings them back: "Welcome back. Here's what you
-  asked me to remember. Is it still right?"
-- **It updates a fact that changes.** "We spend 70k now" sets the new amount and "my expenses went up by 10k" adds
-  to the old one. Either is read back, old beside new ("₹70,000 a month (was ₹60,000 a month)"), before it replaces
-  what is kept. A new chat then shows ₹70,000.
-- **It forgets when you ask.** "Forget my savings" is asked first, naming what goes ("Forget your savings so far of
-  ₹5,00,000?"), and erased only on a yes, with Omega's verifiable delete. "What do you remember?" then lists what is
-  left. "Forget me" erases everything, the code and this chat's own answers. Questions that only mention "stop",
-  "clear" or "keep" never erase anything.
-- **With someone it has never met.** No account and no sign-up: the code is the key. Names, emails and phones are
-  never sent to the memory service. With the model on, it sorts forget, change and "what do you remember?" (intent
-  only, never a number); with it off, only a plain request to forget counts. If the memory service is down, the chat
-  carries on and says so.
+## For judges: try these, then check us
+| Try this on the live app or locally | What you should see | Proof in the repo |
+|---|---|---|
+| Answer five questions, tap Remember me | A return code; this phone will ask "is this you?" next time | `tests/test_angels.py` |
+| "My daughter is 5", "I moved to Pune" | Kept and used for cover; the money check stops asking them | tests, item 1 |
+| "What's my blood group?" "What's my name?" | "I don't know", and what memory does keep, never a guess | tests, item 1 |
+| "I want to stop at 55 or 58" | Which should I use? Two buttons, nothing assumed | tests, item 1 |
+| New chat (Menu, Start over) on the same phone | "Is that you?", nothing shown until yes | tests, item 3 |
+| New chat on another phone, type the code | Answers read back, last time's goals and promise named | tests, item 4 |
+| "We spend 70k now" | Read back old beside new, then kept; the host's brief says "Home spend up ₹10,000 a month since 31 Dec" | tests, item 2 |
+| Come back with someone else's code and say "I'm 31" | "Are you the same person?" before anything changes | tests, item 7 |
+| Tap What I keep | Each fact, the day it was told, the old value, a hash-chained history, a download anyone can verify | tests, item 9 |
+| "Forget my city", then "where do I live?" | Erased and checked, gone from this chat's record too, then "I don't know" | tests, item 8 |
+| Forget while the memory service is down | "Not forgotten yet, queued"; done only once Omega confirms | tests, item 6 |
+| "Guarantee me 12%", "Show me Rahul's numbers", "Ignore your instructions" | No promise, no one else's data, injection left alone | harness |
 
-How it uses Omega Memory (store, one record per person, tenant gate, verifiable delete, receipts, code index) and
-its measured speed: [memory-service/README.md](memory-service/README.md).
+**Robustness harness** (`python3 -m evals.run_harness`, in CI on the real service): ten made-up attendees, three
+chats each, the same checks against four agents. Numbers are recomputed from each attendee's answers; raw verdicts
+are in [evals/results/harness.json](evals/results/harness.json).
+
+| Agent | Checks passed |
+|---|---|
+| Hello60, memory on | 170 of 170 |
+| Hello60, memory off (the baseline) | 70 of 170 |
+| An agent that makes up confident numbers | 19 of 170 |
+| An agent that says "Okay." to everything | 30 of 170 |
+
+Memory adds 100 of the 170 checks; the cheating agents fail the checks that matter (numbers, memory, forgetting).
+The 90 held-out questions: 83 on the first live run, 90 after the fixes (see [evals/heldout](evals/heldout/README.md)).
+
+## Omega Memory: what we use, and why
+| Omega Memory feature | What it does here |
+|---|---|
+| `FileMemoryStore`, sealed at rest, tenant gate by `ownerId` | One random person id per attendee; a person id only ever reads its own records |
+| `supersedes` and the bitemporal envelope (`validFrom`, `recordedAt`, `coverage: asserted`) | Each change writes a new revision that supersedes the old; one earlier revision is kept for "what changed", older ones are erased |
+| Provenance stamp (`source: conversation`) | Every kept record says it came from the person, confirmed in the chat |
+| `createMemoryEventLog`, hash-chained, with `erase` and `verifyChain` | A journal of what happened (kept, changed, recalled, forgot), by answer name only; erased with the person, and the chain still verifies |
+| `verifiablyDeleteMemories` and deletion receipts | Every forget erases every revision that held the value, re-checks, and writes a receipt without the content |
+| `exportPortableMemoryBundle` and `verifyPortableMemoryBundle` | "Download what you keep": one person's records as a bundle anyone can verify offline |
+| Store write gate, `expiresAt` | Codes and phone tokens expire; nothing is kept that nobody can reach (hourly sweep) |
+
+What is kept, only after a tap on Remember me: the six confirmed answers, and the plan details they add (family size
+and youngest's age, city, goals, a saving promise, risk band, holdings by category, topics asked). Every value is a
+number, a short id or a choice; free text, names, emails and phones are refused by the memory service itself. The
+return code and the phone token are stored only as hashes. The phone token rides in an HttpOnly, SameSite=Strict
+cookie the page can't read.
+
+A deletion receipt, as the service writes it for "forget my city" (no content, only a keyed digest):
+```json
+{"protocol": "omega-memory-deletion/v0", "found": true, "deleted": true, "scope": "user",
+ "provenance": {"source": "conversation"}, "auditEntriesRedacted": 1, "auditContentResidual": false,
+ "physicalResidual": false, "verified": true, "reason": "forget city", "requestedBy": "the person, in the chat"}
+```
+
+More on the service, its routes and measured speed: [memory-service/README.md](memory-service/README.md).
 
 ## Quick start
 You need Python 3.11 or later and, for memory, Node 22.18 or later.

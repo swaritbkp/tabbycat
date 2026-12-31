@@ -903,6 +903,8 @@ def on_device_forget(t: Turn) -> None:
 
 def _kept_words(s: Session, f: str) -> str:
     """"your savings so far of ₹5,00,000": what one remembered answer is, with its value, for the forget question."""
+    if f in memory.EXTRAS and (s.memory.get("extras") or {}).get(f) is not None:
+        return f"{memory.SLOT_WORDS[f]} ({_extra_words(f, s.memory['extras'][f])})"
     v = s.memory.get("saved", {}).get(f)
     if not v:
         return memory.SLOT_WORDS[f]
