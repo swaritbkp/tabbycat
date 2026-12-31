@@ -409,6 +409,11 @@
       <button class="btn quiet" type="button" data-mem="phone">Not on this phone</button>
       <button class="btn quiet" type="button" data-mem="link">Send me a return link</button></div></div>`,
     memory_forgotten: () => "",
+    memory_panel: (d) => `<div class="card"><h2>What I keep</h2><p class="soft small">Read now from Omega Memory. Say forget, and what, any time.</p>
+      <dl class="rows">${d.rows.map(([k, v, since, was]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}${since ? ` <span class="soft small">since ${esc(since)}</span>` : ""}${was ? ` <span class="soft small">(was ${esc(was)})</span>` : ""}</dd></div>`).join("")}</dl>
+      ${d.events.length ? `<h3>What happened</h3><ul class="checks">${d.events.map(([when, op, keys, ok]) => `<li>${esc(when)}: ${esc(op)}${keys ? ` ${esc(keys)}` : ""}${ok ? `, ${esc(ok)}` : ""}</li>`).join("")}</ul>
+      <p class="soft small">${d.chain_ok ? `This history is hash-chained, and all ${esc(String(d.checked))} entries check out.` : "This history couldn't be checked just now."} It holds names of answers, never their values.</p>` : ""}
+      <div class="actions"><button class="btn quiet" type="button" data-mem="download">Download what you keep</button></div></div>`,
     readback: (d) => `<div class="card"><h2>${d.remembered ? "Here's what I remember" : "Here's what I heard"}</h2>${d.remembered ? `<p class="soft small">From your last visit, kept in Omega Memory</p>` : ""}<dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}${d.was?.[k] ? ` <span class="soft small">(was ${esc(d.was[k])})</span>` : ""}</dd></div>`).join("")}</dl></div>`,
     sixty: (d) => {
       const sx = d.sx, st = !!d.stepUp, r = st ? sx.sixty_b : sx.sixty_a;
@@ -498,6 +503,20 @@
         const text = `My Hello60 return link (keep it private): ${link}`;
         try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
         try { await navigator.clipboard.writeText(link); local("Link copied. Paste it to yourself somewhere private."); } catch { local("Press and hold the code to copy it."); }
+      };
+    },
+    memory_panel: (el) => {
+      el.querySelector('[data-mem="download"]').onclick = async (e) => {
+        e.target.disabled = true;
+        try {
+          const r = await fetch(`/sessions/${encodeURIComponent(S.sid || "")}/memory/export`);
+          if (!r.ok) throw new Error(String(r.status));
+          const url = URL.createObjectURL(await r.blob());
+          const a = Object.assign(document.createElement("a"), { href: url, download: "hello60-memory.json" });
+          document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+          local("Downloaded. It's an Omega Memory bundle anyone can check, holding only what you asked me to keep.");
+        } catch { local("I couldn't download it just now. Please try again in a minute."); }
+        e.target.disabled = false;
       };
     },
     memory_forgotten: (el) => { try { store.removeItem(MEMKEY); } catch { /* private mode */ } el.remove(); },

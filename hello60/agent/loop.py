@@ -242,6 +242,8 @@ def _chips(s: Session) -> tuple[list[Chip], Input]:
                Chip(id="book", label=f"Book a free call with {first()}", primary=True))
     if s.answers_confirmed and s.person:
         out.append(Chip(id="share", label="Share with family", echo=False, client="share", value=share_text(s)))
+    if s.memory.get("pid") and memory.enabled():
+        out.append(Chip(id="memory_panel", label="What I keep"))
     return out, Input(placeholder=PLACEHOLDER["question"])
 
 
@@ -621,6 +623,79 @@ def on_what_remembered(t: Turn) -> None:
     lines = [words[k].format(v=_value_words(k, facts[k])) for k in memory.SLOTS if k in facts]
     t.tool_say("Here's what I remember: " + "; ".join(lines) + ". Nothing else: no name, email or phone.",
                label="From Omega Memory", tone="yours", sources=["memory"])
+    show_memory_panel(t, quiet=True)
+
+
+OPS_WORDS = {"remembered": "Kept", "changed": "Changed", "forgot": "Forgot", "code_issued": "Made a return code",
+             "recalled_by_code": "Opened with your code", "recalled_by_device": "Opened on this phone",
+             "device_saved": "Saved this phone", "device_forgot": "This phone forgot you", "exported": "Downloaded"}
+
+
+def _extra_words(k: str, v) -> str:
+    if k == "dependants":
+        n = v.get("count", 0)
+        return "no children" if not n else f"{n} {'child' if n == 1 else 'children'}" + (
+            f", youngest aged {v['youngest_age']}" if v.get("youngest_age") is not None else "")
+    if k == "city":
+        return f"{v.get('name', 'not named')} ({CITY_TIER_WORDS.get(v.get('tier', ''), 'tier three')})"
+    if k == "goals":
+        return _and([f"{calc.GOALS.get(g['kind'], {}).get('label', g['kind']).lower()}, "
+                     f"{render.money(g['cost'], 'memory').shown} in {g['years']} years" for g in v])
+    if k == "pledge":
+        return f"raise saving {round(100 * float(v['pct']))}% each {v['month']}"
+    if k == "risk":
+        return str(v.get("name", "")).replace("_", " ")
+    if k == "holdings":
+        return _and([f"{h['category'].replace('_', ' ')} {render.money(h['amount'], 'memory').shown}" for h in v])
+    if k == "topics":
+        return _and([str(x).replace("_", " ") for x in v])
+    return ""
+
+
+def _day_words(iso) -> str:
+    try:
+        d = datetime.fromisoformat(str(iso)).astimezone(timezone(timedelta(hours=5, minutes=30)))
+    except ValueError:
+        return ""
+    return f"{d.day} {d:%b %Y}"
+
+
+def show_memory_panel(t: Turn, quiet: bool = False) -> None:
+    """"What I keep": every kept answer and detail with the day it was told, the value before a change, and the
+    journal of what happened (by name only, hash-chained) with each forget's check. Read fresh from Omega."""
+    pid = t.s.memory.get("pid")
+    t.intent = "memory:panel"
+    if not pid:
+        if not quiet:
+            t.say("memory.recall.none")
+        return
+    try:
+        prof, hist = memory.profile(pid), memory.history(pid)
+    except memory.MemoryDown:
+        if not quiet:
+            t.say("memory.down")
+        return
+    prev = (prof.get("previous") or {})
+    rows = []
+    for k in memory.SLOTS:
+        if k in prof["facts"]:
+            was = (prev.get("facts") or {}).get(k)
+            rows.append([LABEL[k], _value_words(k, prof["facts"][k]), _day_words(prof["since"].get(k)),
+                         _value_words(k, was) if was and was != prof["facts"][k] else ""])
+    for k in memory.EXTRAS:
+        if k in prof["extras"]:
+            was = (prev.get("extras") or {}).get(k)
+            rows.append([memory.SLOT_WORDS[k][5:].capitalize() if memory.SLOT_WORDS[k].startswith("your ")
+                         else memory.SLOT_WORDS[k].capitalize(), _extra_words(k, prof["extras"][k]),
+                         _day_words(prof["since"].get(k)),
+                         _extra_words(k, was) if was and was != prof["extras"][k] else ""])
+    events = [[_day_words(e.get("at")), OPS_WORDS.get(e.get("op", ""), e.get("op", "")),
+               _and([memory.SLOT_WORDS.get(x, x) for x in e.get("keys") or []]) if e.get("keys") else "",
+               "checked" if (e.get("extra") or {}).get("verified") else ""]
+              for e in (hist.get("events") or [])][-12:]
+    chain = hist.get("chain") or {}
+    t.card("memory_panel", {"rows": rows, "events": events, "chain_ok": bool(chain.get("ok")),
+                            "checked": int(chain.get("checked") or 0)})
 
 
 def on_remember_request(t: Turn) -> None:
@@ -2247,6 +2322,9 @@ def handle(t: Turn, inp: TurnIn) -> None:
         return promise_off(t)
     if a == "letter":
         return show_letter(t)
+    if a == "memory_panel":
+        show_memory_panel(t)
+        return to_menu(t, quiet=True)
     if raw:
         if st == "topics":
             state.move(s, "free")

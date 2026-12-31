@@ -384,6 +384,26 @@ def transcript(session_id: str):
             "turns": s.transcript}
 
 
+@app.get("/sessions/{session_id}/memory/export")
+def memory_export(session_id: str):
+    """What Omega Memory keeps for this person, as an Omega portable bundle they can keep and anyone can verify
+    offline (DPDP right of access). Only the answer records: never the code or the device hash."""
+    try:
+        pid = (REPO.get(session_id).memory or {}).get("pid")
+    except KeyError:
+        raise HTTPException(404, "session not found") from None
+    if not pid:
+        raise HTTPException(404, "nothing is remembered for this chat")
+    try:
+        out = memory.export(pid)
+    except memory.MemoryDown:
+        raise HTTPException(503, "I can't reach my memory just now. Please try again in a few minutes.") from None
+    return Response(json.dumps({"verified": out.get("verified"), "violations": out.get("violations"),
+                                "bundle": out.get("bundle")}, ensure_ascii=False, indent=1),
+                    media_type="application/json", headers={"content-disposition": 'attachment; filename="hello60-memory.json"',
+                                                           "cache-control": "no-store"})
+
+
 @app.get("/market")
 def market_facts():
     """Market facts the agent can quote: live index levels (may be delayed) and dated rates, each with source and

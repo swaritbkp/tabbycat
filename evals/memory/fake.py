@@ -28,8 +28,8 @@ class FakeBackend:
         self.events: dict[str, list[dict]] = {}
         self.calls: list[tuple[str, dict]] = []
 
-    def _log(self, pid: str, op: str, keys: list[str]) -> None:
-        self.events.setdefault(pid, []).append({"at": _now(), "op": op, "keys": keys})
+    def _log(self, pid: str, op: str, keys: list[str], extra: dict | None = None) -> None:
+        self.events.setdefault(pid, []).append({"at": _now(), "op": op, "keys": keys, **({"extra": extra} if extra else {})})
 
     def _profile(self, pid: str) -> dict:
         if pid not in self.people:
@@ -103,7 +103,7 @@ class FakeBackend:
                 m["since"].pop(slot, None)
                 if found:
                     m["previous"] = None                # every revision that held it is erased
-                    self._log(body["person_id"], "forgot", [slot])
+                    self._log(body["person_id"], "forgot", [slot], {"verified": True})
             return 200, {"slot": slot, "found": found, "verified": True}
         if path == "/v1/forget-all":
             pid = body["person_id"]

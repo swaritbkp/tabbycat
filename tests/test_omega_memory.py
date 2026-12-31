@@ -354,3 +354,29 @@ def test_ready_says_when_memory_is_down(monkeypatch):
     monkeypatch.setattr(memory, "BACKEND", Down())
     body = c.get("/ready").json()
     assert "memory: service not reachable, the chat carries on without it" in body["degraded"]
+
+
+def test_v2_on_both_backends_extras_device_panel_and_export(backend):
+    """The angels pass on the real Omega service too: plan details kept, this phone asks first, the panel reads the
+    journal, and the export verifies."""
+    a = answered(Chat())
+    a.tap("remember_yes")
+    a.tap("coach_no")
+    a("My daughter is 5")
+    a("I moved to Pune")
+    a.tap("memory_panel")
+    rows = {r[0]: r[1] for r in a.card("memory_panel")["rows"]}
+    assert rows["Family details"].startswith("1 child") and rows["City"].startswith("Pune")
+    assert a.card("memory_panel")["chain_ok"]
+    r = c.get(f"/sessions/{a.sid}/memory/export")
+    assert r.status_code == 200 and r.json()["verified"] is True and "Pune" in r.text
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" in back.said and "Pune" not in str(back.last)
+    back.tap("device_yes")
+    assert back.card("readback")["remembered"]
+    a("forget everything about me")
+    a.tap("forget_yes")
+    again = Chat(same_phone=True)
+    again.tap("hello")
+    assert "Is that you?" not in again.said

@@ -417,3 +417,45 @@ def test_the_brief_of_a_returner_opens_on_what_changed_and_they_rank_higher(fake
     assert score > first_score and any("came back to Hello60 on their own, and changed home spend" in w for w in why)
     row = next(r for r in REPO.funnel() if r["event_id"] == REPO.get(back.sid).event_id)
     assert row["returned"] >= 1 and row["remembered"] >= 2
+
+
+# ---------------------------------------------------------------- item 9: What I keep
+
+def test_what_i_keep_shows_each_fact_its_day_the_old_value_and_the_journal(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("I moved to Pune")
+    ch("actually we spend 70k now")
+    ch.tap("confirm")
+    ch.tap("coach_no")
+    assert "memory_panel" in ch.chips()
+    ch.tap("memory_panel")
+    p = ch.card("memory_panel")
+    rows = {r[0]: r for r in p["rows"]}
+    assert rows["You spend"][1] == "₹70,000 a month" and rows["You spend"][3] == "₹60,000 a month"
+    assert rows["City"][1].startswith("Pune") and rows["Your age"][2]
+    ops = [e[1] for e in p["events"]]
+    assert "Kept" in ops and "Changed" in ops and p["chain_ok"]
+    ch("forget my city")
+    ch.tap("forget_yes")
+    ch.tap("memory_panel")
+    p = ch.card("memory_panel")
+    assert "City" not in {r[0] for r in p["rows"]}
+    assert ["Forgot", "your city", "checked"] == p["events"][-1][1:]
+
+
+def test_what_do_you_remember_also_shows_the_panel(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("what do you remember about me?")
+    assert ch.card("memory_panel") is not None
+
+
+def test_the_download_is_one_persons_verified_bundle(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    r = c.get(f"/sessions/{ch.sid}/memory/export")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    assert r.json()["verified"] is True
+    other = at_menu(answered(Chat()))
+    assert c.get(f"/sessions/{other.sid}/memory/export").status_code == 404
