@@ -1,4 +1,4 @@
-"""Signed webhooks to the host's CRM (docs/MUST_BUY.md, feature 2).
+"""Signed webhooks to the host's CRM (must-buy feature 2).
 
 Events: lead.booked, lead.emailed, lead.deleted. Off unless HELLO60_WEBHOOK_URL and HELLO60_WEBHOOK_SECRET are set.
 

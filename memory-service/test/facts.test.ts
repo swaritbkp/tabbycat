@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BadInput, parseFacts } from "../src/facts.ts";
 
-test("keeps only the five confirmed answers", () => {
+test("keeps only the six confirmed answers", () => {
   const f = parseFacts({ age: { value: 34 }, spend: { value: 60000, period: "month" }, save: { value: 15000, period: "year" },
     saved: { value: 0 }, stop: { value: 55 } });
   assert.deepEqual(Object.keys(f).sort(), ["age", "save", "saved", "spend", "stop"]);

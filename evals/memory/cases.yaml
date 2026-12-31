@@ -2,7 +2,7 @@
 # questions (31, 60k, 20k, 5 lakh, 55, about half) and said yes to being remembered, unless it says "start: fresh".
 # Steps:  say: <text>          tap: <action>[=<value>]      back       (a new chat, opened with the return code)
 # Checks: stage: <stage>       has: <words>   lacks: <words>   row: <label> = <value>
-# Written after the rules, so not held out; see docs/MEMORY_REVIEW.md for what that means for the score.
+# Written after the rules, so not held out: a pass shows the rules hold for these phrasings, not for unseen ones.
 cases:
   # ---- a fact changes: read back, confirmed, replaces the old one, still there in a new chat
   - {id: change-now, steps: ["say: I spend 70k now", "stage: readback", "tap: confirm", "has: updated what I remember", back, "row: You spend = ₹70,000 a month"]}

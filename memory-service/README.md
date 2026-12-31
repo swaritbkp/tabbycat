@@ -44,7 +44,7 @@ record. Only the Python app calls this service, with a shared token. The Python 
 ```bash
 cd memory-service && npm ci
 npm test                 # 26 tests: remember, code, update, forget, isolation, restart, wrong tries, logs, health
-node bench/bench.ts 2000 # how far one service goes (results in docs/MEMORY_REVIEW.md)
+node bench/bench.ts 2000 # how far one service goes (results under Measured, below)
 npm run typecheck
 MEMORY_SERVICE_TOKEN=... OMEGA_MEMORY_FILE_KEY=... MEMORY_DIR=./data npm start     # Node 22.18 or later
 ```
@@ -59,6 +59,21 @@ service and runs the whole conversation against it: talk, change a fact, come ba
 | `MEMORY_CODE_TTL_DAYS` | How long a return code works | 30 |
 | `MEMORY_NEW_PEOPLE_PER_MINUTE` | Ceiling on new people a minute | 120 |
 | `PORT`, `HOST` | Where it listens; keep it on a private network. `::` answers on IPv6 and IPv4 | 8787, `::` |
+
+## Measured
+- **Memory evals:** 68 of 68 on Omega Memory (`python3 -m evals.run_memory` from the repo root), including nine
+  questions from Pankaj's own testing that must not erase anything. We wrote these cases after the rules, so they
+  are not held out.
+- **Scale, one service on a sealed file store** (`node bench/bench.ts 2000`), medians:
+
+| People kept | Save | Return code | Recall by code | Change one answer | Forget one answer |
+|---|---|---|---|---|---|
+| 500 | 13 ms | 14 ms | 2 ms | 256 ms | 262 ms |
+| 2,000 | 31 ms | 33 ms | 6 ms | 801 ms | 797 ms |
+
+A change or a forget costs most, because Omega's verifiable delete also scrubs the old value from the store's own
+log. That is fine for events of a few thousand people; past that, one of Omega's database backends goes behind the
+same `MemoryStore` seam. The file store is one process, so run one instance.
 
 **On Railway:** set `RAILWAY_RUN_UID=0` on this service. Railway mounts volumes as root, and as user `node` every
 save fails (the health check shows that as down).

@@ -29,7 +29,7 @@ export function parseFacts(input: unknown): Facts {
   if (!plain(input)) throw new BadInput("facts must be an object");
   const out: Partial<Record<Slot, Fact>> = {};
   for (const [slot, raw] of Object.entries(input)) {
-    if (!isSlot(slot)) throw new BadInput(`"${slot.slice(0, 20)}" is not one of the five answers Hello60 may remember`);
+    if (!isSlot(slot)) throw new BadInput(`"${slot.slice(0, 20)}" is not one of the six answers Hello60 may remember`);
     if (!plain(raw)) throw new BadInput(`${slot} must be an object`);
     const keys = Object.keys(raw);
     if (keys.some((k) => k !== "value" && k !== "period")) throw new BadInput(`${slot} takes only value and period`);

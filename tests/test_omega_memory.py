@@ -126,7 +126,7 @@ def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend
     a.tap("confirm")
     assert "updated what I remember" in a.said
 
-    # 3. A new chat: the code brings the five answers back, and nothing is worked out until they confirm.
+    # 3. A new chat: the code brings the six answers back, and nothing is worked out until they confirm.
     b = come_back(code)
     assert b.stage == "readback" and "Welcome back" in b.said
     assert b.card("sixty") is None

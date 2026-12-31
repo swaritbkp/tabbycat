@@ -31,7 +31,7 @@
   gives both the difference and the new amount, the new amount wins and the read-back shows the old one beside it
   (found by Pankaj; this runs with memory off too). Memory evals now 68 cases.
 
-## 0.14.0 (Dec 29, 2026): Omega Memory (branch feature/omega-memory; brief from Pankaj; review: docs/MEMORY_REVIEW.md)
+## 0.14.0 (Dec 29, 2026): Omega Memory (branch feature/omega-memory; brief from Pankaj)
 - Pankaj's seven fixes: a forget is asked first, naming what goes, and questions never erase memory; the model sorts
   forget, change and recall (intent and answer only), narrow rules when it's off; "by 10k" changes by 10k and the
   read-back shows old beside new, and one item's cost never replaces home spend (this applies with memory off too);
@@ -62,7 +62,7 @@
 - "At what age can I retire?" gets the stop-age answer by rule. Cash above total savings is questioned once.
 - "That's enough" can be typed in the money check. The held-out set, its runner and the first run are in evals/heldout.
 
-## 0.13.0 (Dec 28, 2026): five must-buy features (plan and review: docs/MUST_BUY.md)
+## 0.13.0 (Dec 28, 2026): five must-buy features
 - WhatsApp hand-off: optional mobile with its own consent, sealed like the email; an audited one-tap link for the host
   with a message about the meeting only.
 - Signed CRM webhook (lead.booked, lead.emailed, lead.deleted) with an outbox, five retries, SSRF protection and DPDP
@@ -83,7 +83,7 @@
 
 
 
-## 0.12.0 (Dec 28, 2026): gold-standard round (plan and review: docs/GOLD_STANDARD.md)
+## 0.12.0 (Dec 28, 2026): gold-standard round
 - What-ifs asked in words, read back before answering; take-home page with a check-up reminder and data export;
   read aloud and larger text with the phone's own voice.
 - Follow-up drafts only with their own consent (R-FOLLOWUP-CONSENT), checked like the letter, sent once by the host.
@@ -92,7 +92,7 @@
 - Prompts upgraded (read_reply v2, route_message v2, classify_question v3 with topic titles, answer_wording v3,
   letter_wording v2) with the old versions archived, and a prompt lab that measures new against old on the model.
 
-## 0.11.0 (Dec 28, 2026): ten features for the final (plan and review: docs/TEN_FEATURES.md)
+## 0.11.0 (Dec 28, 2026): ten features for the final
 - Model live: the gateway key allows `openrouter/openai/gpt-4o-mini`; HELLO60_MODEL now uses that name.
 - What-if levers on the Sixty card (save more, yearly rise, stop age, start later) with the cost of waiting three
   years; read only, calc ids WHATIF and DELAY.
@@ -154,7 +154,7 @@
 - Tap values are masked in the transcript too.
 
 ## 0.9.0 (Dec 28, 2026): one brain on the server
-- Principal review (docs/REVIEW.md): 6.5 of 10, with three critical findings. All fixed in this release.
+- Principal review: 6.5 of 10, with three critical findings. All fixed in this release.
 - The agent loop: `POST /sessions/{id}/turn` (perceive, decide, act, check, respond), explicit stages and moves,
   traced tools over one service layer, one policy gate (grounding, licence words, promises, privacy), redacted
   transcript (`GET /sessions/{id}/transcript`), agent card (`GET /agent`), live counters (`GET /metrics`).

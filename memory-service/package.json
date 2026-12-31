@@ -2,7 +2,7 @@
   "name": "hello60-memory-service",
   "version": "0.1.0",
   "private": true,
-  "description": "Hello60's memory: the five confirmed answers a person asked us to keep, stored in Omega Memory. Only the Python app calls it.",
+  "description": "Hello60's memory: the six confirmed answers a person asked us to keep, stored in Omega Memory. Only the Python app calls it.",
   "license": "UNLICENSED",
   "type": "module",
   "engines": { "node": ">=22.18.0" },

@@ -1,4 +1,4 @@
-"""What makes Hello60 a must-buy (docs/MUST_BUY.md), all behind the host sign-in and all audited:
+"""What makes Hello60 a must-buy, all behind the host sign-in and all audited:
 
 - WhatsApp hand-off (/host/wa/{session}): one tap opens WhatsApp on the host's own phone with a short message about
   the meeting. Only for people who gave a mobile and ticked its own box. The message holds no money and no numbers

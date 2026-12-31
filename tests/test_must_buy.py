@@ -1,4 +1,4 @@
-"""The five must-buy features (docs/MUST_BUY.md): WhatsApp hand-off, signed CRM webhook, compliance record,
+"""The five must-buy features: WhatsApp hand-off, signed CRM webhook, compliance record,
 event report and the Today call sheet."""
 from __future__ import annotations
 

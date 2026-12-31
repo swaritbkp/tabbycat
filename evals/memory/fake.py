@@ -1,4 +1,4 @@
-"""The memory service's rules in Python, for tests and evals that run without Node: five answers only, hashed
+"""The memory service's rules in Python, for tests and evals that run without Node: six answers only, hashed
 codes, replace on update, verified erase, wrong-try limits. The real service is memory-service/."""
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from hello60 import memory
 
 
 class FakeBackend:
-    """The memory service's rules, in Python: five answers only, hashed codes, replace on update, verified erase."""
+    """The memory service's rules, in Python: six answers only, hashed codes, replace on update, verified erase."""
 
     def __init__(self) -> None:
         self.people: dict[str, dict] = {}

@@ -1,10 +1,60 @@
 # Hello60
 
-**Turn a money talk into genuine onboarding, with an agent that never makes up a number.**
-Future AGI Hacks, Track 01 (Real business problems). Team BilotaAI.
+**Turn a money talk into genuine onboarding, with an agent that remembers you, forgets when you ask, and never makes up a number.**
+Future AGI Hacks. Problem statement 01 (Real business problems); track: Best agent that remembers (Omega Memory). Team BilotaAI.
 
 ## The problem
 After a money talk, people come up with their own questions and already hold money somewhere. Days later the distributor or RM calls a cold list, the call feels like a sales pitch, and people keep what they have. They move only for genuine value, never for gimmicks.
+
+## Omega Memory: it remembers you, and forgets when you ask
+Memory is the point of this entry. Every claim below is pinned by tests and the memory evals
+(`python3 -m evals.run_memory`, 68 of 68 on the real service); the first three were also walked on the live app on
+Dec 31.
+
+- **It remembers you in a new conversation.** After the first result, Hello60 offers once to remember the six
+  answers (age, spend, saving, savings so far, stop age, shares), with a Remember me button. The default is no. On a
+  tap it keeps only those six confirmed answers in Omega Memory (`@future-agi/omega-memory`, sealed at rest) and gives
+  a return code that runs out after 30 days. In a new chat the code brings them back: "Welcome back. Here's what you
+  asked me to remember. Is it still right?"
+- **It updates a fact that changes.** "We spend 70k now" sets the new amount and "my expenses went up by 10k" adds
+  to the old one. Either is read back, old beside new ("₹70,000 a month (was ₹60,000 a month)"), before it replaces
+  what is kept. A new chat then shows ₹70,000.
+- **It forgets when you ask.** "Forget my savings" is asked first, naming what goes ("Forget your savings so far of
+  ₹5,00,000?"), and erased only on a yes, with Omega's verifiable delete. "What do you remember?" then lists what is
+  left. "Forget me" erases everything, the code and this chat's own answers. Questions that only mention "stop",
+  "clear" or "keep" never erase anything.
+- **With someone it has never met.** No account and no sign-up: the code is the key. Names, emails and phones are
+  never sent to the memory service. With the model on, it sorts forget, change and "what do you remember?" (intent
+  only, never a number); with it off, only a plain request to forget counts. If the memory service is down, the chat
+  carries on and says so.
+
+How it uses Omega Memory (store, one record per person, tenant gate, verifiable delete, receipts, code index) and
+its measured speed: [memory-service/README.md](memory-service/README.md).
+
+## Quick start
+You need Python 3.12 and, for memory, Node 22.18 or later.
+```bash
+git clone https://github.com/swaritbkp/tabbycat && cd tabbycat
+python3 -m venv .venv && . .venv/bin/activate
+cp .env.example .env          # everything works offline with nothing filled in
+make install
+
+# Omega Memory (optional; the chat offers Remember me only when it is on)
+cd memory-service && npm ci
+TOKEN=$(python3 -c "import secrets; print(secrets.token_hex(24))")
+KEY=$(python3 -c "import secrets, base64; print(base64.b64encode(secrets.token_bytes(32)).decode())")
+printf 'MEMORY_SERVICE_TOKEN=%s\nOMEGA_MEMORY_FILE_KEY=%s\nMEMORY_DIR=./data\n' "$TOKEN" "$KEY" > .env
+printf 'HELLO60_MEMORY_URL=http://localhost:8787\nHELLO60_MEMORY_TOKEN=%s\n' "$TOKEN" >> ../.env
+node --env-file=.env src/main.ts &        # http://localhost:8787/health answers {"ok":true,...}
+cd ..
+
+make run                      # phone screens: http://localhost:8000/   API: http://localhost:8000/docs
+# host dashboard: http://localhost:8000/host (sign in with HELLO60_HOST_TOKEN from .env)
+```
+Try memory: answer the five questions, tap Remember me, type "We spend 70k now" and confirm, open Menu, Start over,
+type the code, then "Forget my savings" and "What do you remember?". The data key in `memory-service/.env` seals the
+store: keep it, or the kept answers can't be read. Postgres (optional): `docker compose up -d db`, set
+`DATABASE_URL`; the schema is applied on start.
 
 ## What Hello60 does
 1. People scan a QR at the end of the talk and answer five questions in about 90 seconds, read back in lakh and crore.
@@ -37,8 +87,7 @@ and allowed moves), **act** (named, traced tools over the calculators), **check*
 licence words, promises, privacy) and **respond** (copy with no digits, filled with values that name their
 source). The phone just draws the reply. Each turn is one trace span with the session id, one redacted transcript
 entry (`GET /sessions/{id}/transcript`) and a set of live counters (`GET /metrics`). `GET /agent` describes the
-agent itself. Contact details never enter the conversation. Design: [docs/AGENT_DESIGN.md](docs/AGENT_DESIGN.md);
-the review that led here: [docs/REVIEW.md](docs/REVIEW.md).
+agent itself. Contact details never enter the conversation. Design: [docs/AGENT_DESIGN.md](docs/AGENT_DESIGN.md).
 
 ## Why it doesn't make things up
 - Every number comes from tested calculators with a calc id; the model never produces one. The methods are proper planning methods, not rules of thumb: emergency fund by income type and household, term cover by family needs, health cover by city, family and age, wide return bands, sequence risk, health-cost inflation and EMI-to-income levels (see [docs/FORMULAS.md](docs/FORMULAS.md)). A second, independent implementation re-computes every persona in the tests.
@@ -64,17 +113,6 @@ flowchart LR
   API -.spans.-> O[Future AGI tracing]
 ```
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/AGENT_DESIGN.md](docs/AGENT_DESIGN.md).
-
-## Quick start
-```bash
-git clone https://github.com/swaritbkp/tabbycat && cd tabbycat
-cp .env.example .env          # optional: everything works offline with nothing filled in
-make install
-make run                      # phone screens: http://localhost:8000/   API: http://localhost:8000/docs
-# try: POST /sessions/demo/priya, then POST /sessions/{id}/question, GET /sessions/{id}/next-question
-# host dashboard: http://localhost:8000/host (sign in with HELLO60_HOST_TOKEN)
-```
-Postgres (optional): `docker compose up -d db`, set `DATABASE_URL`; the schema is applied on start.
 
 ## Settings (.env)
 | Variable | What it does | Default |
@@ -157,7 +195,7 @@ the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core mod
 ## By the numbers
 58 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
-## Why an MFD or a wealthtech would buy it ([plan and review](docs/MUST_BUY.md))
+## Why an MFD or a wealthtech would buy it
 - **WhatsApp, one tap:** people can leave a mobile with its own consent; the host opens WhatsApp with a short message about the meeting and presses Send on their own phone.
 - **Straight into the CRM:** a signed webhook on every booking and email request, retried, and a delete passed on when a person asks (DPDP).
 - **A record for the regulator:** each conversation as shown, with the source of every number, the disclaimers, consent history and the versions in force; one event exports as JSON lines.
@@ -172,21 +210,6 @@ the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core mod
 - **Encryption at rest:** names and emails are sealed with keys from the environment only, rotatable without downtime (`python -m hello60.vault reseal`).
 - **Runs on many servers:** each background job takes a Postgres advisory lock, so reminders and clean-up run once however many copies are up; schema changes are recorded in `schema_migrations`; event views have their own index.
 - **Prompt lab:** every model prompt is versioned and archived; the host's Quality page scores the new prompts against the old on the live model, by code, on fixed cases.
-
-## Memory: it remembers you, if you say yes ([memory-service/](memory-service/README.md))
-After the first Sixty, Hello60 offers once to remember the six answers, with a Remember me button. The default is
-no, and the offer never takes the next message as an answer. On a tap (or "remember me") it keeps only the confirmed age, spend, saving, savings, stop age and shares answer, in Omega Memory
-(`@future-agi/omega-memory`, sealed at rest), and gives a return code that runs out after 30 days: type it, tap it
-(kept on the phone if they choose) or open a private return link. A new chat reads the answers back for a yes
-before anything is worked out, and says what changed since last time and what that does to their freedom age.
-"I spend 70k now" sets the new amount and "my expenses went up by 10k" adds to the old one; either is read back,
-old beside new, before it replaces what is kept. A forget is always asked first, naming what goes ("Forget your
-savings so far of ₹5,00,000?"), and erased only on a yes; questions that only mention "stop", "clear" or "keep"
-never erase anything. With the model on, it sorts forget, change and "what do you remember?" (intent and answer
-only, never a number); with it off, only a plain request to forget counts. "Forget me" erases everything, the code
-and this chat's own answers. Names, emails and phones are never sent to it. If the memory service is down, the
-chat carries on and says so. Memory evals: 68 of 68 on the real service (`python3 -m evals.run_memory`); review and
-scale numbers in [docs/MEMORY_REVIEW.md](docs/MEMORY_REVIEW.md).
 
 ## Future AGI
 - **Tracing (traceAI):** one `agent_turn` span per turn with `session.id` (one conversation per attendee), stage, intent, how the input was read, tools and policy events; a span per tool and model call (prompt id and version, outcome, latency).
