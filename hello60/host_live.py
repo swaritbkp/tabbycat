@@ -227,7 +227,14 @@ def quality(hello60_host: str | None = Cookie(default=None)):
     reg = "".join(f"<li>{html.escape(e['eval'])}: {'unknown' if e['known'] is None else 'available' if e['known'] else 'not on the backend'}"
                   f"{(', needs ' + html.escape(', '.join(e['keys']))) if e['keys'] else ''}</li>"
                   for e in fi_evals.our_evals()) if d["enabled"] else ""
-    return _page("Quality", f"<div class=b><h2>Future AGI checks on the model's wording</h2><p>Evals: {state}. Every "
+    g = d.get("guard") or {}
+    guard = (f"<div class=b><p class=w><b>Checked wording only.</b> The guard switched off the model's wording at "
+             f"{html.escape(str(g['tripped_at']))} UTC: {html.escape(g['why'])}. People see the calculators' and "
+             "templates' checked text until you clear it.</p><form method=post action=/host/quality/guard/clear>"
+             "<button>I've looked: clear the guard</button></form></div>") if g.get("tripped_at") else (
+             "<p class=s>Guard: watching. If Future AGI fails the model's wording too often in an hour, Hello60 "
+             "switches to checked wording on its own and tells you here.</p>")
+    return _page("Quality", guard + f"<div class=b><h2>Future AGI checks on the model's wording</h2><p>Evals: {state}. Every "
                  "polished letter is checked before it shows; a sample of reworded answers is checked afterwards. "
                  "Numbers never come from the model.</p><table><tr><th>Check</th><th>Passed</th><th>Failed</th>"
                  f"<th>No answer</th><th>Pass rate</th></tr>{rows}</table>"
@@ -275,6 +282,14 @@ def quality_prompts(hello60_host: str | None = Cookie(default=None)):
     from . import prompt_lab
     if prompt_lab.start():
         audit.record("prompt_lab_run")
+    return RedirectResponse("/host/quality", status_code=303)
+
+
+@router.post("/host/quality/guard/clear")
+def quality_guard_clear(hello60_host: str | None = Cookie(default=None)):
+    _need_host(hello60_host)
+    fi_evals.clear_guard()
+    audit.record("guard_cleared")
     return RedirectResponse("/host/quality", status_code=303)
 
 

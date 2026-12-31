@@ -201,11 +201,13 @@ def classify_llm(question: str, topic_ids: list[str]) -> tuple[str | None, float
 
 @tool("word_answer", "Reword a checked template in plain words without adding numbers or products")
 def word_answer(template_text: str) -> str:
+    from . import fi_evals
+    if fi_evals.checked_only():                      # the guard tripped: checked wording only, until a person clears it
+        return template_text
     p = prompt("answer_wording")
     system = p.text.replace("{{HOST_NOUN}}", settings.active_profile()["host_noun"])
     out = _chat(system, f"<checked>{template_text}</checked>", 220, p)
     if out and output_ok(template_text, out):
-        from . import fi_evals
         fi_evals.sample_later(template_text, out.strip())        # Future AGI checks it afterwards (Quality page)
         return out.strip()
     return template_text

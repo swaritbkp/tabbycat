@@ -190,8 +190,12 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
            "<a href=/host/quality>Quality: Future AGI checks</a> · <a href=/host/ops>Ops</a> · "
            "<a href=/host/followups>Follow-ups</a> · <a href=/host/audit>Audit log</a> · "
            "<a href=/host/leads.csv>Download leads (CSV)</a></p>")
+    from . import fi_evals
     from .host_live import event_form
-    top = nav + _funnel_html() + event_form() + _poster_form()
+    alarm = ("<p class=w><b>Checked wording only:</b> Future AGI's checks failed the model's wording too often, so "
+             "Hello60 switched to checked text on its own. <a href=/host/quality>See why and clear it</a>.</p>"
+             if fi_evals.checked_only() else "")
+    top = alarm + nav + _funnel_html() + event_form() + _poster_form()
     if not briefs:
         return _page("Briefs", top + "<p>No briefs yet. They appear when someone books or leaves an email.</p>")
     ranked = []

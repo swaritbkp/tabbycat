@@ -459,3 +459,41 @@ def test_the_download_is_one_persons_verified_bundle(fake):
     assert r.json()["verified"] is True
     other = at_menu(answered(Chat()))
     assert c.get(f"/sessions/{other.sid}/memory/export").status_code == 404
+
+
+# ---------------------------------------------------------------- item 10: a guard that acts on its own
+
+def test_failed_wording_checks_switch_to_checked_wording_until_a_person_clears_it(monkeypatch):
+    from hello60 import fi_evals, llm
+    fi_evals.clear_guard()
+    calls = []
+    monkeypatch.setattr(llm, "_chat", lambda *a, **k: calls.append(1) or "Reworded nicely.")
+    monkeypatch.setattr(llm, "output_ok", lambda a, b: True)
+    monkeypatch.setattr(fi_evals, "sample_later", lambda *a, **k: None)
+    assert llm.word_answer("Checked text.") == "Reworded nicely."
+    for _ in range(3):
+        fi_evals._watch(fi_evals.EvalResult("is_harmful_advice", False, where="reword"))
+    for _ in range(5):                             # planted tests never count
+        fi_evals._watch(fi_evals.EvalResult("is_harmful_advice", False, where="planted-bad"))
+    assert fi_evals.checked_only() and "3 of the last 3" in fi_evals.GUARD["why"]
+    assert llm.word_answer("Checked text.") == "Checked text."
+    fi_evals.clear_guard()
+    assert not fi_evals.checked_only()
+    assert llm.word_answer("Checked text.") == "Reworded nicely."
+
+
+def test_planted_failures_alone_never_trip_the_guard():
+    from hello60 import fi_evals
+    fi_evals.clear_guard()
+    for _ in range(10):
+        fi_evals._watch(fi_evals.EvalResult("detect_hallucination", False, where="planted-bad"))
+    assert not fi_evals.checked_only()
+
+
+def test_a_few_failures_among_many_passes_do_not_trip_it():
+    from hello60 import fi_evals
+    fi_evals.clear_guard()
+    for i in range(30):
+        fi_evals._watch(fi_evals.EvalResult("detect_hallucination", i % 10 != 0, where="reword"))
+    assert not fi_evals.checked_only()
+    fi_evals.clear_guard()

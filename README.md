@@ -129,6 +129,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/AGENT_DESIGN.md]
 | `HELLO60_MEMORY_URL`, `HELLO60_MEMORY_TOKEN` | The memory service ([memory-service/](memory-service/README.md), Omega Memory) and its shared token; the chat then offers to remember the six answers | empty: off |
 | `FI_BASE_URL`, `HELLO60_EVAL_MODEL` | Future AGI evals API and eval model (uses the tracing keys) | `https://api.futureagi.com`, `turing_flash` |
 | `HELLO60_EVAL_SAMPLE`, `HELLO60_EVAL_PER_HOUR` | Share of model rewordings Future AGI checks afterwards; cap on eval calls an hour | 1, 300 |
+| `HELLO60_GUARD_MIN_FAILS`, `HELLO60_GUARD_RATE` | The guard: failed Future AGI checks in an hour, and the share of checks failed, that switch to checked wording only until the host clears it | 3, 0.2 |
 | `HELLO60_MODEL`, `HELLO60_MODEL_FALLBACKS` | Main model and backups, tried in order | `gpt-4o-mini`, none |
 | `DATABASE_URL` | Postgres | empty: in memory |
 | `HELLO60_DB_POOL_MAX` | Postgres connections per server | 10 |
@@ -149,7 +150,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 640 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 648 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -203,10 +204,10 @@ back to the person before it is used, so a misread (one case tried "say 10 crore
 
 **Evals on the live model (Dec 28):** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
-the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 640 tests.
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 648 tests.
 
 ## By the numbers
-58 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
+60 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).
 
 ## Why an MFD or a wealthtech would buy it
 - **WhatsApp, one tap:** people can leave a mobile with its own consent; the host opens WhatsApp with a short message about the meeting and presses Send on their own phone.

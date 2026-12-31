@@ -22,6 +22,7 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 |---|---|---|---|
 | POST /sessions/{id}/statement | multipart: file (PDF, 5 MB), password? (64), turn? | the agent's turn after reading it (same shape as /turn) | The optional CAS statement (CAMS, KFintech, NSDL, CDSL), only while its card is open. Read once in memory (40 pages, 20 seconds); keeps scheme names, categories, plan types, values and the date; drops PAN, name, contacts, folios, nominees, transactions, the file and the password. Three a session an hour; never logged or replayed |
 | POST /sessions/{id}/turn | text? or action + value?, contact? (contact card only), turn?, turn_id? | turn, stage, messages (say, card, me; with origin and sources), chips (quick replies), input (kind and placeholder), progress (ring %, steps, badges, badges earned this turn, confetti, next step) | One turn of the agent loop: perceive, decide, act (tools), check (policy gate), respond. A repeated turn_id gets the first reply; a tap from an earlier turn gets the current buttons; contact details are never written to the transcript |
+| GET /sessions/{id}/memory/export | - | a JSON download: verified, violations and an Omega Memory portable bundle | What Omega Memory keeps for this person (answer records only, never the code or device hash); anyone can verify it offline. 404 if nothing is remembered |
 | GET /sessions/{id}/transcript | - | agent_version, stage, assumptions and knowledge versions, turns (redacted text, intent, how it was read, tools, model calls, policy events, timing) | The conversation as the server saw it; no names or emails |
 | GET /market | - | market facts the agent can quote: Nifty and Sensex level and change (Yahoo Finance, may be delayed up to 15 minutes; cached five minutes) and dated rates (repo, CPI, PPF, EPF, SBI FD, 10-year bond, Nifty long-run return), each with source and time. Facts only, never used in projections | No personal data |
 | GET /agent | - | agent card: loop, stages and moves, tools, policy checks, prompt ids and versions, model jobs and limits | No personal data |
@@ -63,6 +64,7 @@ The step endpoints below stay for integrations and tests; the agent's tools call
 | GET /host/wall/{id} | - | questions sent for the host, numbers and emails masked, refreshes every 15 seconds | Signed in |
 | GET /host/leads.csv | - | one row per brief for a CRM | Signed in; contacts only where given with consent; formula cells escaped |
 | GET /host/quality | - | Future AGI eval pass rates and latest results | Signed in |
+| POST /host/quality/guard/clear | - | clears the guard, then back to the Quality page | Signed in; audited. The guard switches to checked wording on its own when Future AGI fails the model's wording too often in an hour |
 | POST /host/quality/test | - | runs the planted-error test, then back to the Quality page | Signed in |
 | POST /host/quality/prompts | - | starts the prompt lab: new prompts against the old on the live model | Signed in; scored by code |
 | POST /host/events | event_id, title, city?, starts_on?, theme? | back to the dashboard | Signed in; drives the poster, pulse and question order |
