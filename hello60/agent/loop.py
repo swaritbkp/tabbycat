@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from .. import calc, coach, deep, engine, llm, market, memory, metrics, progress, service, settings, webhook
+from .. import calc, coach, deep, engine, erase, llm, market, memory, metrics, progress, service, settings, webhook
 from ..guard import looks_like_injection, redact_pii
 from ..money import parse_money, to_monthly
 from ..obs import event
@@ -118,6 +118,8 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
         out = out + [Chip(id="remember_yes", label="Remember me")]
     if s.memory.get("pending_forget"):
         out = [Chip(id="forget_yes", label="Yes, forget"), Chip(id="forget_no", label="No, keep it")] + out
+    if s.memory.get("identity"):
+        out = [Chip(id="same_yes", label="Yes, it's me"), Chip(id="same_no", label="No, start fresh")]
     two = s.memory.get("either")
     if two:
         out = [Chip(id="either", label=two["a"], value=two["a"]), Chip(id="either", label=two["b"], value=two["b"])] + out
@@ -318,6 +320,8 @@ def on_age(t: Turn, raw: str) -> None:
         return not_an_answer(t, raw, hint)
     if not lo <= n <= hi:
         t.say(f"range.{'stop' if field == 'stop' else 'age'}", lo=num(lo, "rules"), hi=num(hi, "rules"))
+        return
+    if field == "age" and same_person_hold(t, n):
         return
     s.draft[field] = n
     t.intent = f"answer:{field}"
@@ -715,6 +719,66 @@ def picked_up(t: Turn, extras: dict) -> None:
                label="From your last visit", tone="yours", sources=["memory"])
 
 
+def same_person_hold(t: Turn, n: int) -> bool:
+    """Back with someone's code or phone, but the age is far from theirs ("31" against a kept 45, allowing for the
+    years since): ask "are you the same person?" before anything changes. True when held."""
+    s = t.s
+    if not s.memory.get("loaded") or s.memory.get("same_ok"):
+        return False
+    kept = ((s.memory.get("recalled") or {}).get("age") or {}).get("value")
+    if not isinstance(kept, int):
+        return False
+    since = (s.memory.get("since") or {}).get("age")
+    try:
+        years = max(0, (datetime.now(UTC) - datetime.fromisoformat(str(since).replace("Z", "+00:00"))).days // 365)
+    except ValueError:
+        years = 0
+    if abs(n - (kept + years)) <= 2:
+        return False
+    s.memory["identity"] = {"age": n}
+    t.intent = "memory:same_person?"
+    t.say("memory.same_person", kept=age(kept + years, "memory"), new=age(n, "person"))
+    return True
+
+
+def on_same_person(t: Turn, yes: bool) -> None:
+    s = t.s
+    held = s.memory.pop("identity", None) or {}
+    if yes:
+        s.memory["same_ok"] = True
+        t.intent = "memory:same_person:yes"
+        if held.get("age") is not None and on_correction(t, "age", str(held["age"]), "to"):
+            return
+        return to_menu(t, quiet=True)
+    # Not the same person: nothing kept is touched, and this chat lets go of their answers.
+    t.intent = "memory:same_person:no"
+    for name in ("draft", "mc", "book", "plans"):
+        setattr(s, name, {})
+    s.person, s.answers_confirmed = None, False
+    s.memory = {"asked": True}
+    s.stage = "intro"          # a reset to the start: nothing of the other person's answers is left to move from
+    t.say("memory.same.no")
+
+
+def erase_followup(t: Turn) -> None:
+    """A forget that was queued: try it now, and tell them once it's done (never before the memory service says so)."""
+    s = t.s
+    pid, names = s.memory.get("pid"), s.memory.get("erase_pending") or []
+    if not pid:
+        s.memory.pop("erase_pending", None)
+        return
+    erase.drain(person=pid)
+    if erase.pending(pid):
+        return
+    s.memory.pop("erase_pending", None)
+    if names == ["*"]:
+        s.memory = {"asked": True}
+        DEVICE_OUT.set(("clear", ""))
+        t.say("memory.forget.done_later.all")
+    else:
+        t.say("memory.forget.done_later", what=text(_and([memory.SLOT_WORDS[f] for f in names]), "copy"))
+
+
 def device_hello(t: Turn) -> None:
     """A new chat on a phone that kept a sealed device cookie: ask "is this you?" and show nothing until they say yes.
     A shared phone is the reason it always asks, and why "No" makes this phone forget, not the person."""
@@ -821,7 +885,14 @@ def forget_now(t: Turn) -> None:
         t.say("memory.forgot", what=text(_and([memory.SLOT_WORDS[f] for f in what]), "copy"),
               them=text("them" if len(what) > 1 else "it", "copy"))
     except memory.MemoryDown:
-        t.say("memory.down")
+        # Never lost, never claimed: queued until Omega erases it and checks (erase.py), and said so plainly.
+        names = ["*"] if what == "all" else list(what)
+        erase.queue(pid, names)
+        s.memory["erase_pending"] = names
+        if what != "all":
+            s.memory["forgotten"] = sorted({*s.memory.get("forgotten", []), *what})
+        t.intent = "memory:forget:queued"
+        t.say("memory.forget.queued")
     if s.stage in QUESTIONS:
         t.say(QUESTIONS[s.stage][0])
 
@@ -1797,6 +1868,8 @@ def on_correction(t: Turn, field: str, raw: str, mode: str = "to") -> bool:
             t.say("range.age" if field == "age" else "range.stop", lo=num(18 if field == "age" else 30, "rules"),
                   hi=num(70 if field == "age" else 75, "rules"))
             return True
+        if field == "age" and same_person_hold(t, n):
+            return True
         d[field] = n
         shown = age(n, "person")
     else:
@@ -1855,6 +1928,12 @@ def handle(t: Turn, inp: TurnIn) -> None:
         return on_remember(t)
     if a == "device_forget":                           # "Not on this phone" on the code card
         return on_device_forget(t)
+    if a in ("same_yes", "same_no") and s.memory.get("identity"):
+        return on_same_person(t, a == "same_yes")
+    if s.memory.get("identity") and raw and not a:      # typed instead of tapping
+        if nlu.is_yes(raw) or nlu.is_no(raw):
+            return on_same_person(t, nlu.is_yes(raw))
+        s.memory.pop("identity", None)
 
     # A return code typed in a chat that is already running: never read as a yes or an answer, never sent to the
     # model (it opens someone's memory). Codes work only at the start of a new chat.
@@ -2234,6 +2313,8 @@ def _run(session_id: str, inp: TurnIn) -> TurnOut:
                 if inp.text and nlu.mentions_loss(inp.text) and not s.plans.get("loss_said"):
                     s.plans["loss_said"] = True                  # said once, kindly, then the turn goes on as usual
                     t.say("loss")
+                if s.memory.get("erase_pending"):
+                    erase_followup(t)
                 try:
                     handle(t, inp)
                 except state.BadMove:

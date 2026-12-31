@@ -248,3 +248,110 @@ def test_forget_me_also_makes_the_phone_forget(fake):
     back = Chat(same_phone=True)
     back.tap("hello")
     assert "Is that you?" not in back.said
+
+
+# ---------------------------------------------------------------- item 7: two people, one code
+
+def _back_with_code(fake, age="45") -> tuple[Chat, str]:
+    ch = answered(Chat(), age=age)
+    ch.tap("remember_yes")
+    code = ch.card("memory_code")["code"]
+    back = Chat()
+    back.tap("hello")
+    back.tap("memory_code", code)
+    return back, next(iter(fake.people))
+
+
+def test_a_far_away_age_never_overwrites_without_are_you_the_same_person(fake):
+    back, pid = _back_with_code(fake)
+    back.tap("change")
+    back.tap("edit", "age")
+    back("31")
+    assert "Are you the same person" in back.said
+    assert back.chips()[:2] == ["same_yes", "same_no"]
+    assert fake.people[pid]["age"] == {"value": 45}
+
+
+def test_same_person_yes_applies_the_change(fake):
+    back, pid = _back_with_code(fake)
+    back.tap("confirm")
+    back.tap("coach_no")
+    back("actually I'm 31")
+    assert "Are you the same person" in back.said
+    back.tap("same_yes")
+    assert "31" in back.said
+
+
+def test_same_person_no_keeps_their_memory_and_starts_fresh(fake):
+    back, pid = _back_with_code(fake)
+    back.tap("confirm")
+    back.tap("coach_no")
+    back("actually I'm 31")
+    back.tap("same_no")
+    assert "haven't changed anything" in back.said and back.last["stage"] == "intro"
+    assert fake.people[pid]["age"] == {"value": 45}
+    back("what do you remember about me?")
+    assert "45" not in back.said
+
+
+def test_a_near_age_is_a_normal_change(fake):
+    back, pid = _back_with_code(fake)
+    back.tap("confirm")
+    back.tap("coach_no")
+    back("actually I'm 46")
+    assert "Are you the same person" not in back.said
+
+
+# ---------------------------------------------------------------- item 6: safe erase and resume
+
+class Flaky:
+    """The fake service, but down until switched back on."""
+
+    def __init__(self, inner: FakeBackend) -> None:
+        self.inner, self.down = inner, False
+
+    def call(self, path: str, body: dict):
+        if self.down:
+            raise memory.MemoryDown("unreachable")
+        return self.inner.call(path, body)
+
+
+def test_a_forget_with_memory_down_is_queued_never_claimed_and_finished_later(fake, monkeypatch):
+    from hello60 import erase
+    flaky = Flaky(fake)
+    monkeypatch.setattr(memory, "BACKEND", flaky)
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    pid = next(iter(fake.people))
+    flaky.down = True
+    ch("forget my savings")
+    ch.tap("forget_yes")
+    assert "isn't forgotten yet" in ch.said and "I've forgotten" not in ch.said
+    assert erase.pending(pid) == ["saved"]
+    assert "saved" in fake.people[pid], "nothing is erased while memory is down"
+    ch("thanks")                                      # still down: nothing claimed
+    assert "done now" not in ch.said
+    flaky.down = False
+    ch("hello again")
+    assert "done now: I've erased your savings so far" in ch.said
+    assert "saved" not in fake.people[pid] and erase.pending(pid) == []
+
+
+def test_the_upkeep_loop_finishes_a_queued_forget_me(fake, monkeypatch):
+    from hello60 import erase
+    flaky = Flaky(fake)
+    monkeypatch.setattr(memory, "BACKEND", flaky)
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    pid = next(iter(fake.people))
+    flaky.down = True
+    ch("forget everything about me")
+    ch.tap("forget_yes")
+    assert erase.pending(pid) == ["*"] and pid in fake.people
+    assert erase.drain()["failed"] == 1
+    flaky.down = False
+    from datetime import UTC, datetime, timedelta
+    assert erase.drain(datetime.now(UTC) + timedelta(hours=2))["done"] == 1
+    assert pid not in fake.people and erase.pending(pid) == []
+    ch("hi")
+    assert "erased everything I kept about you" in ch.said

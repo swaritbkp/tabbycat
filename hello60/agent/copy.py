@@ -80,6 +80,15 @@ COPY: dict[str, str] = {
     "memory.device.no": "Okay, starting fresh, and this phone won't ask again. A return code still works on any phone.",
     "memory.device.forgot": "Done. This phone won't ask for you again. Your answers stay, and your return code still "
                             "works.",
+    "memory.same_person": "That's quite far from what I kept: {kept} by now, and you said {new}. Are you the same "
+                          "person who saved these answers? I won't change anything until you say.",
+    "memory.same.no": "Okay. I haven't changed anything that person kept, and this chat has let go of their answers. "
+                      "Tap Let's start to begin with yours.",
+    "memory.forget.queued": "I couldn't reach my memory just now, so it isn't forgotten yet. I've queued the forget and "
+                            "will finish it as soon as memory is back. I won't say it's gone until it is.",
+    "memory.forget.done_later": "The forget you asked for is done now: I've erased {what} from memory and checked.",
+    "memory.forget.done_later.all": "The forget you asked for is done now: I've erased everything I kept about you "
+                                    "and checked. Your return code no longer works.",
     "memory.down": "I can't remember things right now, so this chat carries on without that.",
     "memory.forget.kept": "Okay, I'll keep it.",
     "memory.forgot.nothing": "I'm not keeping {what}, so there's nothing to forget.",

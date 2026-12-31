@@ -128,6 +128,11 @@ class Repo(Protocol):
     def webhook_due(self, now: datetime, limit: int = 50) -> list[dict]: ...
     def webhook_result(self, row_id: int, ok: bool, note: str, retry_at: datetime | None) -> None: ...
     def webhook_stats(self) -> dict: ...
+    def erase_enqueue(self, person_id: str, slot: str) -> None: ...
+    def erase_due(self, now: datetime, limit: int = 50) -> list[dict]: ...
+    def erase_result(self, row_id: int, ok: bool, note: str, retry_at: datetime | None) -> None: ...
+    def erase_pending(self, person_id: str) -> list[str]: ...
+    def erase_stats(self) -> dict: ...
 
 
 class MemoryRepo:
@@ -141,6 +146,7 @@ class MemoryRepo:
         self._b: dict[str, dict] = {}
         self.consent_log: list[dict] = []     # session id, purpose, action, time; no personal data
         self._hooks: list[dict] = []          # webhook outbox: event, session id and delivery state only
+        self._erase: list[dict] = []          # forgets waiting for the memory service: person id and slot name only
         self._slots: dict[str, str] = {}      # slot iso -> session id
         self._reminders: set[tuple[str, str]] = set()
         self._audit: list[dict] = []
@@ -332,6 +338,32 @@ class MemoryRepo:
         c = Counter(h["state"] for h in self._hooks)
         last = self._hooks[-1]["note"] if self._hooks else None
         return {"queued": c.get("queued", 0), "sent": c.get("sent", 0), "failed": c.get("failed", 0), "last": last}
+
+    # forgets waiting for the memory service: a random person id and an answer's name, never a value
+    def erase_enqueue(self, person_id: str, slot: str) -> None:
+        with self._lock:
+            if not any(e["person_id"] == person_id and e["slot"] == slot and e["state"] == "queued" for e in self._erase):
+                self._erase.append({"id": len(self._erase) + 1, "person_id": person_id, "slot": slot, "tries": 0,
+                                    "next_at": datetime.now(UTC), "state": "queued", "note": ""})
+
+    def erase_due(self, now: datetime, limit: int = 50) -> list[dict]:
+        return [dict(e) for e in self._erase if e["state"] == "queued" and e["next_at"] <= now][:limit]
+
+    def erase_result(self, row_id: int, ok: bool, note: str, retry_at: datetime | None) -> None:
+        with self._lock:
+            for e in self._erase:
+                if e["id"] == row_id:
+                    e["tries"] += 1
+                    e["note"] = note
+                    e["state"] = "done" if ok else ("queued" if retry_at else "failed")
+                    e["next_at"] = retry_at or e["next_at"]
+
+    def erase_pending(self, person_id: str) -> list[str]:
+        return [e["slot"] for e in self._erase if e["person_id"] == person_id and e["state"] != "done"]
+
+    def erase_stats(self) -> dict:
+        c = Counter(e["state"] for e in self._erase)
+        return {"queued": c.get("queued", 0), "done": c.get("done", 0), "failed": c.get("failed", 0)}
 
     def purge_served(self, older_than: datetime) -> int:
         """Purpose served: meetings held, or email requests made, before the cut-off. Delete them like a DPDP delete."""

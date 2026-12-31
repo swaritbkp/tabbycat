@@ -130,7 +130,9 @@ async def loop() -> None:
     while True:
         try:
             await asyncio.to_thread(run_job, "reminders", send_due)
-            from . import webhook
+            from . import erase, memory, webhook
+            if memory.enabled():
+                await asyncio.to_thread(run_job, "erase_queue", erase.drain)
             if webhook.enabled():
                 await asyncio.to_thread(run_job, "webhooks", webhook.deliver_due)
             if ticks % 60 == 0:

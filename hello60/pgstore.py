@@ -275,6 +275,36 @@ class PostgresRepo:
         return {"queued": n.get("queued", 0), "sent": n.get("sent", 0), "failed": n.get("failed", 0),
                 "last": last["note"] if last else None}
 
+    # forgets waiting for the memory service: a random person id and an answer's name, never a value
+    def erase_enqueue(self, person_id: str, slot: str) -> None:
+        with self._conn() as c:
+            c.execute("insert into memory_erase_queue (person_id, slot) select %s, %s where not exists (select 1 from "
+                      "memory_erase_queue where person_id = %s and slot = %s and state = 'queued')",
+                      (person_id, slot, person_id, slot))
+
+    def erase_due(self, now: datetime, limit: int = 50) -> list[dict]:
+        with self._conn() as c:
+            return c.execute("select id, person_id, slot, tries from memory_erase_queue where state = 'queued' and "
+                             "next_at <= %s order by id limit %s for update skip locked", (now, limit)).fetchall()
+
+    def erase_result(self, row_id: int, ok: bool, note: str, retry_at: datetime | None) -> None:
+        state = "done" if ok else ("queued" if retry_at else "failed")
+        with self._conn() as c:
+            c.execute("update memory_erase_queue set tries = tries + 1, note = %s, state = %s, "
+                      "next_at = coalesce(%s, next_at) where id = %s", (note[:200], state, retry_at, row_id))
+
+    def erase_pending(self, person_id: str) -> list[str]:
+        with self._conn() as c:
+            rows = c.execute("select slot from memory_erase_queue where person_id = %s and state <> 'done'",
+                             (person_id,)).fetchall()
+        return [r["slot"] for r in rows]
+
+    def erase_stats(self) -> dict:
+        with self._conn() as c:
+            rows = c.execute("select state, count(*) as n from memory_erase_queue group by state").fetchall()
+        n = {r["state"]: r["n"] for r in rows}
+        return {"queued": n.get("queued", 0), "done": n.get("done", 0), "failed": n.get("failed", 0)}
+
     def delete_person(self, session_id: str) -> None:
         with self._conn() as c:
             c.execute("delete from sessions where session_id = %s", (session_id,))   # cascades
