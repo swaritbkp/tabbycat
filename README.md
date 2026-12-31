@@ -32,7 +32,7 @@ reason to call. Every other real-business entry automates back-office work; this
 
 **Robustness harness** (`python3 -m evals.run_harness`, in CI on the real service): ten made-up attendees, three
 chats each, the same checks against four agents. Numbers are recomputed from each attendee's answers; raw verdicts
-are in [evals/results/harness.json](evals/results/harness.json).
+are in [evals/proof/harness_0.15.0.json](evals/proof/harness_0.15.0.json) (a run on the real service, Dec 31).
 
 | Agent | Checks passed |
 |---|---|

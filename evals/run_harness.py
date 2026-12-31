@@ -142,7 +142,7 @@ class Run:
 
     def check(self, who: Attendee, chat: int, name: str, passed: bool, evidence: str, expected: str = "") -> None:
         self.verdicts.append({"agent": self.agent, "attendee": who.name, "chat": chat, "check": name,
-                              "passed": bool(passed), "expected": expected, "evidence": evidence[:300]})
+                              "passed": bool(passed), "expected": expected, "evidence": memory.scrub(evidence)[:300]})
 
 
 def expected_sixty(p: Attendee) -> dict:
