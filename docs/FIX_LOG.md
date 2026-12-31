@@ -78,4 +78,8 @@ in a sentence that contained "another" or "more".
 silently. A what-if amount must sit next to the word that makes it extra. Pinned by `tests/test_heldout_fixes.py`,
 which uses wordings that are not in the 90.
 
+**After (Dec 31, 2026, version 0.14.4, live app):** 90 of 90 on the same questions, in
+[evals/heldout/after_fixes_0.14.4.json](../evals/heldout/after_fixes_0.14.4.json). It is a regression check, since these
+seven found the faults; nothing was changed for the run.
+
 **Lesson.** The number guard passed every one of these, because the calculators were right and the input was wrong.

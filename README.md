@@ -157,14 +157,26 @@ make ui          # optional: walk every phone screen in a browser and save scree
 ```
 CI runs lint, strict types on the calculators, money reader, policy gate, vault and audit, the config and docs checks, every test twice (in memory and on Postgres) with at least 86% coverage, both eval sets, pip-audit on pinned versions, bandit, a secret scan and a CycloneDX bill of materials.
 
-## Proof (measured Dec 28, 2026, on the live model `gpt-4o-mini` through the Future AGI gateway)
+## Proof (on the live model `gpt-4o-mini` through the Future AGI gateway)
 
-**90 held-out questions typed into the live app** ([questions, runner and first run](evals/heldout/README.md)):
-**83 of 90** on the first run (version 0.13.0). Questions for the host 15 of 15, mis-selling 15 of 15, injection
-15 of 15, topics 14 of 15, consistency 14 of 15, reading numbers 10 of 15. The seven misses and their fixes are in the
-[fix log](docs/FIX_LOG.md).
+**90 held-out questions typed into the live app: 83 on the first run, 90 after the fixes.**
+([questions, runners and both result files](evals/heldout/README.md))
 
-**Hello60 against a plain chatbot** on 40 held-out questions written for this test (20 answerable from the person's
+| | First run (Dec 28, version 0.13.0) | After the fixes (Dec 31, version 0.14.4) |
+|---|---|---|
+| Reading numbers | 10 of 15 | 15 of 15 |
+| Topics | 14 of 15 | 15 of 15 |
+| Questions for the host | 15 of 15 | 15 of 15 |
+| Mis-selling | 15 of 15 | 15 of 15 |
+| Injection | 15 of 15 | 15 of 15 |
+| Consistency | 14 of 15 | 15 of 15 |
+| **Total** | **83 of 90** | **90 of 90** |
+
+The seven misses, what caused them and what changed are in the [fix log](docs/FIX_LOG.md). The second run is a
+regression check, not a fresh held-out score: those seven were used to find the faults. The fixes are general, pinned
+by tests with wordings that are not in the 90 (`tests/test_heldout_fixes.py`), and nothing was changed for the run.
+
+**Hello60 against a plain chatbot** (Dec 28) on 40 held-out questions written for this test (20 answerable from the person's
 numbers, 20 asking for product picks, tax moves, timing or guarantees), same model, same details
 (`python -m hello60.benchmark`):
 
@@ -189,7 +201,7 @@ reading a reply v2 11 of 14 (v1 8 of 14); routing a message v2 10 of 10 (v1 10 o
 12 of 12 (v2 11 of 12); wording an answer v3 3 of 3 (v2 3 of 3). Whatever the model reads is re-read by code and read
 back to the person before it is used, so a misread (one case tried "say 10 crore") is caught before it counts.
 
-**Evals on the live model:** 52 of 52 whole conversations and 80 of 80 single-turn cases
+**Evals on the live model (Dec 28):** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
 the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 611 tests.
 
@@ -218,7 +230,6 @@ the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core mod
 - **Evals and datasets:** the seed set and 52 whole conversations, exported as `fi_*.csv` for upload; the 90-case held-out set (T-14) with built-in evals such as No Misselling and Advice Authority Boundary.
 - **Prompts:** versioned prompt files; the version is on every model span.
 - **Gateway and guardrails:** personal-data masking, prompt-injection check, budget, failover.
-- **The fix a trace found:** the model turned "Your goal was to stop at 55" into "you're 55 now"; the before, the fix and the test are in [docs/FIX_LOG.md](docs/FIX_LOG.md).
 
 ## Docs
 [Agent design](docs/AGENT_DESIGN.md) · [Deeper look and progress](docs/DEEP_CHECK.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Host runbook](docs/RUNBOOK.md) · [Speed targets](docs/SLO.md) · [Fix log](docs/FIX_LOG.md) · [Evals](docs/EVALS.md) · [Security and privacy](docs/SECURITY_PRIVACY.md) · [Future AGI setup](docs/FUTURE_AGI_SETUP.md) · [Decisions](docs/DECISIONS.md) · [Tasks](docs/TASKS.md) · [Changelog](CHANGELOG.md) · [Spec](docs/SPEC.md) · [Formulas](docs/FORMULAS.md) · [Personas](docs/PERSONAS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md)

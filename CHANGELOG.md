@@ -1,5 +1,13 @@
 # Changelog
 
+## Dec 31, 2026: ready for the video (docs and proof; the only code change is one error message saying six answers)
+- README: Omega Memory near the top, against the track's test, with steps to start the memory service; checked by
+  following it from two fresh clones.
+- Demo script in Pankaj's running order, with lines checked on the live app.
+- The 90 held-out questions: 83 on the first run, 90 of 90 after the fixes on the live app (0.14.4); both result files
+  are in evals/heldout/.
+- Internal notes removed: FAANG_GRADE, MEMORY_REVIEW, MUST_BUY, GOLD_STANDARD, KICKOFF_PROMPT, REVIEW, TEN_FEATURES.
+
 ## 0.14.4 (Dec 30, 2026): Show message again (asked by Pankaj)
 - An approved brief that wasn't emailed (email off) has a "Show message again" link on the host page, so the host
   can copy the message after the first time. It only shows the message; nothing changes.

@@ -14,14 +14,14 @@ the live link. Every line in "On screen" below was checked on the live app on De
 | 1:40 | Menu, Start over. In the new chat, type the code. "Welcome back. Here's what you asked me to remember." Spend shows ₹70,000 | A new conversation, and it already knows the new figure. |
 | 1:55 | Type "Forget my savings". "Forget your savings so far of ₹5,00,000?" Tap Yes, forget. Then "What do you remember?": age, spend, saving, stop age and shares, no savings | Forgetting is asked first, names what goes, and is checked in the store. |
 | 2:15 | Neha's dashboard: the brief, edit the answer, press Copy message; the To, Subject and message to copy | Nothing reaches the person without Neha's approval. Email is off, so she copies it and sends it herself. |
-| 2:30 | Future AGI: the trace of this run (tools, the one model call, the policy check), then the 90 held-out questions: 83 on the first run, the after-fix score | This is how we know it doesn't make things up. |
+| 2:30 | Future AGI: the trace of this run (tools, the one model call, the policy check), then the 90 held-out questions: 83 on the first run, 90 after the fixes | This is how we know it doesn't make things up. |
 | 2:50 | The return code card | It remembers you, and forgets when you ask. |
 
 **Before you record**
 - Neha's brief appears only after the person books a call or asks for an email, so do that once with the same
   made-up person (Book a free call with Neha, a made-up name and email) before 2:15, off camera or as a quick cut.
-- The 2:30 score comes from `evals/heldout/` (see its README); quote the number in the after-fix file, not a
-  rounder one.
+- The 2:30 scores are in `evals/heldout/` (first_run_0.13.0.json and after_fixes_0.14.4.json). Say "after the
+  fixes", not "held out", for the 90: the seven misses were used to find the faults.
 - When you're done, open Menu, Delete my answers in the last chat. That erases the memory and the code too.
 
 Rehearsal: run `make ui` against the live link first; it walks the conversation and fails on any error.
