@@ -231,11 +231,12 @@ the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core mod
 - **Prompts:** versioned prompt files; the version is on every model span.
 - **Gateway and guardrails:** personal-data masking, prompt-injection check, budget, failover.
 
-**As it looks in Future AGI** (project HELLO60, taken Dec 31 from the live app):
+**As it looks in Future AGI** (project HELLO60, taken Dec 31 from a made-up chat on the live app, deleted afterwards):
 
-![One agent_turn trace: the person corrects a number, the model reads it, the app reads it back](docs/screenshots/future-agi/trace_memory_update.jpg)
+![One agent_turn trace: the person corrects their spend, the model reads it, the app reads it back](docs/screenshots/future-agi/trace_memory_update.jpg)
 
-- [One trace, above](docs/screenshots/future-agi/trace_memory_update.jpg): "We spend 70k now" in the rehearsal. `memory_intent` calls the model once (gpt-4o-mini, 1.5 s), `read_back` shows old beside new, intent `correction:saved`.
+- [One turn, above](docs/screenshots/future-agi/trace_memory_update.jpg): "We spend 70k now". `memory_intent` calls the model once (gpt-4o-mini, 1.3 s), `read_back` shows the new spend beside the old, intent `correction:spend`. Session id blurred.
+- [The whole conversation](docs/screenshots/future-agi/session_one_conversation.jpg) in the Sessions view: 16 turns over 1.9 minutes, from hello to "What do you remember?". We send Future AGI no chat text, so each turn shows as "No messages"; its stage, intent and tools are on the trace.
 - [Traces over the week](docs/screenshots/future-agi/traces.jpg): turns per day and average latency.
 - [detect_hallucination](docs/screenshots/future-agi/eval_detect_hallucination.jpg) (131 runs) and [is_harmful_advice](docs/screenshots/future-agi/eval_is_harmful_advice.jpg) (125 runs): runs per day, pass rate and each result. The Dec 28 runs include the plain-chatbot comparison above.
 
