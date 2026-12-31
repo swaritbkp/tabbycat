@@ -279,7 +279,8 @@ def next_field(t: Turn, field: str) -> None:
     if t.s.draft.pop("edit", False):
         return readback(t)
     if t.s.memory.get("loaded"):                 # back with a return code: only what memory didn't have
-        missing = [f for f in memory.SLOTS if f not in t.s.draft]
+        missing = [f for f in memory.REQUIRED if f not in t.s.draft]
+        t.s.draft.setdefault("equity", None)       # the shares answer is optional: unkept reads as not sure
         return ask(t, missing[0]) if missing else readback(t)
     i = state.INTAKE.index(field)
     ask(t, state.INTAKE[i + 1])
@@ -770,7 +771,8 @@ def welcome_back(t: Turn, hit: dict) -> None:
     if lf:
         s.memory["life"] = lf
     picked_up(t, extras)
-    missing = [f for f in memory.SLOTS if f not in s.draft]
+    missing = [f for f in memory.REQUIRED if f not in s.draft]
+    s.draft.setdefault("equity", None)           # optional: not kept means they weren't sure, shown as Not sure
     if not missing:
         return readback(t, "memory.found")
     t.say("memory.found.part")

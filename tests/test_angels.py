@@ -348,10 +348,10 @@ def test_the_upkeep_loop_finishes_a_queued_forget_me(fake, monkeypatch):
     ch("forget everything about me")
     ch.tap("forget_yes")
     assert erase.pending(pid) == ["*"] and pid in fake.people
-    assert erase.drain()["failed"] == 1
+    assert erase.drain(person=pid)["failed"] == 1
     flaky.down = False
     from datetime import UTC, datetime, timedelta
-    assert erase.drain(datetime.now(UTC) + timedelta(hours=2))["done"] == 1
+    assert erase.drain(datetime.now(UTC) + timedelta(hours=2), person=pid)["done"] == 1
     assert pid not in fake.people and erase.pending(pid) == []
     ch("hi")
     assert "erased everything I kept about you" in ch.said
