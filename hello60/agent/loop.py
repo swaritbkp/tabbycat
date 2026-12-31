@@ -853,6 +853,8 @@ def erase_followup(t: Turn) -> None:
         DEVICE_OUT.set(("clear", ""))
         t.say("memory.forget.done_later.all")
     else:
+        for f in names:
+            drop_from_chat(s, f)
         t.say("memory.forget.done_later", what=text(_and([memory.SLOT_WORDS[f] for f in names]), "copy"))
 
 
@@ -956,11 +958,7 @@ def forget_now(t: Turn) -> None:
             return clear_chat(t)
         for f in what:
             memory.forget(pid, f)
-            scrub_record(s, f)
-            s.memory.get("saved", {}).pop(f, None)
-            s.memory.get("extras", {}).pop(f, None)
-            if f in ("dependants", "city"):
-                (s.memory.get("life") or {}).pop(f, None)       # and this chat stops using it too
+            drop_from_chat(s, f)
         s.memory["forgotten"] = sorted({*s.memory.get("forgotten", []), *what})
         t.say("memory.forgot", what=text(_and([memory.SLOT_WORDS[f] for f in what]), "copy"),
               them=text("them" if len(what) > 1 else "it", "copy"))
@@ -975,6 +973,22 @@ def forget_now(t: Turn) -> None:
         t.say("memory.forget.queued")
     if s.stage in QUESTIONS:
         t.say(QUESTIONS[s.stage][0])
+
+
+def drop_from_chat(s: Session, f: str) -> None:
+    """After a forget is erased and checked: this chat's own copy goes too, whether the forget ran now or from the
+    queue. The record and reply cache lose the value; a forgotten detail is no longer known or used here."""
+    scrub_record(s, f)
+    s.memory.get("saved", {}).pop(f, None)
+    s.memory.get("extras", {}).pop(f, None)
+    (s.memory.get("recalled") or {}).pop(f, None)
+    if f in ("dependants", "city"):
+        (s.memory.get("life") or {}).pop(f, None)
+        if s.person is not None:
+            if f == "city":
+                s.person.city_tier = None
+            else:
+                s.person.dependants, s.person.youngest_dependant_age = None, None
 
 
 def scrub_record(s: Session, f: str) -> None:

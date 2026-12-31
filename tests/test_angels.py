@@ -497,3 +497,21 @@ def test_a_few_failures_among_many_passes_do_not_trip_it():
         fi_evals._watch(fi_evals.EvalResult("detect_hallucination", i % 10 != 0, where="reword"))
     assert not fi_evals.checked_only()
     fi_evals.clear_guard()
+
+
+# ---------------------------------------------------------------- Pankaj's review, Dec 31
+
+def test_pankaj_2_a_queued_forget_that_finishes_also_clears_this_chats_copy(fake, monkeypatch):
+    flaky = Flaky(fake)
+    monkeypatch.setattr(memory, "BACKEND", flaky)
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("I moved to Pune")
+    flaky.down = True
+    ch("forget my city")
+    ch.tap("forget_yes")
+    assert "isn't forgotten yet" in ch.said
+    flaky.down = False
+    ch("where do I live?")
+    assert "erased your city" in ch.said
+    assert "Pune" not in ch.said.split("erased your city")[1] and "I don't know your city" in ch.said
