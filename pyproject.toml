@@ -3,6 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
+license = "MIT"
 name = "hello60"
 version = "0.14.4"
 description = "Hello60: turns a money talk into genuine onboarding, with numbers that never come from the model."

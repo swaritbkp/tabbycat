@@ -245,3 +245,6 @@ the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core mod
 
 ## Not advice
 Numbers are illustrations, not promises. Hello60 does not recommend products. The people in `demo/` are made up.
+
+## Licence
+[MIT](LICENSE), © 2026 Team BilotaAI.
