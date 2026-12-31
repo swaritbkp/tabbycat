@@ -32,24 +32,25 @@ How it uses Omega Memory (store, one record per person, tenant gate, verifiable 
 its measured speed: [memory-service/README.md](memory-service/README.md).
 
 ## Quick start
-You need Python 3.12 and, for memory, Node 22.18 or later.
+You need Python 3.11 or later and, for memory, Node 22.18 or later.
 ```bash
 git clone https://github.com/swaritbkp/tabbycat && cd tabbycat
 python3 -m venv .venv && . .venv/bin/activate
 cp .env.example .env          # everything works offline with nothing filled in
+printf 'HELLO60_HOST_TOKEN=%s\n' "$(python3 -c "import secrets; print(secrets.token_urlsafe(24))")" >> .env
 make install
 
 # Omega Memory (optional; the chat offers Remember me only when it is on)
 cd memory-service && npm ci
 TOKEN=$(python3 -c "import secrets; print(secrets.token_hex(24))")
 KEY=$(python3 -c "import secrets, base64; print(base64.b64encode(secrets.token_bytes(32)).decode())")
-printf 'MEMORY_SERVICE_TOKEN=%s\nOMEGA_MEMORY_FILE_KEY=%s\nMEMORY_DIR=./data\n' "$TOKEN" "$KEY" > .env
-printf 'HELLO60_MEMORY_URL=http://localhost:8787\nHELLO60_MEMORY_TOKEN=%s\n' "$TOKEN" >> ../.env
-node --env-file=.env src/main.ts &        # http://localhost:8787/health answers {"ok":true,...}
+printf 'MEMORY_SERVICE_TOKEN=%s\nOMEGA_MEMORY_FILE_KEY=%s\nMEMORY_DIR=./data\nHOST=127.0.0.1\n' "$TOKEN" "$KEY" > .env
+printf 'HELLO60_MEMORY_URL=http://127.0.0.1:8787\nHELLO60_MEMORY_TOKEN=%s\n' "$TOKEN" >> ../.env
+node --env-file=.env src/main.ts &        # http://127.0.0.1:8787/health answers {"ok":true,...}
 cd ..
 
 make run                      # phone screens: http://localhost:8000/   API: http://localhost:8000/docs
-# host dashboard: http://localhost:8000/host (sign in with HELLO60_HOST_TOKEN from .env)
+# host dashboard: http://localhost:8000/host (sign in with the HELLO60_HOST_TOKEN line in .env)
 ```
 Try memory: answer the five questions, tap Remember me, type "We spend 70k now" and confirm, open Menu, Start over,
 type the code, then "Forget my savings" and "What do you remember?". The data key in `memory-service/.env` seals the
