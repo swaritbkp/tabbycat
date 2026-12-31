@@ -404,9 +404,9 @@
   }
   const CARDS = {
     memory_code: (d) => `<div class="card"><h2>Your return code</h2><p class="code" translate="no">${esc(d.code)}</p>
-      <p class="soft small">Works until ${esc(d.until)}. Only your six answers are kept, never your name, email or phone.</p>
+      <p class="soft small">Works until ${esc(d.until)}. Only your answers and plan details are kept, never your name, email or phone. This phone will ask if it's you next time.</p>
       <div class="actions"><button class="btn" type="button" data-mem="copy">Copy code</button>
-      <button class="btn quiet" type="button" data-mem="keep">Keep on this phone</button>
+      <button class="btn quiet" type="button" data-mem="phone">Not on this phone</button>
       <button class="btn quiet" type="button" data-mem="link">Send me a return link</button></div></div>`,
     memory_forgotten: () => "",
     readback: (d) => `<div class="card"><h2>${d.remembered ? "Here's what I remember" : "Here's what I heard"}</h2>${d.remembered ? `<p class="soft small">From your last visit, kept in Omega Memory</p>` : ""}<dl class="rows">${d.rows.map(([k, v]) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}${d.was?.[k] ? ` <span class="soft small">(was ${esc(d.was[k])})</span>` : ""}</dd></div>`).join("")}</dl></div>`,
@@ -492,7 +492,8 @@
       if (!/^[A-Z]{5}(-[A-Z]{5}){3}$/.test(code)) { el.querySelector(".actions")?.remove(); return; }   // an old copy
       const link = `${location.origin}/e/${encodeURIComponent(BOOT.event_id)}#memory=${code}`;
       el.querySelector('[data-mem="copy"]').onclick = async () => { try { await navigator.clipboard.writeText(code); local("Copied."); } catch { local("Press and hold the code to copy it."); } };
-      el.querySelector('[data-mem="keep"]').onclick = (e) => { try { store.setItem(MEMKEY, JSON.stringify({ code, until: m.data.until })); } catch { /* private mode */ } e.target.disabled = true; local("Kept on this phone. Tap I have a return code next time."); };
+      // This phone already knows them through a sealed cookie the page can't read; this makes it forget.
+      el.querySelector('[data-mem="phone"]').onclick = (e) => { e.target.disabled = true; try { store.removeItem(MEMKEY); } catch { /* private mode */ } send({ action: "device_forget" }); };
       el.querySelector('[data-mem="link"]').onclick = async () => {
         const text = `My Hello60 return link (keep it private): ${link}`;
         try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }

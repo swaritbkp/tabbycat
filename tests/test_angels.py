@@ -1,0 +1,250 @@
+"""The angels pass: facts said in passing, memory that grows, this phone asking "is this you?".
+
+Runs on the in-process fake with the memory service's rules (evals/memory/fake.py); the same flows run on the real
+Omega service in tests/test_omega_memory.py's fixture style where it matters.
+"""
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from evals.memory.fake import FakeBackend
+from hello60 import limits, memory, settings
+from hello60.app import app
+
+c = TestClient(app)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    b = FakeBackend()
+    monkeypatch.setattr(memory, "BACKEND", b)
+    monkeypatch.setattr(settings, "GATEWAY_KEY", "")
+    monkeypatch.setitem(limits.RULES, "session", (10_000, 60))
+    monkeypatch.setitem(limits.RULES, "ip", (100_000, 60))
+    return b
+
+
+class Chat:
+    def __init__(self, same_phone: bool = False) -> None:
+        if not same_phone:
+            c.cookies.clear()
+        self.sid = c.post("/sessions").json()["session_id"]
+        self.last: dict = {}
+
+    def __call__(self, text: str | None = None, **kw) -> dict:
+        body = {"text": text} if text is not None else {}
+        body.update(kw)
+        r = c.post(f"/sessions/{self.sid}/turn", json=body)
+        assert r.status_code == 200, r.text
+        self.last = r.json()
+        return self.last
+
+    def tap(self, action: str, value: str | None = None) -> dict:
+        return self(action=action, value=value)
+
+    @property
+    def said(self) -> str:
+        return " | ".join(m.get("text") or "" for m in self.last["messages"])
+
+    def chips(self) -> list[str]:
+        return [x["id"] for x in self.last["chips"]]
+
+    def card(self, name: str) -> dict | None:
+        return next((m["data"] for m in self.last["messages"] if m["kind"] == "card" and m["card"] == name), None)
+
+
+def answered(ch: Chat, age="31") -> Chat:
+    ch.tap("hello")
+    ch.tap("hello_start")
+    for v in (age, "60k", "20k", "5 lakh", "55"):
+        ch(v)
+    ch.tap("equity", "about_half")
+    ch.tap("confirm")
+    return ch
+
+
+def at_menu(ch: Chat) -> Chat:
+    ch.tap("coach_no")
+    return ch
+
+
+# ---------------------------------------------------------------- item 1: any fact a judge gives
+
+def test_a_child_and_their_age_are_kept_and_used_in_the_check(fake):
+    ch = at_menu(answered(Chat()))
+    ch("My daughter is 5")
+    assert "1 child, the youngest aged 5" in ch.said
+    ch.tap("check")
+    for _ in range(12):
+        if ch.card("check") or "Which city" in ch.said:
+            break
+        ch.tap("mc_skip")
+    assert "How many people depend on your income" not in ch.said
+
+
+def test_moving_city_sets_it_for_health_cover_and_the_check_skips_it(fake):
+    ch = at_menu(answered(Chat()))
+    ch("I moved to Pune")
+    assert "Pune, a metro city" in ch.said
+    ch.tap("check")
+    asked = []
+    for _ in range(12):
+        asked.append(ch.said)
+        if ch.card("check"):
+            break
+        ch.tap("mc_skip")
+    assert ch.card("check") is not None
+    assert not any("Which city do you live in" in a for a in asked)
+
+
+def test_a_city_outside_the_list_is_asked_again_not_guessed(fake):
+    ch = at_menu(answered(Chat()))
+    ch("I shifted to Dubai")
+    assert "nearest big city" in ch.said
+
+
+@pytest.mark.parametrize("msg, kind", [("My name is Rahul", "name"), ("my email is rahul@example.com", "contact"),
+                                       ("I work at Infosys", "work"), ("my favourite colour is blue", "taste")])
+def test_a_fact_it_does_not_keep_gets_a_plain_line_saying_what_it_keeps(fake, msg, kind):
+    ch = at_menu(answered(Chat()))
+    ch(msg)
+    assert "Memory holds only your six answers" in ch.said
+    assert "rahul@example.com" not in str(ch.last)
+
+
+@pytest.mark.parametrize("msg", ["what is my blood group?", "what's my name?", "what is my favourite colour?"])
+def test_an_unknown_fact_about_them_is_i_dont_know_never_a_guess(fake, msg):
+    ch = at_menu(answered(Chat()))
+    ch(msg)
+    assert "I don't know" in ch.said
+    assert "Future values" not in ch.said
+
+
+def test_a_known_fact_about_them_is_answered_from_what_they_said(fake):
+    ch = at_menu(answered(Chat()))
+    ch("how old am I?")
+    assert "You told me your age: 31" in ch.said
+    ch("I live in Ludhiana")
+    ch("where do I live?")
+    assert "Ludhiana" in ch.said
+
+
+def test_two_values_at_once_get_a_question_and_the_pick_is_used(fake):
+    ch = at_menu(answered(Chat()))
+    ch("I want to stop at 55 or 58")
+    assert "55 or 58" in ch.said and "Which should I use" in ch.said
+    assert ch.chips()[:2] == ["either", "either"]
+    ch.tap("either", "58")
+    assert "58" in ch.said
+
+
+# ---------------------------------------------------------------- item 4: memory that grows
+
+def test_plan_details_are_remembered_and_picked_up_next_time(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    code = ch.card("memory_code")["code"]
+    at_menu(ch)
+    ch("My son is 3")
+    assert "remember that too" in ch.said
+    ch.tap("promise_start")
+    ch.tap("promise_size", "0.1")
+    ch("April")
+    pid = next(iter(fake.people))
+    assert fake.meta[pid]["extras"]["dependants"] == {"count": 1, "youngest_age": 3}
+    assert fake.meta[pid]["extras"]["pledge"] == {"pct": 0.1, "month": "Apr"}
+    back = Chat()
+    back.tap("hello")
+    back.tap("memory_code", code)
+    assert "Last time you planned a promise to raise your saving by 10% each Apr" in back.said
+    back.tap("confirm")
+    back.tap("coach_no")
+    back("how many kids do I have?")
+    assert "1 child, the youngest aged 3" in back.said
+
+
+def test_forgetting_a_plan_detail_removes_it(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    at_menu(ch)
+    ch("I moved to Pune")
+    pid = next(iter(fake.people))
+    assert "city" in fake.meta[pid]["extras"]
+    ch("forget my city")
+    ch.tap("forget_yes")
+    assert "city" not in fake.meta[pid]["extras"]
+
+
+def test_extras_never_hold_free_text_or_names(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    at_menu(ch)
+    ch("My name is Rahul and my daughter is 5")
+    sent = str([b for p, b in fake.calls if p == "/v1/facts"])
+    assert "Rahul" not in sent
+
+
+# ---------------------------------------------------------------- item 3: this phone asks "is this you?"
+
+def test_the_same_phone_is_asked_is_this_you_and_shows_nothing_before_yes(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    assert "h60_device" in c.cookies
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" in back.said
+    assert back.chips() == ["device_yes", "device_no"]
+    assert "60,000" not in str(back.last)
+    back.tap("device_yes")
+    assert back.card("readback") is not None and back.card("readback")["remembered"]
+
+
+def test_not_me_starts_fresh_and_the_phone_forgets_but_the_code_still_works(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    code = ch.card("memory_code")["code"]
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    back.tap("device_no")
+    assert "starting fresh" in back.said and "hello_start" in back.chips()
+    again = Chat(same_phone=True)
+    again.tap("hello")
+    assert "Is that you?" not in again.said
+    other = Chat()
+    other.tap("hello")
+    other.tap("memory_code", code)
+    assert other.card("readback") is not None
+
+
+def test_not_on_this_phone_from_the_code_card(fake):
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    ch.tap("device_forget")
+    assert "This phone won't ask for you again" in ch.said
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" not in back.said
+
+
+def test_the_device_token_never_reaches_the_page_or_the_transcript(fake):
+    ch = answered(Chat())
+    r = c.post(f"/sessions/{ch.sid}/turn", json={"action": "remember_yes"})
+    token = c.cookies.get("h60_device")
+    assert token and token not in r.text
+    assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    back.tap("device_yes")
+    tr = c.get(f"/sessions/{back.sid}/transcript").text
+    assert token not in tr
+
+
+def test_forget_me_also_makes_the_phone_forget(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("forget everything about me")
+    ch.tap("forget_yes")
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" not in back.said

@@ -11,7 +11,7 @@ import hmac
 import json
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
@@ -297,14 +297,38 @@ def email_only(session_id: str, body: EmailOptIn):
     return {"saved": True, "brief_id": brief_id}
 
 
+DEVICE_COOKIE = "h60_device"
+
+
+def _device_cookie(request: Request, response: Response, out: tuple[str, str] | None) -> None:
+    """The sealed device token rides only in an HttpOnly, SameSite=Strict cookie: page scripts can't read it, other
+    sites can't send it, and it never enters the chat, the transcript or a log. Secure whenever the page is https."""
+    if out is None:
+        return
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    if out[0] == "set":
+        response.set_cookie(DEVICE_COOKIE, out[1], max_age=30 * 86400, httponly=True, samesite="strict",
+                            secure=secure, path="/sessions")
+    else:
+        response.delete_cookie(DEVICE_COOKIE, httponly=True, samesite="strict", secure=secure, path="/sessions")
+
+
 @app.post("/sessions/{session_id}/turn", response_model=TurnOut, response_model_exclude_none=True)
-def agent_turn(session_id: str, body: TurnIn):
+def agent_turn(session_id: str, body: TurnIn, request: Request, response: Response):
     """The agent: send what the person typed or tapped, get back replies, cards, quick replies and the input hint.
     One turn = perceive, decide, act (tools), check (policy gate), respond. See hello60/agent/loop.py."""
+    cookie = request.cookies.get(DEVICE_COOKIE)
+    tin = agent.DEVICE_IN.set(cookie if cookie and memory.DEVICE.match(cookie) else None)
+    tout = agent.DEVICE_OUT.set(None)
     try:
-        return agent.turn(session_id, body)
+        out = agent.turn(session_id, body)
+        _device_cookie(request, response, agent.DEVICE_OUT.get())
+        return out
     except agent.NoSession:
         raise HTTPException(404, "session not found")
+    finally:
+        agent.DEVICE_IN.reset(tin)
+        agent.DEVICE_OUT.reset(tout)
 
 
 @app.post("/sessions/{session_id}/statement", response_model=TurnOut, response_model_exclude_none=True)
@@ -382,7 +406,7 @@ def metrics_text():
 
 
 @app.delete("/sessions/{session_id}")
-def delete(session_id: str):
+def delete(session_id: str, request: Request, response: Response):
     """DPDP delete. The random session id is the person's key; no account needed. What Omega Memory keeps for them
     is erased first: if that can't be done now, nothing is deleted and they are told to try again, so the answer is
     never "deleted" while the memory is still there, and the retry can still find it."""
@@ -399,6 +423,8 @@ def delete(session_id: str):
     REPO.delete_person(session_id)
     from . import webhook
     webhook.enqueue("lead.deleted", session_id)            # the host's CRM is told to delete too (DPDP)
+    if pid:
+        _device_cookie(request, response, ("clear", ""))   # and this phone forgets them
     return {"deleted": True}
 
 

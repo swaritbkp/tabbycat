@@ -36,7 +36,9 @@ def fake(monkeypatch):
 
 
 class Chat:
-    def __init__(self) -> None:
+    def __init__(self, same_phone: bool = False) -> None:
+        if not same_phone:
+            c.cookies.clear()             # a new chat is a new phone unless the test says otherwise
         self.sid = c.post("/sessions").json()["session_id"]
         self.last: dict = {}
 

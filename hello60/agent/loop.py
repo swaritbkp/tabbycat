@@ -19,6 +19,7 @@ from __future__ import annotations
 import dataclasses
 import re
 import time
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta, timezone
 
 from pydantic import ValidationError
@@ -29,10 +30,15 @@ from ..money import parse_money, to_monthly
 from ..obs import event
 from ..store import REPO, TRANSCRIPT_MAX, Session, StaleSession
 from ..tracing import current_session, step, turn_log
-from . import nlu, policy, render, state, tools
+from . import life, nlu, policy, render, state, tools
 from .copy import PLACEHOLDER
 from .render import Val, age, fill, money, num, pct, text
 from .schemas import Chip, ContactIn, Input, Msg, TurnIn, TurnOut
+
+# The sealed device cookie: what the browser sent this turn, and whether to set or clear it in the reply. Set and
+# read only by app.py around one turn; the token itself never enters the session, the transcript or a log.
+DEVICE_IN: ContextVar[str | None] = ContextVar("hello60_device_in", default=None)
+DEVICE_OUT: ContextVar[tuple[str, str] | None] = ContextVar("hello60_device_out", default=None)
 
 QUESTIONS = {"age": ("q.age", "age"), "spend": ("q.spend", "money"), "save": ("q.save", "money"),
              "saved": ("q.saved", "money"), "stop": ("q.stop", "age"), "equity": ("q.equity", "pick")}
@@ -59,7 +65,7 @@ SECOND_LOOK_FIELDS = ("liquid_cash", "emis", "loans_outstanding", "term_cover", 
 CARD_ACTIONS = {"book_slot": {"slot"}, "book_contact": {"contact"}, "email_contact": {"contact"},
                 "sample": {"sample_start"}, "hold_pick": {"hold_pick"}, "cas": {"cas_read", "cas_fail"},
                 "free": {"promise", "promise_off"}, "topics": {"promise", "promise_off"}}
-ALWAYS = {"resume", "hello"}
+ALWAYS = {"resume", "hello", "device_forget"}
 EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 SEEN_KEEP = 5
 AGENT_VERSION = "1.0"
@@ -112,11 +118,17 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
         out = out + [Chip(id="remember_yes", label="Remember me")]
     if s.memory.get("pending_forget"):
         out = [Chip(id="forget_yes", label="Yes, forget"), Chip(id="forget_no", label="No, keep it")] + out
+    two = s.memory.get("either")
+    if two:
+        out = [Chip(id="either", label=two["a"], value=two["a"]), Chip(id="either", label=two["b"], value=two["b"])] + out
     return out, box
 
 
 def _chips(s: Session) -> tuple[list[Chip], Input]:
     st = s.stage
+    if st == "intro" and s.memory.get("device_hit"):
+        return [Chip(id="device_yes", label="Yes, it's me", primary=True), Chip(id="device_no", label="No, start fresh")], \
+            Input(placeholder=PLACEHOLDER["text"])
     if st == "intro":
         return [Chip(id="hello_start", label="Let's start", primary=True),
                 Chip(id="samples", label="Try a sample person", echo=False, client="samples")] + \
@@ -622,14 +634,20 @@ def on_remember_request(t: Turn) -> None:
 
 def on_remember(t: Turn) -> None:
     s = t.s
-    facts = memory.facts_from_draft(s.draft)
+    facts, extras = memory.facts_from_draft(s.draft), extras_from(s)
     try:
-        pid = memory.save(None, facts)
+        pid = memory.save(None, facts, extras)
         code, until = memory.code(pid)
     except memory.MemoryDown:
         t.say("memory.down")
         return
-    s.memory.update(pid=pid, saved=facts)
+    s.memory.update(pid=pid, saved=facts, extras=extras)
+    try:
+        token, _ = memory.device(pid)                 # this phone may ask "is this you?" next time (a sealed cookie)
+        DEVICE_OUT.set(("set", token))
+        s.memory["device"] = True
+    except memory.MemoryDown:
+        pass
     t.intent = "memory:yes"
     t.say("memory.saved")
     day = datetime.fromisoformat(until).astimezone(timezone(timedelta(hours=5, minutes=30)))
@@ -644,7 +662,7 @@ def on_code(t: Turn, raw: str) -> None:
         t.say("memory.code.bad")
         return
     try:
-        hit = memory.recall(raw, s.session_id)
+        hit = memory.lookup(raw, s.session_id)
     except memory.TooManyTries:
         t.say("memory.code.locked")
         return
@@ -655,15 +673,91 @@ def on_code(t: Turn, raw: str) -> None:
     if hit is None:
         t.say("memory.code.bad")
         return
-    pid, facts = hit
-    found = memory.draft_from_facts(facts)
+    welcome_back(t, hit)
+
+
+def welcome_back(t: Turn, hit: dict) -> None:
+    """Back by code or by this phone: refill the answers and the kept plan details, say what they planned last time,
+    and read the answers back for a yes before anything is worked out."""
+    s = t.s
+    found = memory.draft_from_facts(hit["facts"])
     s.draft.update(found)
-    s.memory = {"pid": pid, "saved": memory.facts_from_draft(found), "loaded": True, "asked": True}
+    extras = {k: v for k, v in (hit.get("extras") or {}).items() if k in memory.EXTRAS}
+    s.memory = {"pid": hit["person_id"], "saved": memory.facts_from_draft(found), "loaded": True, "asked": True,
+                "recalled": memory.facts_from_draft(found), "extras": extras, "since": hit.get("since") or {},
+                "last": {"facts": memory.facts_from_draft(found), "extras": extras, "since": hit.get("since") or {},
+                         "previous": hit.get("previous")}}
+    lf = {k: extras[k] for k in ("dependants", "city") if extras.get(k)}
+    if lf:
+        s.memory["life"] = lf
+    picked_up(t, extras)
     missing = [f for f in memory.SLOTS if f not in s.draft]
     if not missing:
         return readback(t, "memory.found")
     t.say("memory.found.part")
     ask(t, missing[0])
+
+
+def picked_up(t: Turn, extras: dict) -> None:
+    """What they planned last time, so a return visit starts from it: goals and the saving promise, in one line."""
+    parts = []
+    for g in extras.get("goals") or []:
+        label = calc.GOALS.get(g["kind"], {}).get("label", g["kind"].replace("_", " "))
+        parts.append(f"{label.lower()} of {render.money(g['cost'], 'memory').shown} in {g['years']} years")
+    p = extras.get("pledge")
+    if p:
+        parts.append(f"a promise to raise your saving by {round(100 * float(p['pct']))}% each {p['month']}")
+    if extras.get("risk"):
+        parts.append(f"a {extras['risk']['name'].replace('_', ' ')} risk profile")
+    if not parts:
+        return
+    t.tool_say(f"Last time you planned {_and(parts)}. I've kept them, and we can pick up from there.",
+               label="From your last visit", tone="yours", sources=["memory"])
+
+
+def device_hello(t: Turn) -> None:
+    """A new chat on a phone that kept a sealed device cookie: ask "is this you?" and show nothing until they say yes.
+    A shared phone is the reason it always asks, and why "No" makes this phone forget, not the person."""
+    token = DEVICE_IN.get()
+    if not token or not memory.enabled():
+        return
+    try:
+        hit = memory.device_recall(token, t.s.session_id)
+    except (memory.MemoryDown, memory.TooManyTries):
+        return
+    if hit is None:
+        DEVICE_OUT.set(("clear", ""))           # replaced, expired or forgotten: drop the stale cookie
+        return
+    t.s.memory["device_hit"] = hit
+    t.intent = "memory:device_ask"
+    t.say("memory.device.ask")
+
+
+def device_not_me(t: Turn) -> None:
+    hit = t.s.memory.pop("device_hit", None) or {}
+    t.intent = "memory:device_no"
+    DEVICE_OUT.set(("clear", ""))
+    try:
+        if hit.get("person_id"):
+            memory.device_forget(hit["person_id"])
+    except memory.MemoryDown:
+        pass
+    t.say("memory.device.no")
+
+
+def on_device_forget(t: Turn) -> None:
+    """"Not on this phone": the phone forgets them; the answers and the return code stay."""
+    pid = t.s.memory.get("pid")
+    t.intent = "memory:device_forget"
+    DEVICE_OUT.set(("clear", ""))
+    if pid:
+        try:
+            memory.device_forget(pid)
+        except memory.MemoryDown:
+            t.say("memory.down")
+            return
+    t.s.memory.pop("device", None)
+    t.say("memory.device.forgot")
 
 
 def _kept_words(s: Session, f: str) -> str:
@@ -692,7 +786,7 @@ def on_forget(t: Turn, everything: bool, fields: list[str]) -> None:
     if not pid:
         t.say("memory.forgot.none")
     else:
-        kept = [f for f in fields if f in s.memory.get("saved", {})]
+        kept = [f for f in fields if f in s.memory.get("saved", {}) or f in (s.memory.get("extras") or {})]
         if not everything and not kept:
             t.say("memory.forgot.nothing", what=text(_and([memory.SLOT_WORDS[f] for f in fields]), "copy"))
         else:
@@ -714,11 +808,15 @@ def forget_now(t: Turn) -> None:
     try:
         if what == "all":
             memory.forget_all(pid)
+            DEVICE_OUT.set(("clear", ""))
             t.card("memory_forgotten", {})
             return clear_chat(t)
         for f in what:
             memory.forget(pid, f)
             s.memory.get("saved", {}).pop(f, None)
+            s.memory.get("extras", {}).pop(f, None)
+            if f in ("dependants", "city"):
+                (s.memory.get("life") or {}).pop(f, None)       # and this chat stops using it too
         s.memory["forgotten"] = sorted({*s.memory.get("forgotten", []), *what})
         t.say("memory.forgot", what=text(_and([memory.SLOT_WORDS[f] for f in what]), "copy"),
               them=text("them" if len(what) > 1 else "it", "copy"))
@@ -746,6 +844,196 @@ def clear_chat(t: Turn) -> None:
                      "note": "forget me: this chat's answers were cleared"}]
     s.stage = "intro"          # a reset to the start, not a move: nothing of the old conversation is left to move from
     t.say("memory.forgot.all.chat")
+
+
+# ---------------------------------------------------------------- facts said in passing (life.py)
+
+LIFE_STAGES = frozenset({"coach_offer", "coach", "free", "topics"})
+SELF_WORDS = {"age": "your age", "spend": "what your home spends", "save": "what you save each month",
+              "saved": "your savings so far", "stop": "the age you'd like work to be optional", "equity":
+              "how much is in shares", "dependants": "your family", "city": "your city", "goals": "your goals",
+              "pledge": "your saving promise", "risk": "your risk profile", "holdings": "what you own"}
+CITY_TIER_WORDS = {"metro": "metro", "tier2": "tier two"}
+MONTH3 = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_TOPIC_ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+
+
+def life_turn(t: Turn, raw: str) -> str | None:
+    """A fact said in passing. "done": answered, nothing more this turn. "noted": kept or declined in a line, and the
+    message still goes on to the stage (a coach answer stays a coach answer). None: not one of these."""
+    s = t.s
+    if s.stage not in LIFE_STAGES:
+        return None
+    q = life.asks_about(raw)
+    if q:
+        answer_self(t, q)
+        return "done"
+    fam = life.family(raw)
+    if fam is not None:
+        note_family(t, fam)
+        return "noted"
+    place = life.city(raw)
+    if place is not None:
+        note_city(t, *place)
+        return "noted"
+    two = life.either(raw) if s.answers_confirmed else None
+    if two is not None:
+        field, a, b = two
+        s.memory["either"] = {"field": field, "a": a, "b": b}
+        t.intent = f"life:either:{field}"
+        t.say("life.either", what=text(SELF_WORDS[field], "copy"), a=text(a, "person"), b=text(b, "person"))
+        return "done"
+    kind = life.not_kept(raw)
+    if kind is not None:
+        t.intent = f"life:not_kept:{kind}"
+        t.say(f"life.not_kept.{kind}", first=host())
+        return "noted" if s.stage == "coach" else "done"
+    return None
+
+
+def _life(s: Session) -> dict:
+    return s.memory.setdefault("life", {})
+
+
+def note_family(t: Turn, fam: dict) -> None:
+    s, kept = t.s, _life(t.s).get("dependants") or {}
+    count = fam["count"] if fam["count"] is not None else max(int(kept.get("count") or 0), len(fam["ages"]) or 1)
+    ages = fam["ages"] + ([kept["youngest_age"]] if kept.get("youngest_age") is not None and count > len(fam["ages"]) else [])
+    dep: dict = {"count": count}
+    if count and ages:
+        dep["youngest_age"] = min(ages)
+    _life(s)["dependants"] = dep
+    _told_again(s, "dependants")
+    t.intent = "life:dependants"
+    if s.person is not None:
+        s.person.dependants, s.person.youngest_dependant_age = count, dep.get("youngest_age")
+    if not count:
+        t.say("life.family.none")
+    elif "youngest_age" in dep:
+        t.say("life.family.age", count=num(count, "person"), kids=text("child" if count == 1 else "children", "copy"),
+              young=num(dep["youngest_age"], "person"))
+    else:
+        t.say("life.family", count=num(count, "person"), kids=text("child" if count == 1 else "children", "copy"))
+    remember_extras(t)
+
+
+def note_city(t: Turn, name: str, tier: str | None) -> None:
+    s = t.s
+    t.intent = "life:city"
+    if tier is None:
+        t.say("life.city.unknown", city=text(name, "person"))
+        return
+    _life(s)["city"] = {"tier": tier, "name": name}
+    _told_again(s, "city")
+    if s.person is not None:
+        s.person.city_tier = tier
+    t.say("life.city", city=text(name, "person"), tier=text(CITY_TIER_WORDS[tier], "copy"))
+    remember_extras(t)
+
+
+def answer_self(t: Turn, key: str) -> None:
+    """"What's my age?", "where do I live?", "what's my blood group?": from what they told us, or "I don't know"."""
+    s = t.s
+    t.intent = f"life:asks:{key}"
+    if key == "?name":
+        return t.say("life.unknown.name")
+    if key.startswith("?"):
+        return t.say("life.unknown", thing=text("your " + key[1:].strip(), "person"))
+    value = _self_value(s, key)
+    if value is None:
+        return t.say("life.self.none", what=text(SELF_WORDS[key], "copy"))
+    from_memory = bool(s.memory.get("loaded")) and key in (s.memory.get("recalled") or {})
+    t.say("life.self.memory" if from_memory else "life.self", what=text(SELF_WORDS[key], "copy"), value=value)
+
+
+def _self_value(s: Session, key: str) -> Val | None:
+    if key in memory.SLOTS:
+        if key not in s.draft:
+            return None
+        v = memory.facts_from_draft({k: s.draft[k] for k in (key, f"{key}_period") if k in s.draft}).get(key)
+        return text(_value_words(key, v), "person") if v else None
+    lf = _life(s)
+    if key == "dependants" and lf.get("dependants"):
+        d = lf["dependants"]
+        words = "no children" if not d["count"] else f"{d['count']} {'child' if d['count'] == 1 else 'children'}" + (
+            f", the youngest aged {d['youngest_age']}" if d.get("youngest_age") is not None else "")
+        return text(words, "person")
+    if key == "city" and lf.get("city"):
+        return text(lf["city"]["name"], "person")
+    if key == "goals" and s.plans.get("goals"):
+        return text(_and([f"{g['label'].lower()} in {g['years']} years" for g in s.plans["goals"]]), "goal_plan")
+    if key == "pledge" and s.plans.get("promise"):
+        p = s.plans["promise"]
+        return text(f"raise your saving by {round(100 * p['step_up'])}% each {p['month']}", "promise")
+    if key == "risk" and (s.deep.get("risk") or {}).get("name"):
+        return text(s.deep["risk"]["name"].lower(), "risk_profile")
+    return None
+
+
+def on_either(t: Turn, value: str | None) -> None:
+    pick = t.s.memory.pop("either", None)
+    if not pick or value not in (pick["a"], pick["b"]):
+        return to_menu(t, quiet=True)
+    if not on_correction(t, pick["field"], value, "to"):
+        t.say("life.either.kept", what=text(SELF_WORDS[pick["field"]], "copy"))
+
+
+def extras_from(s: Session) -> dict:
+    """The plan details Hello60 may keep with the same consent, in the memory service's structured form: numbers,
+    short ids and choices only. Never a scheme name, a folio or anything they typed in their own words."""
+    out: dict = {}
+    lf = s.memory.get("life") or {}
+    if lf.get("dependants") is not None:
+        out["dependants"] = dict(lf["dependants"])
+    if lf.get("city"):
+        out["city"] = dict(lf["city"])
+    goals = [{"kind": g["kind"], "cost": round(g["cost_today"]), "years": int(g["years"])}
+             for g in (s.plans.get("goals") or []) if _TOPIC_ID.match(str(g.get("kind", ""))) and g.get("cost_today")]
+    if goals:
+        out["goals"] = goals[-3:]
+    p = s.plans.get("promise")
+    if p and 0 < float(p.get("step_up", 0)) <= 0.5 and str(p.get("month", ""))[:3] in MONTH3:
+        out["pledge"] = {"pct": float(p["step_up"]), "month": str(p["month"])[:3]}
+    risk = (s.deep.get("risk") or {}).get("profile")
+    if risk and _TOPIC_ID.match(str(risk)):
+        out["risk"] = {"name": str(risk)}
+    sums: dict[str, int] = {}
+    for h in s.deep.get("holdings") or []:
+        cat = str(h.get("asset") or "other")
+        if _TOPIC_ID.match(cat) and h.get("value"):
+            sums[cat] = sums.get(cat, 0) + round(float(h["value"]))
+    if sums:
+        out["holdings"] = [{"category": k, "amount": v} for k, v in sorted(sums.items())][:12]
+    topics = list(dict.fromkeys(q["topic"] for q in s.questions if q.get("topic") and _TOPIC_ID.match(str(q["topic"]))))
+    if topics:
+        out["topics"] = topics[-12:]
+    return out
+
+
+def _told_again(s: Session, key: str) -> None:
+    """Told again after a forget: that is a new yes for this one detail."""
+    if key in s.memory.get("forgotten", []):
+        s.memory["forgotten"] = [k for k in s.memory["forgotten"] if k != key]
+
+
+def remember_extras(t: Turn) -> None:
+    """For someone remembered: keep the plan details that changed. Quiet unless it's new; never blocks the chat."""
+    s = t.s
+    pid = s.memory.get("pid")
+    if not pid or not memory.enabled():
+        return
+    gone, kept = set(s.memory.get("forgotten", [])), s.memory.setdefault("extras", {})
+    changed = {k: v for k, v in extras_from(s).items() if kept.get(k) != v and k not in gone}
+    if not changed:
+        return
+    try:
+        memory.save(pid, {}, changed)
+    except memory.MemoryDown:
+        return
+    new = [k for k in changed if k not in kept]
+    kept.update(changed)
+    if any(k in ("dependants", "city") for k in new):
+        t.say("life.remembered")
 
 
 def offer_coach(t: Turn) -> None:
@@ -901,7 +1189,15 @@ def share(t: Turn) -> None:
 # ---------------------------------------------------------------- money check
 
 def start_check(t: Turn) -> None:
-    t.s.mc = {"at": 0, "answers": {}}
+    lf = t.s.memory.get("life") or {}
+    known: dict = {}
+    if lf.get("dependants") is not None:                 # told in passing, or kept from last time: not asked again
+        known["dependants"] = str(min(int(lf["dependants"]["count"]), 4))
+        if lf["dependants"].get("youngest_age") is not None:
+            known["youngest"] = int(lf["dependants"]["youngest_age"])
+    if lf.get("city"):
+        known["city"] = lf["city"]["name"]
+    t.s.mc = {"at": 0, "answers": known}
     state.move(t.s, "mc")
     t.intent = "check"
     t.say("mc.intro", n=num(len(MC), "product"))
@@ -909,6 +1205,10 @@ def start_check(t: Turn) -> None:
 
 
 def mc_ask(t: Turn) -> None:
+    while t.s.mc["at"] < len(MC) and MC[t.s.mc["at"]][0] in t.s.mc["answers"]:
+        t.s.mc["at"] += 1                                       # already told: skip it
+    if t.s.mc["at"] >= len(MC):
+        return mc_submit(t)
     at = t.s.mc["at"]
     t.say(f"mc.{MC[at][0]}", label=fill("mc.label", i=num(at + 1, "product"), n=num(len(MC), "product")).text)
 
@@ -1553,6 +1853,8 @@ def handle(t: Turn, inp: TurnIn) -> None:
 
     if a == "remember_yes":                            # the Remember me button
         return on_remember(t)
+    if a == "device_forget":                           # "Not on this phone" on the code card
+        return on_device_forget(t)
 
     # A return code typed in a chat that is already running: never read as a yes or an answer, never sent to the
     # model (it opens someone's memory). Codes work only at the start of a new chat.
@@ -1602,7 +1904,18 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if nlu.asks_to_remember(raw):
             return on_remember_request(t)
 
-    if raw and not a and s.stage in state.CORRECTABLE:
+    if a == "either":                                  # their pick between two values they gave at once
+        return on_either(t, inp.value)
+    s.memory.pop("either", None)
+    noted = life_turn(t, raw) if raw and not a else None
+    if noted == "done":
+        if s.stage in ("free", "topics"):
+            to_menu(t, quiet=True)
+        elif s.stage == "coach_offer":
+            t.say("coach.offer", first=host())
+        return
+
+    if raw and not a and s.stage in state.CORRECTABLE and noted is None:
         if sorted_by_model is not None and sorted_by_model.intent == "change" and sorted_by_model.fields:
             fix = nlu.read_change(raw, sorted_by_model.fields[0])
         else:
@@ -1619,7 +1932,13 @@ def handle(t: Turn, inp: TurnIn) -> None:
                              text=f"{lines[0]} {lines[1].split('. ')[0]}. I'm an AI tool, and {first()} checks anything "
                                   f"emailed to you. {settings.rules()['R-DPDP-CONSENT']['text']} Typing your answers "
                                   "means you agree to that."))
-            return
+            return device_hello(t)
+        if a == "device_yes" and s.memory.get("device_hit"):
+            state.move(s, "code")
+            t.intent = "memory:device_yes"
+            return welcome_back(t, s.memory.pop("device_hit"))
+        if a == "device_no" and s.memory.get("device_hit"):
+            return device_not_me(t)
         if a == "memory_code" and memory.enabled():
             state.move(s, "code")
             if inp.value and memory.is_code(inp.value):       # the phone kept it, or it came in a return link
@@ -1685,6 +2004,9 @@ def handle(t: Turn, inp: TurnIn) -> None:
             return to_menu(t)
         if raw and nlu.is_question(raw):
             answer(t, raw)
+            t.say("coach.offer", first=host())
+            return
+        if noted:
             t.say("coach.offer", first=host())
             return
         return coach_step(t)
@@ -1828,6 +2150,8 @@ def handle(t: Turn, inp: TurnIn) -> None:
     if raw:
         if st == "topics":
             state.move(s, "free")
+        if noted:                           # a fact they told us, already answered in a line: not a question
+            return to_menu(t, quiet=True)
         return on_free(t, raw)
 
 
@@ -1918,6 +2242,8 @@ def _run(session_id: str, inp: TurnIn) -> TurnOut:
                     t.problem(e)
                 except ValidationError as e:
                     t.say("contact.bad", why=text(e.errors()[0]["msg"].replace("Value error, ", ""), "copy"))
+                if s.memory.get("pid"):
+                    remember_extras(t)                   # goals, the pledge, risk, holdings, topics: kept as they come
             t.out = policy.gate(t.out, t.events)
             if s.stage != before:
                 metrics.STAGE_REACHED.inc(stage=s.stage)
