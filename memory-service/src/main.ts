@@ -11,6 +11,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { FileMemoryStore } from "@future-agi/omega-memory";
+import { createJournal } from "./journal.ts";
 import { PersonMemory } from "./memory.ts";
 import { cachedProbe, probeStore } from "./health.ts";
 import { NewPeople, WrongTries, createMemoryServer } from "./server.ts";
@@ -36,6 +37,8 @@ const receipts = join(dir, "erasure-receipts.jsonl");
 const mem = new PersonMemory(store, {
   codeTtlMs: days * 24 * 3600 * 1000,
   onReceipt: (r) => appendFileSync(receipts, `${JSON.stringify(r)}\n`, { mode: 0o600 }),
+  // What happened to each person's memory, by key name only, hash-chained; scoped by a keyed hash of the person id.
+  journal: createJournal({ filePath: join(dir, "hello60-journal.jsonl"), key }),
 });
 const server = createMemoryServer(mem, {
   token,

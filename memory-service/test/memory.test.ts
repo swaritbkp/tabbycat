@@ -21,18 +21,26 @@ test("remembers, gives a return code, and the code brings the facts back", async
   t.done();
 });
 
-test("an update replaces the old amount, it does not add a second one", async () => {
+test("an update supersedes the old amount: one earlier revision is kept for what changed, older ones are erased", async () => {
   const t = tempStore();
   const store = t.open();
   const m = memoryAt(store);
   const { personId } = await m.save(undefined, ASHA);
   await m.save(personId, { spend: { value: 70000, period: "month" } });
-  const facts = await m.facts(personId);
-  assert.deepEqual(facts.spend, { value: 70000, period: "month" });
-  assert.deepEqual(facts.age, ASHA.age);
+  const p = await m.profile(personId);
+  assert.deepEqual(p.facts.spend, { value: 70000, period: "month" });
+  assert.deepEqual(p.facts.age, ASHA.age);
+  assert.equal(p.revision, 2);
+  assert.deepEqual(p.previous?.facts.spend, ASHA.spend, "the value before the change, for the host's what-changed line");
   const kept = (await store.list("user", { identity: { ownerId: personId } })).filter((r) => r.tags.includes("hello60-fact"));
-  assert.equal(kept.length, 1, "one record of answers, not a second spend");
-  assert.ok(!JSON.stringify(await store.listOperations()).includes("60000"), "the old amount is erased from the log too");
+  assert.equal(kept.length, 2, "the newest and the one it supersedes");
+  const newest = kept.find((r) => r.metadata?.revision === 2)!;
+  const older = kept.find((r) => r.metadata?.revision === 1)!;
+  assert.deepEqual(newest.metadata?.supersedes, [older.id], "Omega's supersedes key names the earlier revision");
+  await m.save(personId, { spend: { value: 75000, period: "month" } });
+  const now = (await store.list("user", { identity: { ownerId: personId } })).filter((r) => r.tags.includes("hello60-fact"));
+  assert.equal(now.length, 2, "never more than two revisions");
+  assert.ok(!JSON.stringify(await store.listOperations()).includes("60000"), "the oldest amount is erased from the log too");
   t.done();
 });
 

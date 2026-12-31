@@ -139,3 +139,37 @@ test("metrics need the token, and logs carry no ids, codes or amounts", async ()
   assert.ok(s.lines.every((l) => l.event === "memory_request" && typeof l.ms === "number"));
   s.close();
 });
+
+test("v2 over HTTP: extras, profile with what changed, device return, history and export", async () => {
+  const s = await serve();
+  const pid = (await s.call("/v1/facts", { facts: ASHA, extras: { city: { tier: "metro", name: "Pune" }, topics: ["term_cover"] } })).json.person_id as string;
+  const upd = await s.call("/v1/facts", { person_id: pid, facts: { spend: { value: 70000, period: "month" } } });
+  assert.deepEqual(upd.json.saved, ["spend"]);
+  const got = (await s.call("/v1/facts/get", { person_id: pid })).json;
+  assert.equal(got.revision, 2);
+  assert.deepEqual(got.previous.facts.spend, ASHA.spend);
+  assert.deepEqual(got.extras.city, { tier: "metro", name: "Pune" });
+  const dev = (await s.call("/v1/devices", { person_id: pid })).json;
+  const back = await s.call("/v1/devices/recall", { token: dev.token, client: "c1" });
+  assert.equal(back.status, 200);
+  assert.equal(back.json.person_id, pid);
+  assert.equal((await s.call("/v1/devices/recall", { token: "d_" + "B".repeat(43), client: "c1" })).status, 404);
+  assert.equal((await s.call("/v1/devices/recall", { token: dev.token })).status, 400);
+  assert.deepEqual((await s.call("/v1/history", { person_id: pid })).json.events.map((e: { op: string }) => e.op), []);
+  const ex = (await s.call("/v1/export", { person_id: pid })).json;
+  assert.equal(ex.verified, true);
+  assert.equal((await s.call("/v1/forget", { person_id: pid, slot: "city" })).json.verified, true);
+  assert.equal((await s.call("/v1/devices/forget", { person_id: pid })).json.verified, true);
+  assert.equal((await s.call("/v1/devices/recall", { token: dev.token, client: "c2" })).status, 404);
+  assert.equal((await s.call("/v1/facts", { person_id: pid })).status, 400, "nothing to remember");
+  assert.equal((await s.call("/v1/facts", { person_id: pid, extras: { note: "call me" } })).status, 400);
+  for (const l of s.lines) assert.ok(!JSON.stringify(l).includes(pid) && !JSON.stringify(l).includes("Pune"));
+  s.close();
+});
+
+test("wrong device tokens count toward the same lock as wrong codes", async () => {
+  const s = await serve(new WrongTries({ perClient: 2, windowMs: 60_000, globalPerMinute: 100 }));
+  for (let i = 0; i < 2; i++) assert.equal((await s.call("/v1/devices/recall", { token: "d_" + "C".repeat(43), client: "x" })).status, 404);
+  assert.equal((await s.call("/v1/devices/recall", { token: "d_" + "C".repeat(43), client: "x" })).status, 429);
+  s.close();
+});

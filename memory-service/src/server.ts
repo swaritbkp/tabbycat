@@ -3,20 +3,25 @@
  * be reachable from the internet. JSON in, JSON out, small bodies, no other routes.
  *
  *   GET  /health          {ok, store}; 503 when a real write fails       no token
- *   POST /v1/facts        {person_id?, facts}      -> {person_id, saved}  save or replace confirmed answers
+ *   POST /v1/facts        {person_id?, facts?, extras?} -> {person_id, saved}  save or replace; saved = keys that changed
  *   POST /v1/codes        {person_id}              -> {code, expires_at}  a new return code; older ones stop working
- *   POST /v1/recall       {code, client}           -> {person_id, facts}  404 wrong or expired, 429 too many tries
- *   POST /v1/facts/get    {person_id}              -> {facts}             what is remembered now, read from the store
- *   POST /v1/forget       {person_id, slot}        -> {slot, found, verified}
- *   POST /v1/forget-all   {person_id}              -> {erased, verified}
+ *   POST /v1/recall       {code, client}           -> {person_id, ...profile}  404 wrong or expired, 429 too many tries
+ *   POST /v1/facts/get    {person_id}              -> profile: {facts, extras, since, revision, at, previous}
+ *   POST /v1/forget       {person_id, slot}        -> {slot, found, verified}  slot = any answer or extra
+ *   POST /v1/forget-all   {person_id}              -> {erased, verified, events}
+ *   POST /v1/devices      {person_id}              -> {token, expires_at} a token for this phone; an older one stops
+ *   POST /v1/devices/recall {token, client}        -> {person_id, ...profile}  404 wrong, replaced or expired
+ *   POST /v1/devices/forget {person_id}            -> {erased, verified}
+ *   POST /v1/history      {person_id}              -> {events, chain}     what happened, by key name only
+ *   POST /v1/export       {person_id}              -> {bundle, verified, violations, records}  Omega portable bundle
  *   GET  /metrics         Prometheus text: requests by route and status, latency, people and records kept
  *
  * Every request writes one JSON log line: route, status and milliseconds. Never a body, an id or a code.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { BadInput, isSlot, parseFacts } from "./facts.ts";
-import { isPersonId, type PersonMemory } from "./memory.ts";
+import { BadInput, isKey, parseExtras, parseFacts, type Extras, type Facts } from "./facts.ts";
+import { isPersonId, type Found, type PersonMemory, type Profile } from "./memory.ts";
 
 const MAX_BODY = 8 * 1024;
 
@@ -154,7 +159,24 @@ export interface ServerOptions {
   readonly health?: () => Promise<boolean>;
 }
 
-const KNOWN = new Set(["/health", "/metrics", "/v1/facts", "/v1/codes", "/v1/recall", "/v1/facts/get", "/v1/forget", "/v1/forget-all"]);
+const KNOWN = new Set(["/health", "/metrics", "/v1/facts", "/v1/codes", "/v1/recall", "/v1/facts/get", "/v1/forget", "/v1/forget-all",
+  "/v1/devices", "/v1/devices/recall", "/v1/devices/forget", "/v1/history", "/v1/export"]);
+
+/** A profile as JSON: snake_case at the edge, the same shape for get, recall by code and recall by device. */
+function profile(p: Profile): Record<string, unknown> {
+  return { facts: p.facts, extras: p.extras, since: p.since, revision: p.revision, at: p.at, previous: p.previous };
+}
+
+function found(f: Found): Record<string, unknown> {
+  const { personId: pid, ...rest } = f;
+  return { person_id: pid, ...profile(rest) };
+}
+
+function client(b: Record<string, unknown>): string {
+  const c = typeof b.client === "string" && b.client.length <= 128 ? b.client : "";
+  if (!c) throw new BadInput("client is needed");
+  return c;
+}
 
 export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server {
   const want = digest(o.token);
@@ -166,12 +188,28 @@ export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server 
     return h.startsWith("Bearer ") && timingSafeEqual(digest(h.slice(7)), want);
   };
 
+  /**
+   * A lookup by code or device token. Five wrong tries lock that chat, even for a right one: the guard against
+   * guessing from one place. A right one always gets through the overall ceiling, so one person can't lock everyone
+   * else out.
+   */
+  const guarded = async (who: string, look: () => Promise<Found | null>): Promise<[number, unknown]> => {
+    if (o.tries.blockedClient(who)) return [429, { error: "too_many_tries" }];
+    const hit = await look();
+    if (hit) return [200, found(hit)];
+    const flooded = o.tries.blockedGlobal();
+    o.tries.wrong(who);
+    return flooded ? [429, { error: "too_many_tries" }] : [404, { error: "no_match" }];
+  };
+
   const routes: Record<string, (body: Record<string, unknown>) => Promise<[number, unknown]>> = {
     "/v1/facts": async (b) => {
       const pid = personId(b, false);
-      const facts = parseFacts(b.facts);
+      if (b.facts === undefined && b.extras === undefined) throw new BadInput("nothing to remember");
+      const facts: Facts = b.facts === undefined ? {} : parseFacts(b.facts);
+      const extras: Extras = b.extras === undefined ? {} : parseExtras(b.extras);
       if (pid === undefined && !newPeople.take()) return [429, { error: "busy" }];
-      const r = await mem.save(pid, facts);
+      const r = await mem.save(pid, facts, extras);
       return [200, { person_id: r.personId, saved: r.saved }];
     },
     "/v1/codes": async (b) => {
@@ -179,23 +217,26 @@ export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server 
       return [200, { code: r.code, expires_at: r.expiresAt }];
     },
     "/v1/recall": async (b) => {
-      const client = typeof b.client === "string" && b.client.length <= 128 ? b.client : "";
-      if (!client || typeof b.code !== "string") throw new BadInput("code and client are needed");
-      // Five wrong codes lock that chat, even for a right one: that is the guard against guessing from one place.
-      if (o.tries.blockedClient(client)) return [429, { error: "too_many_tries" }];
-      // A right code always gets through the overall ceiling, so one person can't lock everyone else out.
-      const hit = await mem.recall(b.code);
-      if (hit) return [200, { person_id: hit.personId, facts: hit.facts }];
-      const flooded = o.tries.blockedGlobal();
-      o.tries.wrong(client);
-      return flooded ? [429, { error: "too_many_tries" }] : [404, { error: "no_match" }];
+      if (typeof b.code !== "string") throw new BadInput("code and client are needed");
+      return guarded(client(b), () => mem.recall(b.code as string));
     },
-    "/v1/facts/get": async (b) => [200, { facts: await mem.facts(personId(b, true)) }],
+    "/v1/facts/get": async (b) => [200, profile(await mem.profile(personId(b, true)))],
     "/v1/forget": async (b) => {
-      if (!isSlot(b.slot)) throw new BadInput("slot must be one of age, spend, save, saved, stop");
+      if (!isKey(b.slot)) throw new BadInput("slot must be one of the answers or extras Hello60 keeps");
       return [200, await mem.forget(personId(b, true), b.slot)];
     },
     "/v1/forget-all": async (b) => [200, await mem.forgetAll(personId(b, true))],
+    "/v1/devices": async (b) => {
+      const r = await mem.issueDevice(personId(b, true));
+      return [200, { token: r.token, expires_at: r.expiresAt }];
+    },
+    "/v1/devices/recall": async (b) => {
+      if (typeof b.token !== "string") throw new BadInput("token and client are needed");
+      return guarded(client(b), () => mem.recallDevice(b.token as string));
+    },
+    "/v1/devices/forget": async (b) => [200, await mem.forgetDevice(personId(b, true))],
+    "/v1/history": async (b) => [200, mem.history(personId(b, true))],
+    "/v1/export": async (b) => [200, await mem.export(personId(b, true))],
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<number> => {
