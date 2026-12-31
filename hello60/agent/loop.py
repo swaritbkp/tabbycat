@@ -730,7 +730,7 @@ def same_person_hold(t: Turn, n: int) -> bool:
         return False
     since = (s.memory.get("since") or {}).get("age")
     try:
-        years = max(0, (datetime.now(UTC) - datetime.fromisoformat(str(since).replace("Z", "+00:00"))).days // 365)
+        years = max(0, (datetime.now(UTC) - datetime.fromisoformat(str(since))).days // 365)
     except ValueError:
         years = 0
     if abs(n - (kept + years)) <= 2:

@@ -273,7 +273,7 @@ def test_a_far_away_age_never_overwrites_without_are_you_the_same_person(fake):
 
 
 def test_same_person_yes_applies_the_change(fake):
-    back, pid = _back_with_code(fake)
+    back, _ = _back_with_code(fake)
     back.tap("confirm")
     back.tap("coach_no")
     back("actually I'm 31")
@@ -295,7 +295,7 @@ def test_same_person_no_keeps_their_memory_and_starts_fresh(fake):
 
 
 def test_a_near_age_is_a_normal_change(fake):
-    back, pid = _back_with_code(fake)
+    back, _ = _back_with_code(fake)
     back.tap("confirm")
     back.tap("coach_no")
     back("actually I'm 46")
