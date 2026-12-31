@@ -23,7 +23,7 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
   createBitemporalEnvelope, createMemoryRecord, exportPortableMemoryBundle, memoryDeletionReceiptToJson,
-  stampMemoryProvenance, verifiablyDeleteMemories, verifyPortableMemoryBundle, withBitemporalEnvelope,
+  recheckMemoryDeletionReceipt, stampMemoryProvenance, verifiablyDeleteMemories, verifyPortableMemoryBundle, withBitemporalEnvelope,
   type MemoryRecord, type MemoryStore,
 } from "@future-agi/omega-memory";
 import {
@@ -170,12 +170,24 @@ export class PersonMemory {
     return this.store.list("user", { identity: { ownerId: personId } });
   }
 
-  /** Erases records as one request, so two revisions that share text both verify. True when every receipt does. */
+  /**
+   * Erases records as one request. Revisions overlap: a later one names the earlier (supersedes) and repeats its
+   * unchanged answers, so while the set is being erased one by one, an earlier receipt can read "residual" because a
+   * later revision, not yet erased, still holds that text. So every receipt that read residual is checked again
+   * against the store once the whole set is gone (Omega's recheck: the id is absent, no live record or log entry
+   * holds its content or digest). Only that second check can clear it; anything still found stays a failure.
+   */
   private async erase(records: readonly MemoryRecord[], reason: string): Promise<boolean> {
     if (!records.length) return true;
     const receipts = await verifiablyDeleteMemories(this.store, records.map((r) => r.id), { reason, requestedBy: "the person, in the chat" });
     let ok = true;
-    for (const [i, receipt] of receipts.entries()) {
+    for (const [i, first] of receipts.entries()) {
+      let receipt = first as typeof first & { recheckedAfterSet?: true };
+      if (receipt.found && receipt.deleted && !receipt.verified) {
+        const again = await recheckMemoryDeletionReceipt(this.store, {
+          recordId: receipt.recordId, found: true, contentSha256: receipt.contentSha256, verified: true });
+        if (again.verified) receipt = { ...receipt, verified: true, auditContentResidual: false, recheckedAfterSet: true };
+      }
       ok &&= receipt.found && receipt.verified && !receipt.auditContentResidual;
       const r = records[i]!;
       for (const which of ["codes", "devices"] as const) {
@@ -253,7 +265,9 @@ export class PersonMemory {
       }, envelope);
       fresh = await this.store.put(stampMemoryProvenance(createMemoryRecord({
         scope: "user", ownerId: pid, kind: "semantic", tags: [FACT_TAG, ...keys], importance: 0.8,
-        content: PersonMemory.content(v), metadata,
+        // Each revision says which it is: the answers as kept at that revision. So a later revision that keeps the
+        // same answers never holds an earlier one's exact text, and a forget's checks can tell "still kept" from a copy.
+        content: `Revision ${(newest ? revisionOf(newest) : 0) + 1}. ${PersonMemory.content(v)}`, metadata,
       }), { source: "conversation", note: "confirmed by the person in the chat", now: () => this.iso() }));
     }
     return this.erase(records.filter((r) => r.id !== fresh?.id && r.id !== keep?.id), reason);
@@ -392,7 +406,11 @@ export class PersonMemory {
     if (isSlot(key)) delete facts[key]; else delete extras[key];
     delete since[key];
     const erased = await this.write(personId, { facts, extras: extras as Extras, since }, records, null, `forget ${key}`);
-    const verified = erased && (await this.factRecords(personId)).every((r) => !r.tags.includes(key));
+    // And read the store back: none of this person's live records holds the forgotten answer, by tag or by its words
+    // (the receipts already checked the log for each erased record).
+    const words = isSlot(key) ? describe(key, v.facts[key]!) : describeExtra(key as ExtraKey, v.extras[key as ExtraKey]);
+    const live = await this.factRecords(personId);
+    const verified = erased && live.every((r) => !r.tags.includes(key) && !r.content.includes(words));
     this.journal?.append(personId, "forgot", [key], { verified });
     return { slot: key, found: true, verified };
   }

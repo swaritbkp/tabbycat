@@ -172,3 +172,31 @@ test("the sweep keeps someone whose device still works, though the code ran out"
   assert.deepEqual(await m.facts(personId), {});
   t.done();
 });
+
+test("Pankaj's three orders: a detail added, then forget me, forget the detail or forget an answer, all verify", async () => {
+  for (const [extra, key] of [[{ dependants: { count: 1, youngest_age: 5 } }, "*"], [{ city: { tier: "metro", name: "Pune" } }, "city"],
+    [{ dependants: { count: 1, youngest_age: 5 } }, "saved"]] as const) {
+    const { t, m, store } = setup();
+    const other = await m.save(undefined, ASHA, { city: { tier: "metro", name: "Pune" } });   // the same words, another owner
+    const { personId } = await m.save(undefined, ASHA);
+    await m.save(personId, {}, extra as never);
+    await m.save(personId, { spend: { value: 70000, period: "month" } });
+    const r = key === "*" ? await m.forgetAll(personId) : await m.forget(personId, key as never);
+    assert.equal(r.verified, true, `order ending in forget ${key}`);
+    if (key === "*") assert.deepEqual(await store.list("user", { identity: { ownerId: personId } }), []);
+    assert.deepEqual((await m.facts(other.personId)).saved, ASHA.saved, "nobody else's answers are touched");
+    t.done();
+  }
+});
+
+test("a real copy still fails the forget: the recheck clears overlap between revisions, never a kept copy", async () => {
+  const { t, m, store } = setup();
+  const { personId } = await m.save(undefined, ASHA);
+  const rec = (await store.list("user", { identity: { ownerId: personId } }))[0]!;
+  await store.put(createMemoryRecord({ scope: "user", ownerId: personId, kind: "semantic", tags: ["a-copy"],
+    importance: 0.1, content: rec.content }));
+  const r = await m.forget(personId, "saved");
+  assert.equal(r.found, true);
+  assert.equal(r.verified, false, "a live copy of the erased text is reported, not cleared");
+  t.done();
+});

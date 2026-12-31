@@ -380,3 +380,19 @@ def test_v2_on_both_backends_extras_device_panel_and_export(backend):
     again = Chat(same_phone=True)
     again.tap("hello")
     assert "Is that you?" not in again.said
+
+
+@pytest.mark.parametrize("detail, forget, done", [
+    ("My daughter is 5", "forget everything about me", "forgotten everything"),
+    ("I moved to Pune", "forget my city", "forgotten your city"),
+    ("My daughter is 5", "forget my savings", "forgotten your savings so far"),
+])
+def test_pankajs_orders_a_detail_added_then_a_forget_is_done_not_queued(backend, detail, forget, done):
+    """Pankaj, Dec 31: after a detail is added, a forget must not be reported as failed while the service is up."""
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    ch.tap("coach_no")
+    ch(detail)
+    ch(forget)
+    ch.tap("forget_yes")
+    assert done in ch.said and "isn't forgotten yet" not in ch.said

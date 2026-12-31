@@ -173,3 +173,15 @@ test("wrong device tokens count toward the same lock as wrong codes", async () =
   assert.equal((await s.call("/v1/devices/recall", { token: "d_" + "C".repeat(43), client: "x" })).status, 429);
   s.close();
 });
+
+test("Pankaj's direct test: six answers, then extras only, then forget-all is verified", async () => {
+  const s = await serve();
+  const pid = (await s.call("/v1/facts", { facts: ASHA })).json.person_id as string;
+  await s.call("/v1/facts", { person_id: pid, extras: { dependants: { count: 1, youngest_age: 5 } } });
+  const r = await s.call("/v1/forget-all", { person_id: pid });
+  assert.equal(r.json.verified, true);
+  const q = (await s.call("/v1/facts", { facts: ASHA })).json.person_id as string;
+  await s.call("/v1/facts", { person_id: q, extras: { city: { tier: "metro", name: "Pune" } } });
+  assert.equal((await s.call("/v1/forget", { person_id: q, slot: "city" })).json.verified, true);
+  s.close();
+});
