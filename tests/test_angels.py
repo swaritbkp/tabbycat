@@ -355,3 +355,35 @@ def test_the_upkeep_loop_finishes_a_queued_forget_me(fake, monkeypatch):
     assert pid not in fake.people and erase.pending(pid) == []
     ch("hi")
     assert "erased everything I kept about you" in ch.said
+
+
+# ---------------------------------------------------------------- item 8: forget means everywhere
+
+def test_after_forget_my_savings_no_copy_is_left_anywhere_a_test_can_read(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    pid = next(iter(fake.people))
+    ch("forget my savings")
+    ch.tap("forget_yes")
+    assert "taken it out of this chat's record" in ch.said
+    tr = c.get(f"/sessions/{ch.sid}/transcript").text
+    assert "5 lakh" not in tr and "5,00,000" not in tr
+    assert "saved" not in fake.people[pid]
+    ch("what do you remember about me?")
+    assert "5,00,000" not in ch.said
+
+
+def test_after_forget_me_nothing_is_left_in_memory_the_record_the_crm_queue_or_the_phone(fake, monkeypatch):
+    from hello60 import webhook
+    monkeypatch.setattr(webhook, "enabled", lambda: True)
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("forget everything about me")
+    ch.tap("forget_yes")
+    assert fake.people == {} and fake.devices == {} and fake.codes == {} and fake.events == {}
+    tr = c.get(f"/sessions/{ch.sid}/transcript").text
+    for v in ("60,000", "20,000", "5,00,000", "60k", "5 lakh"):
+        assert v not in tr
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" not in back.said

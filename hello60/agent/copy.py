@@ -71,7 +71,9 @@ COPY: dict[str, str] = {
     "memory.code.locked": "Too many tries with codes from this chat. Please wait a while, or start fresh.",
     "memory.found": "Welcome back. Here's what you asked me to remember. Is it still right?",
     "memory.found.part": "Welcome back. I have some of your answers, and need the rest first.",
-    "memory.forgot": "Done. I've forgotten {what}. I'll ask for {them} again next time.",
+    "memory.forgot": "Done. I've forgotten {what} from memory and checked, and taken {them} out of this chat's record. "
+                     "I'll ask for {them} again next time. This chat still uses {them} until you close it; Delete my "
+                     "answers in the menu clears the chat too.",
     "memory.forgot.none": "I have nothing to forget in this chat. If you have a return code, start a new chat with "
                           "it, then ask me.",
     "memory.forgot.all": "Done. I've forgotten everything I kept about you, and your return code no longer works.",

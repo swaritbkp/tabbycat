@@ -877,6 +877,7 @@ def forget_now(t: Turn) -> None:
             return clear_chat(t)
         for f in what:
             memory.forget(pid, f)
+            scrub_record(s, f)
             s.memory.get("saved", {}).pop(f, None)
             s.memory.get("extras", {}).pop(f, None)
             if f in ("dependants", "city"):
@@ -895,6 +896,26 @@ def forget_now(t: Turn) -> None:
         t.say("memory.forget.queued")
     if s.stage in QUESTIONS:
         t.say(QUESTIONS[s.stage][0])
+
+
+def scrub_record(s: Session, f: str) -> None:
+    """Forget means everywhere a copy could linger: the typed answer and its shown value leave this chat's
+    transcript and the double-tap reply cache too. The chat itself still uses the answer until it ends (they're told)."""
+    kept = (s.memory.get("saved") or {}).get(f)
+    shown = {_value_words(f, kept)} if kept else set()
+    if kept and f not in ("age", "stop", "equity"):
+        shown.add(render.exact(kept["value"], "memory").shown)
+    typed = {e["in"] for e in s.transcript if str(e.get("intent", "")).endswith((f"answer:{f}", f"correction:{f}"))
+             and isinstance(e.get("in"), str) and not e["in"].startswith("[")}
+    needles = sorted({x for x in shown | typed if x and len(x) >= 2}, key=len, reverse=True)
+    if needles:
+        for e in s.transcript:
+            if isinstance(e.get("in"), str) and any(n in e["in"] for n in needles):
+                e["in"] = "[forgotten at their request]"
+            for m in e.get("out") or []:
+                if m.get("text") and any(n in m["text"] for n in needles):
+                    m["text"] = "[forgotten at their request]"
+    s.seen = {}
 
 
 def clear_chat(t: Turn) -> None:
