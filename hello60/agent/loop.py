@@ -1074,6 +1074,9 @@ def life_turn(t: Turn, raw: str) -> str | None:
     if q:
         answer_self(t, q)
         return "done"
+    if s.memory.get("loaded") and life.plain_age(raw) is not None:
+        on_correction(t, "age", raw)                    # opened with a code: a far age asks first (Pankaj 6)
+        return "done"
     fam = life.family(raw)
     if fam is not None and fam.get("grown"):
         s.memory["grown_ask"] = fam                     # grown or earning: ask before counting them (Pankaj 5)

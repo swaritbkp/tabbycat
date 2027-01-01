@@ -131,6 +131,16 @@ def city(raw: str | None) -> tuple[str, str | None] | None:
     return name.title(), tier
 
 
+_PLAIN_AGE = re.compile(r"^\s*(?:i'?m|i\s+am|my\s+age\s+is|age)\s+(\d{2})(?:\s*(?:years?|yrs?)(?:\s+old)?)?"
+                        r"(?:\s*(?:now|btw|by the way|actually|already|[,.!]))*\s*$", re.IGNORECASE)
+
+
+def plain_age(raw: str | None) -> int | None:
+    """"I'm 61", "my age is 61", "I am 61 years old": an age said on its own, with no "actually"."""
+    m = _PLAIN_AGE.match(str(raw or ""))
+    return int(m.group(1)) if m else None
+
+
 def not_kept(raw: str | None) -> str | None:
     t = str(raw or "")
     return next((kind for kind, rx in _NOT_KEPT if rx.search(t)), None)

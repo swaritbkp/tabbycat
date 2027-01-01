@@ -621,3 +621,32 @@ def test_pankaj_5_grown_children_who_still_depend_are_kept_as_two(fake):
     assert "still depend on your income" in ch.said
     ch.tap("dependants_yes")
     assert "2 children, the youngest aged 19" in ch.said
+
+
+# Pankaj 6: a plain age said later in a chat opened with someone's code asks first, like "actually I'm 61"
+@pytest.mark.parametrize("said", ["I'm 61", "I am 61 years old", "my age is 61", "i'm 61 now", "I'm 61 btw"])
+def test_pankaj_6_a_plain_far_away_age_asks_are_you_the_same_person(fake, said):
+    back, pid = _back_with_code(fake)
+    back.tap("confirm")
+    back.tap("coach_no")
+    back(said)
+    assert "Are you the same person" in back.said
+    assert back.chips()[:2] == ["same_yes", "same_no"]
+    assert fake.people[pid]["age"] == {"value": 45}
+    assert back.last["stage"] != "booked"
+
+
+def test_pankaj_6_in_the_coach_questions_too(fake):
+    back, pid = _back_with_code(fake)
+    back.tap("confirm")
+    back.tap("coach_yes")
+    back("I'm 61")
+    assert "Are you the same person" in back.said and fake.people[pid]["age"] == {"value": 45}
+
+
+def test_pankaj_6_a_plain_near_age_is_not_held(fake):
+    back, _ = _back_with_code(fake)
+    back.tap("confirm")
+    back.tap("coach_no")
+    back("I'm 45")
+    assert "Are you the same person" not in back.said
