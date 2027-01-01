@@ -202,6 +202,15 @@ export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server 
     return flooded ? [429, { error: "too_many_tries" }] : [404, { error: "no_match" }];
   };
 
+  // Forgets run one at a time (Pankaj, Jan 1): each walks the store and checks its receipt, and eight at once
+  // starved every other call. Saves and reads still run as they come.
+  let forgetChain: Promise<unknown> = Promise.resolve();
+  const oneAtATime = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = forgetChain.then(job, job);
+    forgetChain = run.catch(() => undefined);
+    return run;
+  };
+
   const routes: Record<string, (body: Record<string, unknown>) => Promise<[number, unknown]>> = {
     "/v1/facts": async (b) => {
       const pid = personId(b, false);
@@ -223,9 +232,13 @@ export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server 
     "/v1/facts/get": async (b) => [200, profile(await mem.profile(personId(b, true)))],
     "/v1/forget": async (b) => {
       if (!isKey(b.slot)) throw new BadInput("slot must be one of the answers or extras Hello60 keeps");
-      return [200, await mem.forget(personId(b, true), b.slot)];
+      const pid = personId(b, true), slot = b.slot;
+      return [200, await oneAtATime(() => mem.forget(pid, slot))];
     },
-    "/v1/forget-all": async (b) => [200, await mem.forgetAll(personId(b, true))],
+    "/v1/forget-all": async (b) => {
+      const pid = personId(b, true);
+      return [200, await oneAtATime(() => mem.forgetAll(pid))];
+    },
     "/v1/devices": async (b) => {
       const r = await mem.issueDevice(personId(b, true));
       return [200, { token: r.token, expires_at: r.expiresAt }];
@@ -234,7 +247,10 @@ export function createMemoryServer(mem: PersonMemory, o: ServerOptions): Server 
       if (typeof b.token !== "string") throw new BadInput("token and client are needed");
       return guarded(client(b), () => mem.recallDevice(b.token as string));
     },
-    "/v1/devices/forget": async (b) => [200, await mem.forgetDevice(personId(b, true))],
+    "/v1/devices/forget": async (b) => {
+      const pid = personId(b, true);
+      return [200, await oneAtATime(() => mem.forgetDevice(pid))];
+    },
     "/v1/history": async (b) => [200, mem.history(personId(b, true))],
     "/v1/export": async (b) => [200, await mem.export(personId(b, true))],
   };

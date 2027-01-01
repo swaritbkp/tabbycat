@@ -170,6 +170,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/AGENT_DESIGN.md]
 | `FI_GATEWAY_URL`, `FI_GATEWAY_KEY` | Future AGI model gateway | empty: deterministic wording |
 | `HELLO60_DATA_KEYS` | Keys that encrypt names, emails and mobiles at rest, newest first; make one with the command in hello60/vault.py | empty: stored as given, /ready says so |
 | `HELLO60_WEBHOOK_URL`, `HELLO60_WEBHOOK_SECRET` | The host's CRM gets `lead.booked`, `lead.emailed` and `lead.deleted`, signed (HMAC-SHA256), retried five times; https only, never an internal address | empty: off |
+| `HELLO60_MEMORY_TIMEOUT` | Seconds to wait for the memory service; forgets, queued one at a time, wait three times this | 10 |
 | `HELLO60_MEMORY_URL`, `HELLO60_MEMORY_TOKEN` | The memory service ([memory-service/](memory-service/README.md), Omega Memory) and its shared token; the chat then offers to remember the six answers | empty: off |
 | `FI_BASE_URL`, `HELLO60_EVAL_MODEL` | Future AGI evals API and eval model (uses the tracing keys) | `https://api.futureagi.com`, `turing_flash` |
 | `HELLO60_EVAL_SAMPLE`, `HELLO60_EVAL_PER_HOUR` | Share of model rewordings Future AGI checks afterwards; cap on eval calls an hour | 1, 300 |
