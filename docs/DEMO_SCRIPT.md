@@ -19,7 +19,7 @@ Not yet checked on the live app: the lines below are from the tests on branch an
 | 1:35 | "What's my blood group?": "I don't know. You haven't told me..." | It never guesses. |
 | 1:45 | Tap What I keep: each fact with its day, the old spend, the history with "checked". Type "Forget my daughter's details", Yes: the panel shows Forgot, checked | Forgetting is asked first, erases every revision and is checked. You can download what it keeps. |
 | 2:05 | Neha's dashboard: Came back 1 in the funnel; the brief opens "Since their last visit: Home spend up ₹10,000 a month since 1 Jan" | For Neha, memory is the reason to call: who came back, and what changed. |
-| 2:25 | The robustness harness table: Hello60 170 of 170, memory off 70, two cheating agents 19 and 30; then the Future AGI trace | Ten attendees, three chats each, against cheaters. And Future AGI checks the wording live. |
+| 2:25 | The robustness harness table: Hello60 210 of 210, memory off 70, two cheating agents 19 and 30; then the Future AGI trace | Ten attendees, six chats each, against cheaters. And Future AGI checks the wording live. |
 | 2:50 | The code card | It brings prospects back, remembers them, and forgets when they ask. |
 
 ## For 0.14.4 (as recorded order, checked on the live app on Dec 31)

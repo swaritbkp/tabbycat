@@ -6,14 +6,18 @@
 - Facts said in passing: family and city kept and used; unknown facts get "I don't know"; details never kept get a
   plain line saying what is kept; two values at once get a question.
 - A return visit names last time's goals and promise; the money check skips what they already told.
-- The same phone asks "is this you?" from an HttpOnly cookie; "No" and "Not on this phone" make the phone forget.
+- On their own phone (they say yes to "Is this your own phone?"), it asks "is this you?" from an HttpOnly cookie; "No" and "Not on this phone" make the phone forget.
 - "Are you the same person?" before an age far from the kept one changes anything.
 - A forget with the memory service down is queued and finished later, never claimed early.
 - A forgotten answer also leaves this chat's record and the reply cache.
 - The host's brief opens on what changed since last time; returners rank higher; the funnel counts remembered and came back.
 - What I keep: each fact, its day, the old value, the journal, and a download.
 - A guard switches to checked wording on its own when Future AGI fails the model's wording too often in an hour.
-- Robustness harness: Hello60 170 of 170, memory off 70, two cheating agents 19 and 30.
+- Robustness harness (ours, with its two cheating agents): Hello60 210 of 210, memory off 70, cheaters 19 and 30.
+- Fixes from Pankaj's review (Dec 31), each with a test that failed first: a forget after a detail is added is done and
+  checked, not "queued"; a queued forget that finishes clears this chat's copy too; the phone is remembered only when
+  they say it is their own; the offer names everything kept; only their own children count, each age is one child,
+  and grown children are asked about; a plain "I'm 61" after someone's code asks "are you the same person?".
 - MIT licence.
 
 ## Dec 31, 2026: ready for the video (docs and proof; the only code change is one error message saying six answers)
