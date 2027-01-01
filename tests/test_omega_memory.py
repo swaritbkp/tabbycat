@@ -116,7 +116,7 @@ def come_back(code: str) -> Chat:
 def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend):
     # 1. A stranger talks to it and says yes to being remembered.
     a = answered(Chat())
-    assert "remember these six answers" in a.said and "remember_yes" in a.chips()
+    assert "remember your six answers" in a.said and "remember_yes" in a.chips()
     assert a.card("sixty"), "the numbers come first; remembering is offered after"
     a.tap("remember_yes")
     code = code_of(a)

@@ -549,3 +549,22 @@ def test_pankaj_3_their_own_phone_on_a_yes(fake):
     back = Chat(same_phone=True)
     back.tap("hello")
     assert "Is that you?" in back.said
+
+
+# Pankaj 4: the words each stored detail must be named by, in the offer, the saved line and the "what I keep" line
+KEPT_NAMES = {"dependants": "youngest child's age", "city": "city", "goals": "goals", "pledge": "saving promise",
+              "risk": "risk profile", "holdings": "kinds of investments", "topics": "topics you ask about"}
+
+
+def test_pankaj_4_every_detail_kept_is_named_before_and_after_remember_me():
+    from hello60.agent.copy import COPY, KEEPS
+    assert set(KEPT_NAMES) == set(memory.EXTRAS), "a new stored detail needs a name in the consent copy"
+    for where, line in (("offer", COPY["memory.offer"]), ("saved", COPY["memory.saved"]), ("keeps", KEEPS)):
+        for key, words in KEPT_NAMES.items():
+            assert words in line, f"{where} does not name {key}"
+
+
+def test_pankaj_4_the_offer_in_the_chat_names_them_too(fake):
+    ch = answered(Chat())
+    for words in KEPT_NAMES.values():
+        assert words in ch.said

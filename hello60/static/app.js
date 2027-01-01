@@ -404,7 +404,7 @@
   }
   const CARDS = {
     memory_code: (d) => `<div class="card"><h2>Your return code</h2><p class="code" translate="no">${esc(d.code)}</p>
-      <p class="soft small">Works until ${esc(d.until)}. Only your answers and the plan details you add are kept, never your name, email or phone.</p>
+      <p class="soft small">Works until ${esc(d.until)}. Only your answers and the details named in the offer are kept, never your name, email or phone. Tap What I keep to see them.</p>
       <div class="actions"><button class="btn" type="button" data-mem="copy">Copy code</button>
       <button class="btn quiet" type="button" data-mem="phone">Not on this phone</button>
       <button class="btn quiet" type="button" data-mem="link">Send me a return link</button></div></div>`,

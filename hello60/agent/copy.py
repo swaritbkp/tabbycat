@@ -6,8 +6,11 @@ answered by the transcript, and a model can never slip a number into the agent's
 Keys ending in ".hi" are the Hinglish version, used once the person writes in Hinglish.
 """
 # What memory holds, said the same way wherever someone offers a fact Hello60 doesn't keep.
-KEEPS = ("Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise "
-         "and risk profile, and only after you tap Remember me.")
+# Everything Omega Memory can hold, named in one place (Pankaj 4): the offer, the saved line and KEEPS all use it.
+KEPT = ("your number of children and youngest child's age, your city, your goals, your saving promise, your risk "
+        "profile, the kinds of investments you hold (types only, no amounts or account numbers), and the topics you "
+        "ask about")
+KEEPS = ("Memory holds only your six answers and, if they come up, " + KEPT + ", and only after you tap Remember me.")
 
 COPY: dict[str, str] = {
     # start
@@ -59,10 +62,10 @@ COPY: dict[str, str] = {
     "readback.later": "I'll answer that right after your Sixty. Is the summary above right?",
     "readback.hint": "Tap That's right, or Change something.",
     # memory (Omega Memory): only the six answers, only on a yes, forgotten on request
-    "memory.offer": "One more thing: I can remember these six answers for next time, with the plan details you add "
-                    "(family, city, goals, a saving promise), so you won't need to type them again. I keep nothing "
-                    "unless you tap Remember me, and never your name, email or phone.",
-    "memory.saved": "Done. I'll remember your six answers and the plan details you add, and nothing else.",
+    "memory.offer": "One more thing: I can remember your six answers for next time, so you won't need to type them "
+                    "again. If they come up, I'd also keep " + KEPT + ". I keep nothing unless you tap Remember me, "
+                    "and never your name, email or phone.",
+    "memory.saved": "Done. I'll remember your six answers and, if they come up, " + KEPT + ". Nothing else.",
     "memory.updated": "I've updated what I remember.",
     "memory.code.ask": "Type your return code. It's four groups of five letters.",
     "memory.code.elsewhere": "That looks like a return code. To use it, open a new chat (Start over in the menu) and "
