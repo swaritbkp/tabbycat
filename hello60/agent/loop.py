@@ -2152,6 +2152,12 @@ def handle(t: Turn, inp: TurnIn) -> None:
             fix = nlu.read_change(raw, sorted_by_model.fields[0])
         else:
             fix = nlu.read_change(raw)
+        if fix and fix.field == "pay":                  # pay isn't an answer; ask what they save now (Pankaj 1)
+            if s.answers_confirmed:
+                t.intent = "correction:pay"
+                t.say("income.changed")
+                return
+            fix = None                                  # during the questions, the stage's own pay line answers
         if fix and on_correction(t, fix.field, fix.text, fix.mode):
             return
 

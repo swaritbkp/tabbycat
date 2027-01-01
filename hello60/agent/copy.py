@@ -41,6 +41,8 @@ COPY: dict[str, str] = {
     "income.save": "That sounds like your income, thanks. How much of it do you save or invest each month?",
     "income.saved": "That sounds like your income, thanks. For this I need what you've saved and invested so far, "
                     "all of it together. Roughly how much?",
+    "income.changed": "Thanks, that's your pay, and I don't use pay for your numbers. If your saving changed with it, "
+                      "how much do you save a month now?",
     "income.age": "That sounds like your pay, thanks. I'll ask about money next. First, how old are you?",
     "hint.money": "I didn't catch an amount. Try {a}, {b} or dedh lakh.",
     "hint.total": "I see more than one amount there, and I don't want to pick the wrong one. What's the one total?",
