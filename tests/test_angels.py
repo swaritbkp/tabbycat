@@ -568,3 +568,56 @@ def test_pankaj_4_the_offer_in_the_chat_names_them_too(fake):
     ch = answered(Chat())
     for words in KEPT_NAMES.values():
         assert words in ch.said
+
+
+# Pankaj 5: only their own children; two ages count as two; grown, earning children are asked about
+@pytest.mark.parametrize("said", ["my friend's daughter is 5", "my sister's son is 3", "my neighbour's kids are 4 and 6",
+                                  "my son's friend is 5"])
+def test_pankaj_5_someone_elses_child_is_not_read_as_theirs(said):
+    from hello60.agent import life
+    assert life.family(said) is None
+
+
+@pytest.mark.parametrize("said,count,ages", [
+    ("my kids are 25 and 28", None, [25, 28]),
+    ("my children are 3, 6 and 9", None, [3, 6, 9]),
+    ("my twins are 5 and 5", None, [5, 5]),
+    ("my daughter is 5", None, [5]),
+    ("my little son is 2", None, [2]),
+    ("I have two kids aged 3 and 5", 2, [3, 5]),
+    ("I have a 4 year old daughter", 1, [4]),
+    ("my friend's daughter is 5 and my son is 3", None, [3]),
+])
+def test_pankaj_5_each_age_counts_as_a_child(said, count, ages):
+    from hello60.agent import life
+    fam = life.family(said)
+    assert fam["count"] == count and fam["ages"] == ages
+
+
+def test_pankaj_5_in_the_chat_a_friends_child_is_not_saved(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("my friend's daughter is 5")
+    assert "dependants" not in str(fake.meta) and "1 child" not in ch.said
+
+
+def test_pankaj_5_grown_earning_children_are_asked_about_and_no_means_no_dependants(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("my kids are 25 and 28 and earning")
+    assert "still depend on your income" in ch.said
+    assert "1 child" not in ch.said and "dependants" not in str(fake.meta)
+    assert ch.chips()[:2] == ["dependants_yes", "dependants_no"]
+    ch.tap("dependants_no")
+    assert "no children depend on you" in ch.said
+    ch("how many kids do I have?")
+    assert "2" not in ch.said.split("how many")[-1] or "no children" in ch.said
+
+
+def test_pankaj_5_grown_children_who_still_depend_are_kept_as_two(fake):
+    ch = at_menu(answered(Chat()))
+    ch.tap("remember_yes")
+    ch("my kids are 19 and 22")
+    assert "still depend on your income" in ch.said
+    ch.tap("dependants_yes")
+    assert "2 children, the youngest aged 19" in ch.said

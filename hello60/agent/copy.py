@@ -118,6 +118,8 @@ COPY: dict[str, str] = {
     # facts said in passing (life.py): each one kept, asked about, or declined in words
     "life.family": "Noted: {count} {kids}. I'll use it for your cover and goal numbers.",
     "life.family.age": "Noted: {count} {kids}, the youngest aged {young}. I'll use it for your cover and goal numbers.",
+    "life.family.grown": "Do they still depend on your income? If they're independent, I won't plan cover or goals "
+                         "for them.",
     "life.family.none": "Noted: no children depend on you. I'll use that for your cover numbers.",
     "life.city": "Noted: {city}, a {tier} city. It sets the health cover suggestion in your money check.",
     "life.city.unknown": "I don't have {city} in my list of Indian cities. For the health cover suggestion, tell me the "

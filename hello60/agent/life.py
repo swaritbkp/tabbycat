@@ -27,6 +27,20 @@ _HAVE = re.compile(rf"\b(?:i|we)\s+(?:have|got|have got)\s+(\d|one|two|three|fou
 _NO_KIDS = re.compile(r"\b(?:i|we)\s+(?:have|got)\s+no\s+(?:kids|children|dependants)\b|\bno (?:kids|children) yet\b",
                       re.IGNORECASE)
 _MINE = re.compile(rf"\b(?:my|our|mera|meri|mere)\b.*\b{KID}", re.IGNORECASE)
+_NUMW = r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+_LIST = rf"(?P<ages>{_NUMW}(?:\s*(?:,|and|&)\s*{_NUMW})*)\b(?!\s*(?:k|lakh|%|years? of))"
+_ADJ = r"(?:(?:little|elder|older|younger|eldest|youngest|only|baby|two|three|four|twin)\s+)*"
+_POSS = r"\b(?:my|our|mera|meri|mere)\s+"
+_OWN_KID = re.compile(rf"{_POSS}{_ADJ}{KID}\b(?!')", re.IGNORECASE)
+_OWN_AGES = re.compile(rf"{_POSS}{_ADJ}{KID}\b(?!')\s*,?\s*(?:is|are|was|were|turned|just turned|has turned|aged|who is|"
+                       rf"who's|who are)?\s*(?:now\s+)?(?:aged\s+)?{_LIST}", re.IGNORECASE)
+_OWN_BEFORE = re.compile(rf"{_POSS}(?P<ages>\d{{1,2}})[\s-]*(?:years?|yrs?|yr)?[\s-]*old\s+{KID}", re.IGNORECASE)
+_HAVE_AGES = re.compile(rf"\b(?:i|we)\s+(?:have|got|have got)\s+(?:\d|one|two|three|four|five|a|an)\s+{KID}\s*,?\s*"
+                        rf"(?:aged|who are|who is|of ages?)\s+{_LIST}", re.IGNORECASE)
+_HAVE_BEFORE = re.compile(rf"\b(?:i|we)\s+(?:have|got|have got)\s+(?:a|an|one)\s+(?P<ages>\d{{1,2}})[\s-]*"
+                          rf"(?:years?|yrs?|yr)?[\s-]*old\s+{KID}", re.IGNORECASE)
+_GROWN = re.compile(r"\b(?:earning|earn|working|employed|have jobs|has a job|settled|independent|married)\b",
+                    re.IGNORECASE)
 _SMALL = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
           "ten": 10, "eleven": 11, "twelve": 12}
 
@@ -78,21 +92,30 @@ def _n(w: str) -> int | None:
 
 
 def family(raw: str | None) -> dict | None:
-    """Children they name and their ages. Only their own ("my", "our", "I have"), and only plausible ages (0 to 30)."""
+    """Their own children and their ages (Pankaj 5). "my friend's daughter" is someone else's; the possessive has to
+    sit right before the child word. Each age named is one child, so "are 25 and 28" is two. grown is True when an age
+    is 18 or more or the words say they earn, so the chat asks whether they still depend on this income."""
     t = str(raw or "")
     if _NO_KIDS.search(t):
-        return {"count": 0, "ages": []}
+        return {"count": 0, "ages": [], "grown": False}
+    ages: list[int] = []
+    taken: list[tuple[int, int]] = []
+    for rx in (_OWN_AGES, _OWN_BEFORE, _HAVE_AGES, _HAVE_BEFORE):
+        for m in rx.finditer(t):
+            if any(a < m.end() and m.start() < b for a, b in taken):
+                continue
+            taken.append(m.span())
+            ages += [a for a in (_n(w) for w in re.split(r"\s*(?:,|and|&)\s*", m.group("ages").strip())) if a is not None]
+    ages = [a for a in ages if 0 <= a <= 40]
     have = _HAVE.search(t)
-    ages = []
-    if _MINE.search(t) or have or re.search(r"\b(?:i|we)\s+(?:have|got)\b", t, re.IGNORECASE):
-        ages = [a for a in (_n(m.group(1)) for m in [*_AGE_AFTER.finditer(t), *_AGE_BEFORE.finditer(t)]) if a is not None]
-        ages = [a for a in ages if 0 <= a <= 30]
-    count = _n(have.group(1)) if have else None
+    count = _n(have.group(1)) if have else 1 if _HAVE_BEFORE.search(t) else None
     if count is None and not ages:
         return None
     if count is not None and count > 10:
         return None
-    return {"count": count, "ages": sorted(set(ages)) if len(ages) > 1 else ages}
+    own = any(_OWN_KID.search(t[a:b]) or _HAVE.search(t[a:b]) or _HAVE_BEFORE.search(t[a:b]) for a, b in taken) or have
+    grown = any(a >= 18 for a in ages) or bool(own and _GROWN.search(t))
+    return {"count": count, "ages": ages, "grown": grown}
 
 
 def city(raw: str | None) -> tuple[str, str | None] | None:

@@ -120,6 +120,8 @@ def chips(s: Session) -> tuple[list[Chip], Input]:
         out = [Chip(id="forget_yes", label="Yes, forget"), Chip(id="forget_no", label="No, keep it")] + out
     if s.memory.get("identity"):
         out = [Chip(id="same_yes", label="Yes, it's me"), Chip(id="same_no", label="No, start fresh")]
+    if s.memory.get("grown_ask"):
+        out = [Chip(id="dependants_yes", label="Yes, they depend on me"), Chip(id="dependants_no", label="No, they're independent")] + out
     if s.memory.get("ask_phone"):
         out = [Chip(id="device_keep_yes", label="Yes, my own phone"), Chip(id="device_keep_no", label="No, shared phone")] + out
     two = s.memory.get("either")
@@ -1073,6 +1075,11 @@ def life_turn(t: Turn, raw: str) -> str | None:
         answer_self(t, q)
         return "done"
     fam = life.family(raw)
+    if fam is not None and fam.get("grown"):
+        s.memory["grown_ask"] = fam                     # grown or earning: ask before counting them (Pankaj 5)
+        t.intent = "life:dependants:ask"
+        t.say("life.family.grown")
+        return "done"
     if fam is not None:
         note_family(t, fam)
         return "noted"
@@ -1099,8 +1106,8 @@ def _life(s: Session) -> dict:
     return s.memory.setdefault("life", {})
 
 
-def note_family(t: Turn, fam: dict) -> None:
-    s, kept = t.s, _life(t.s).get("dependants") or {}
+def note_family(t: Turn, fam: dict, replace: bool = False) -> None:
+    s, kept = t.s, ({} if replace else _life(t.s).get("dependants") or {})
     count = fam["count"] if fam["count"] is not None else max(int(kept.get("count") or 0), len(fam["ages"]) or 1)
     ages = fam["ages"] + ([kept["youngest_age"]] if kept.get("youngest_age") is not None and count > len(fam["ages"]) else [])
     dep: dict = {"count": count}
@@ -2061,6 +2068,13 @@ def handle(t: Turn, inp: TurnIn) -> None:
         return on_remember(t)
     if a == "device_forget":                           # "Not on this phone" on the code card
         return on_device_forget(t)
+    if a in ("dependants_yes", "dependants_no") and s.memory.get("grown_ask"):
+        fam = s.memory.pop("grown_ask")
+        if a == "dependants_no":                          # only the children under 18 still count
+            young = [x for x in fam["ages"] if x < 18]
+            fam = {"count": len(young) if fam["ages"] else 0, "ages": young}
+        return note_family(t, fam, replace=True)
+    s.memory.pop("grown_ask", None)
     if a in ("device_keep_yes", "device_keep_no") and s.memory.pop("ask_phone", None):
         return on_keep_phone(t, a == "device_keep_yes")
     s.memory.pop("ask_phone", None)                    # anything else: the phone is not remembered
