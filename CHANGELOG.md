@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.1 (Jan 1, 2027): Pankaj's persona test (60 Hinglish questions on live)
+- Pay, or a budget for one event ("beti ki shaadi ka budget 25 nahi, 35 lakh rakho"), never changes spend, save or
+  savings, whatever the model picked; pay after the money check is said back with a question about saving.
+- Typing at "Is that you?": a yes or "haan main hi hoon" is the Yes button, "forget me" asks "Is that you?" first and
+  then forgets, anything else keeps asking. A plain "forget me" works during the five questions too.
+- Forgets run one at a time in the memory service and the app waits up to 10 s (30 s for a forget): eight at once no
+  longer tell everyone memory is down.
+- The shares question reads whole words ("kitna" no longer means "Most of it"), and none, zero, nothing, no MF yet
+  and kuch nahi are answers.
+
 ## 0.15.0 (Jan 1, 2027): angels, a client acquisition agent with memory that grows (freeze lifted by Swarit and Pankaj)
 - Memory service v2 on Omega Memory: revisions that supersede (bitemporal envelope, provenance header, per-answer
   times), structured plan details, a phone token, a hash-chained journal, a per-person verifiable export.

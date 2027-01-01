@@ -406,11 +406,24 @@ def on_equity(t: Turn, value: str | None) -> None:
     readback(t)
 
 
+# Typed shares answers, matched as whole words (Pankaj, Jan 1: "kitna" held "it" and read as "Most of it"), and the
+# ways people say they hold none.
+EQUITY_TYPED = [
+    ("hardly_any", re.compile(r"^\s*(none|zero|0|nil|nothing|no(ne)? (shares|equity|mf|mutual funds?|funds?)( yet)?|"
+                              r"no mf yet|kuch nahi|kuch bhi nahi|bilkul nahi|nahi hai|hardly( any)?|very little|"
+                              r"thoda sa|bahut kam)\s*[.!]?\s*$", re.IGNORECASE)),
+    ("about_a_quarter", re.compile(r"\b(a )?quarter\b|\b25\s*%|\bchautha(i)?\b", re.IGNORECASE)),
+    ("about_half", re.compile(r"\bhalf\b|\b50\s*%|\baadha\b|\baadhe\b", re.IGNORECASE)),
+    ("most", re.compile(r"\bmost( of it)?\b|\bmostly\b|\ball of it\b|\bzyada(tar)?\b|\b(75|80|90|100)\s*%", re.IGNORECASE)),
+]
+
+
 def on_equity_text(t: Turn, raw: str) -> None:
     low = raw.lower()
-    hit = next((v for v, label in EQUITY if label.lower().split()[-1] in low), None)
-    if hit:
-        return on_equity(t, hit)
+    if not nlu.is_question(raw) and "?" not in raw and len(raw) <= 60:
+        hit = next((v for v, rx in EQUITY_TYPED if rx.search(raw)), None)
+        if hit:
+            return on_equity(t, hit)
     if nlu.is_skip(raw) or "not sure" in low:
         return on_equity(t, None)
     hint = t.say("hint.equity")

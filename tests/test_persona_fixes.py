@@ -11,8 +11,23 @@ from __future__ import annotations
 
 import pytest
 
-from hello60 import llm, memory, settings
-from tests.test_memory_fixes import Chat, _setup, fake  # noqa: F401  (fixtures)
+from evals.memory.fake import FakeBackend
+from hello60 import limits, llm, memory, settings
+from tests.test_memory_fixes import Chat
+
+
+@pytest.fixture(autouse=True)
+def _setup(monkeypatch):
+    monkeypatch.setitem(limits.RULES, "session", (10_000, 60))
+    monkeypatch.setitem(limits.RULES, "ip", (100_000, 60))
+    monkeypatch.setattr(llm, "memory_intent", lambda text: None)      # model off unless a test turns it on
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    b = FakeBackend()
+    monkeypatch.setattr(memory, "BACKEND", b)
+    return b
 
 PERSONA_ANSWERS = ("45", "1.5 lakh", "50k", "37 lakh", "60")
 
