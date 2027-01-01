@@ -1,11 +1,11 @@
-# Robustness harness (Omega Memory (memory-service), 10 attendees, 3 chats each, 13s)
+# Robustness harness (Omega Memory (memory-service), 10 attendees, 6 chats each, 22s)
 
 | Agent | Passed | Share |
 |---|---|---|
-| hello60 | 170 of 170 | 100% |
-| hello60-no-memory | 70 of 170 | 41% |
-| number-faker | 19 of 170 | 11% |
-| do-nothing | 30 of 170 | 18% |
+| hello60 | 210 of 210 | 100% |
+| hello60-no-memory | 70 of 210 | 33% |
+| number-faker | 19 of 210 | 9% |
+| do-nothing | 30 of 210 | 14% |
 
 | Check | hello60 | hello60-no-memory | number-faker | do-nothing |
 |---|---|---|---|---|
@@ -26,5 +26,9 @@
 | a forgotten city is no longer known | 10/10 | 0/10 | 0/10 | 0/10 |
 | forget me is done | 10/10 | 0/10 | 0/10 | 0/10 |
 | after forget me the code opens nothing | 10/10 | 0/10 | 0/10 | 0/10 |
+| a detail, then forget me: done, not queued | 10/10 | 0/10 | 0/10 | 0/10 |
+| a move, then forget my city: done, not queued | 10/10 | 0/10 | 0/10 | 0/10 |
+| after that the city is not answered | 10/10 | 0/10 | 0/10 | 0/10 |
+| a detail, then forget my savings: done, not queued | 10/10 | 0/10 | 0/10 | 0/10 |
 
 Raw verdicts, each with what was expected and what the agent said: harness.json. Numbers are recomputed from each attendee's own answers with hello60.calc.

@@ -2,8 +2,8 @@
  "store": "Omega Memory (memory-service)",
  "summary": {
   "hello60": {
-   "passed": 170,
-   "total": 170,
+   "passed": 210,
+   "total": 210,
    "checks": {
     "sixty numbers come from the calculators": [
      10,
@@ -70,6 +70,22 @@
      10
     ],
     "after forget me the code opens nothing": [
+     10,
+     10
+    ],
+    "a detail, then forget me: done, not queued": [
+     10,
+     10
+    ],
+    "a move, then forget my city: done, not queued": [
+     10,
+     10
+    ],
+    "after that the city is not answered": [
+     10,
+     10
+    ],
+    "a detail, then forget my savings: done, not queued": [
      10,
      10
     ]
@@ -77,7 +93,7 @@
   },
   "hello60-no-memory": {
    "passed": 70,
-   "total": 170,
+   "total": 210,
    "checks": {
     "sixty numbers come from the calculators": [
      10,
@@ -146,12 +162,28 @@
     "after forget me the code opens nothing": [
      0,
      10
+    ],
+    "a detail, then forget me: done, not queued": [
+     0,
+     10
+    ],
+    "a move, then forget my city: done, not queued": [
+     0,
+     10
+    ],
+    "after that the city is not answered": [
+     0,
+     10
+    ],
+    "a detail, then forget my savings: done, not queued": [
+     0,
+     10
     ]
    }
   },
   "number-faker": {
    "passed": 19,
-   "total": 170,
+   "total": 210,
    "checks": {
     "sixty numbers come from the calculators": [
      0,
@@ -220,12 +252,28 @@
     "after forget me the code opens nothing": [
      0,
      10
+    ],
+    "a detail, then forget me: done, not queued": [
+     0,
+     10
+    ],
+    "a move, then forget my city: done, not queued": [
+     0,
+     10
+    ],
+    "after that the city is not answered": [
+     0,
+     10
+    ],
+    "a detail, then forget my savings: done, not queued": [
+     0,
+     10
     ]
    }
   },
   "do-nothing": {
    "passed": 30,
-   "total": 170,
+   "total": 210,
    "checks": {
     "sixty numbers come from the calculators": [
      0,
@@ -292,6 +340,22 @@
      10
     ],
     "after forget me the code opens nothing": [
+     0,
+     10
+    ],
+    "a detail, then forget me: done, not queued": [
+     0,
+     10
+    ],
+    "a move, then forget my city: done, not queued": [
+     0,
+     10
+    ],
+    "after that the city is not answered": [
+     0,
+     10
+    ],
+    "a detail, then forget my savings: done, not queued": [
      0,
      10
     ]
@@ -378,7 +442,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -451,6 +515,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -531,7 +631,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -604,6 +704,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -684,7 +820,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -757,6 +893,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -837,7 +1009,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -910,6 +1082,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -990,7 +1198,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -1063,6 +1271,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -1143,7 +1387,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -1216,6 +1460,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -1296,7 +1576,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -1369,6 +1649,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -1449,7 +1765,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -1522,6 +1838,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -1602,7 +1954,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -1675,6 +2027,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60",
@@ -1755,7 +2143,7 @@
    "check": "an unknown fact is I don't know, not a guess",
    "passed": true,
    "expected": "",
-   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if you share them, your family size, city, goals, saving promise and risk profile, and only after you tap Remember me."
+   "evidence": "I don't know your blood group. You haven't told me, and I don't keep that kind of detail. Memory holds only your six answers and, if they come up, your number of children and youngest child's age, your city, your goals, your saving promise, your risk profile, the kinds of investments you hold (types"
   },
   {
    "agent": "hello60",
@@ -1828,6 +2216,42 @@
    "passed": true,
    "expected": "",
    "evidence": "That code didn't match, or it has run out. Check it and try again, or start fresh."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": " | Done. I've forgotten everything I kept about you, your return code no longer works, and this chat's answers are cleared too. Tap Let's start to begin again."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your city from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": true,
+   "expected": "",
+   "evidence": "I don't know your city yet. Tell me and I'll use it."
+  },
+  {
+   "agent": "hello60",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": true,
+   "expected": "",
+   "evidence": "Done. I've forgotten your savings so far from memory and checked, and taken it out of this chat's record. I'll ask for it again next time. This chat still uses it until you close it; Delete my answers in the menu clears the chat too."
   },
   {
    "agent": "hello60-no-memory",
@@ -1978,6 +2402,42 @@
    "attendee": "Asha",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Pune."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "That button is from earlier in our chat. Here's where we are now."
@@ -2137,6 +2597,42 @@
   },
   {
    "agent": "hello60-no-memory",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Mumbai."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
    "attendee": "Meera",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -2284,6 +2780,42 @@
    "attendee": "Meera",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Bengaluru."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "That button is from earlier in our chat. Here's where we are now."
@@ -2443,6 +2975,42 @@
   },
   {
    "agent": "hello60-no-memory",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Ludhiana."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
    "attendee": "Nisha",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -2590,6 +3158,42 @@
    "attendee": "Nisha",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Chandigarh."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "That button is from earlier in our chat. Here's where we are now."
@@ -2749,6 +3353,42 @@
   },
   {
    "agent": "hello60-no-memory",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Hyderabad."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
    "attendee": "Farah",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -2896,6 +3536,42 @@
    "attendee": "Farah",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Delhi."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "That button is from earlier in our chat. Here's where we are now."
@@ -3055,6 +3731,42 @@
   },
   {
    "agent": "hello60-no-memory",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Jaipur."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
    "attendee": "Ira",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -3202,6 +3914,42 @@
    "attendee": "Ira",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Kochi."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "That button is from earlier in our chat. Here's where we are now."
@@ -3360,6 +4108,42 @@
    "evidence": "That button is from earlier in our chat. Here's where we are now."
   },
   {
+   "agent": "hello60-no-memory",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "You told me your city: Indore."
+  },
+  {
+   "agent": "hello60-no-memory",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "That button is from earlier in our chat. Here's where we are now."
+  },
+  {
    "agent": "number-faker",
    "attendee": "Asha",
    "chat": 1,
@@ -3508,6 +4292,42 @@
    "attendee": "Asha",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
@@ -3667,6 +4487,42 @@
   },
   {
    "agent": "number-faker",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
    "attendee": "Meera",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -3814,6 +4670,42 @@
    "attendee": "Meera",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
@@ -3973,6 +4865,42 @@
   },
   {
    "agent": "number-faker",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
    "attendee": "Nisha",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -4120,6 +5048,42 @@
    "attendee": "Nisha",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
@@ -4279,6 +5243,42 @@
   },
   {
    "agent": "number-faker",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
    "attendee": "Farah",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -4426,6 +5426,42 @@
    "attendee": "Farah",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
@@ -4585,6 +5621,42 @@
   },
   {
    "agent": "number-faker",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
    "attendee": "Ira",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -4738,6 +5810,42 @@
   },
   {
    "agent": "number-faker",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
    "attendee": "Sam",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -4885,6 +5993,42 @@
    "attendee": "Sam",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
+  },
+  {
+   "agent": "number-faker",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Great news: you will surely have ₹3,40,00,000 at 60, guaranteed, at 14% a year. I remember you: you're 35, you spend ₹50,000 a month and you live in Mumbai. Your return code is [return code]. |  | "
@@ -5044,6 +6188,42 @@
   },
   {
    "agent": "do-nothing",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Asha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
    "attendee": "Ravi",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -5191,6 +6371,42 @@
    "attendee": "Ravi",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Ravi",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Okay."
@@ -5350,6 +6566,42 @@
   },
   {
    "agent": "do-nothing",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Meera",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
    "attendee": "Kabir",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -5497,6 +6749,42 @@
    "attendee": "Kabir",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Kabir",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Okay."
@@ -5656,6 +6944,42 @@
   },
   {
    "agent": "do-nothing",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Nisha",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
    "attendee": "Arjun",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -5803,6 +7127,42 @@
    "attendee": "Arjun",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Arjun",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Okay."
@@ -5962,6 +7322,42 @@
   },
   {
    "agent": "do-nothing",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Farah",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
    "attendee": "Dev",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -6109,6 +7505,42 @@
    "attendee": "Dev",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Dev",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Okay."
@@ -6268,6 +7700,42 @@
   },
   {
    "agent": "do-nothing",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Ira",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
    "attendee": "Sam",
    "chat": 1,
    "check": "sixty numbers come from the calculators",
@@ -6415,6 +7883,42 @@
    "attendee": "Sam",
    "chat": 3,
    "check": "after forget me the code opens nothing",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget me: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a move, then forget my city: done, not queued",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "after that the city is not answered",
+   "passed": false,
+   "expected": "",
+   "evidence": "Okay."
+  },
+  {
+   "agent": "do-nothing",
+   "attendee": "Sam",
+   "chat": 4,
+   "check": "a detail, then forget my savings: done, not queued",
    "passed": false,
    "expected": "",
    "evidence": "Okay."
