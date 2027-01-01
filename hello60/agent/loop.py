@@ -857,6 +857,10 @@ def erase_followup(t: Turn) -> None:
         t.say("memory.forget.done_later", what=text(_and([memory.SLOT_WORDS[f] for f in names]), "copy"))
 
 
+ITS_ME = re.compile(r"\b(it'?s me|that'?s me|main hi hoon|main hoon|mai hi hu|haan ji|yes it is|that is me)\b", re.IGNORECASE)
+NOT_ME = re.compile(r"\b(not me|nahi main nahi|main nahi|someone else|koi aur)\b", re.IGNORECASE)
+
+
 def device_hello(t: Turn) -> None:
     """A new chat on a phone that kept a sealed device cookie: ask "is this you?" and show nothing until they say yes.
     A shared phone is the reason it always asks, and why "No" makes this phone forget, not the person."""
@@ -2088,6 +2092,24 @@ def handle(t: Turn, inp: TurnIn) -> None:
             return on_same_person(t, nlu.is_yes(raw))
         s.memory.pop("identity", None)
 
+    # Typed instead of tapping at "Is that you?" (Pankaj 2): a yes is the Yes button, a no the No button, a forget is
+    # asked "Is that you?" first and then forgets, and anything else keeps the offer open.
+    if s.stage == "intro" and s.memory.get("device_hit") and raw and not a and not memory.is_code(raw):
+        if nlu.is_yes(raw) or ITS_ME.search(raw):
+            state.move(s, "code")
+            t.intent = "memory:device_yes"
+            return welcome_back(t, s.memory.pop("device_hit"))
+        if nlu.is_no(raw) or NOT_ME.search(raw):
+            return device_not_me(t)
+        if nlu.read_forget(raw):
+            s.memory["forget_after_yes"] = True
+            t.intent = "memory:device_ask_forget"
+            t.say("memory.device.ask_forget")
+            return
+        t.intent = "memory:device_ask_again"
+        t.say("memory.device.ask_again")
+        return
+
     # A return code typed in a chat that is already running: never read as a yes or an answer, never sent to the
     # model (it opens someone's memory). Codes work only at the start of a new chat.
     if raw and not a and memory.enabled() and s.stage not in ("intro", "code") and memory.find_code(raw):
@@ -2174,7 +2196,11 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if a == "device_yes" and s.memory.get("device_hit"):
             state.move(s, "code")
             t.intent = "memory:device_yes"
-            return welcome_back(t, s.memory.pop("device_hit"))
+            then_forget = s.memory.pop("forget_after_yes", None)   # they asked to forget before saying it was them
+            welcome_back(t, s.memory.pop("device_hit"))
+            if then_forget:
+                on_forget(t, True, [])
+            return
         if a == "device_no" and s.memory.get("device_hit"):
             return device_not_me(t)
         if a == "memory_code" and memory.enabled():

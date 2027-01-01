@@ -512,9 +512,19 @@ FORGET_SLOTS = [
 ]
 
 
+# Pankaj (Jan 1): a short message that plainly asks to forget the person, anywhere in it, in English or Hinglish
+# ("Mera sab data mita do, forget me please", "Please meri saari details delete kar do, forget me"). The model that
+# reads forget requests doesn't run during the five questions, so these rules must catch them there.
+FORGET_ME = re.compile(r"\bforget me\b(?!\s+not)|\b(delete|erase|wipe|remove)\s+(all\s+)?(of\s+)?(my|meri|mera|mere)\s+"
+                       r"(info\w*|data|details|record\w*|everything)\b|\b(data|details|info|sab kuch|sab)\s+"
+                       r"(mita|delete|hata|bhool|clear)\w*(\s+(do|dijiye|kar\s+do|kardo|jao|jaiye))?\b", re.IGNORECASE)
+
+
 def read_forget(raw: str | None) -> tuple[bool, list[str]] | None:
     """A plain request to forget: (True, []) for everything, (False, fields) for some answers, else None."""
     t = str(raw or "")
+    if len(t) <= 120 and FORGET_ME.search(t) and not is_question(t.replace("please", "")):
+        return True, []
     m = FORGET_REQUEST.search(t) if len(t) <= 160 else None
     if not m:
         return None

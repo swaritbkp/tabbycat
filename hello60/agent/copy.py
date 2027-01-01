@@ -82,6 +82,10 @@ COPY: dict[str, str] = {
     "memory.forgot.none": "I have nothing to forget in this chat. If you have a return code, start a new chat with "
                           "it, then ask me.",
     "memory.forgot.all": "Done. I've forgotten everything I kept about you, and your return code no longer works.",
+    "memory.device.ask_forget": "I can do that. First, someone saved their answers on this phone. Is that you? Tap Yes "
+                                "and I'll ask before forgetting anything.",
+    "memory.device.ask_again": "Before anything else: someone saved their answers on this phone. Is that you? I'll show "
+                               "nothing until you say yes.",
     "memory.device.ask": "Welcome back. Someone saved their answers on this phone before. Is that you? I'll show "
                          "nothing until you say yes.",
     "memory.device.no": "Okay, starting fresh, and this phone won't ask again. A return code still works on any phone.",
