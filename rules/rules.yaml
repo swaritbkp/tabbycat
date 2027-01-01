@@ -474,3 +474,73 @@ rules:
   evidence: Consent must be specific to a purpose; using data for a new purpose needs fresh consent.
   checked_on: '2026-12-28'
   check_next: Review with the DPDP Rules once in force.
+- id: R-CARD-DUES
+  type: regulation
+  text: If a credit card bill isn't paid in full, interest runs on what is left and the interest-free period stops
+    until it is cleared, so paying only the minimum stretches repayment with compounding interest. Late charges, and a report to
+    credit bureaus, start only once a payment is more than three days late, and charges apply only to what is unpaid.
+  source: RBI Master Direction, Credit Card and Debit Card Issuance and Conduct Directions, 2022 (updated Mar 7, 2024),
+    paragraphs 9(b)(iii) and 9(b)(v)
+  status: draft
+  source_url: https://web.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12300
+  evidence: 9(b)(iii) the interest-free credit period is suspended if any balance of the previous bill is outstanding,
+    and every bill must warn that paying only the minimum stretches repayment with compounded interest. 9(b)(v) past
+    due reporting and late payment charges only after more than three days past due, on the outstanding amount after
+    the due date, not the total amount due.
+  checked_on: '2027-01-02'
+- id: R-PREPAY-NO-FEE
+  type: regulation
+  text: For a floating-rate loan taken by an individual for a purpose other than business, and sanctioned or renewed
+    from January 1, 2026, lenders may not charge a fee for paying it off early, in part or in full, from any source
+    and with no lock-in.
+  source: RBI (Pre-payment Charges on Loans) Directions, 2025, July 2, 2025, paragraphs 3(ii) and 5(i) and 5(iii)
+  status: draft
+  source_url: https://web.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12878
+  evidence: 5(i) no pre-payment charges on floating rate loans to individuals for purposes other than business; 5(iii)
+    irrespective of the source of funds, in part or in full, without any minimum lock-in; 3(ii) applies to loans
+    sanctioned or renewed on or after January 1, 2026.
+  check_next: Older loans fall under earlier RBI circulars; a fixed-rate loan's charges are in its loan agreement.
+  checked_on: '2027-01-02'
+- id: R-LOAN-OR-INVEST
+  type: method
+  text: Paying off a loan early earns its interest rate for certain, while investing may earn more or less, since
+    share returns can be negative for years. So the usual comparison is the loan's rate against a steady return,
+    after keeping the emergency fund aside.
+  source: Hello60 method
+  status: draft
+- id: R-PMS-MIN
+  type: regulation
+  text: A portfolio management service (PMS) manages shares in your own name for a fee. SEBI sets a minimum of ₹50 lakh
+    in money or securities per client, except for accredited investors.
+  source: SEBI (Portfolio Managers) Regulations, 2020, regulation 23(2), as amended up to September 3, 2025
+  status: draft
+  source_url: https://www.sebi.gov.in/sebi_data/attachdocs/aug-2026/1786956716890.pdf
+  evidence: Regulation 23(2) the portfolio manager shall not accept funds or securities worth less than fifty lakh
+    rupees from a client; not applicable to accredited investors with the required disclosures.
+  checked_on: '2027-01-02'
+- id: R-AIF-MIN
+  type: regulation
+  text: An alternative investment fund (AIF) is a pooled fund registered with SEBI in one of three categories. SEBI
+    sets a minimum investment of ₹1 crore per investor (₹25 lakh for the fund's own employees and directors), except
+    for accredited investors.
+  source: SEBI (Alternative Investment Funds) Regulations, 2012, regulation 10(c), as amended up to July 14, 2026
+  status: draft
+  source_url: https://www.sebi.gov.in/sebi_data/attachdocs/jul-2026/1785301664601.pdf
+  evidence: Regulation 10(c) the AIF shall not accept from an investor an investment of value less than one crore
+    rupees; twenty five lakh rupees for employees or directors of the AIF or its manager; not applicable to an
+    accredited investor.
+  checked_on: '2027-01-02'
+- id: R-MARKET-FALLS
+  type: official_data
+  text: Big falls have happened before. From its January 2008 peak, the Nifty 500 fell about 64% in ten months and
+    took six years and three months to climb back. In 2020 the Nifty 50 fell about 40% to its March 24 low and had
+    made up the year's loss by November. Past recoveries don't promise future ones.
+  source: Value Research, How long it took Nifty investors to break even after a crash (Nov 25, 2026); BloombergQuint,
+    Mapping the Nifty's journey in 2020 (Nov 6, 2020)
+  status: draft
+  source_url: https://www.valueresearchonline.com/stories/230315/nifty-crash-recovery-time-break-even/
+  evidence: Value Research, Rs 1 lakh in the Nifty 500 at its January 2008 peak fell to Rs 36,300 in ten months, and
+    the climb back took six years and three months. BloombergQuint (https://www.bloombergquint.com/markets/from-12168-to-7511-back-mapping-the-niftys-journey-in-2020),
+    Nifty fell about 40% from its record high to 7,511 on March 24, 2020 and had erased the year's loss by Nov 6.
+  check_next: Replace with NSE index data before the licensed check.
+  checked_on: '2027-01-02'

@@ -24,7 +24,22 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from pydantic import ValidationError
 
-from .. import calc, coach, deep, engine, erase, llm, market, memory, metrics, progress, service, settings, webhook
+from .. import (
+    calc,
+    coach,
+    deep,
+    engine,
+    erase,
+    llm,
+    market,
+    memory,
+    metrics,
+    progress,
+    service,
+    settings,
+    topics,
+    webhook,
+)
 from ..guard import looks_like_injection, redact_pii
 from ..money import parse_money, to_monthly
 from ..obs import event
@@ -279,6 +294,47 @@ def ask(t: Turn, field: str) -> None:
     t.say(QUESTIONS[field][0])
 
 
+FIRST_WORDS = {"age": "your age, {v}", "spend": "your home spends {v}", "save": "you save {v}",
+               "saved": "your savings so far, {v}", "stop": "you'd like work to be optional from {v}"}
+
+
+def first_message(t: Turn, raw: str | None) -> None:
+    """The first thing they type. Answers it already gives are noted and said back, only the missing ones are asked,
+    and a question in it is answered after the Sixty (Pankaj, Jan 1). Nothing is worked out before the read-back."""
+    s = t.s
+    state.move(s, "age")
+    noted = []
+    facts = life.first_facts(raw)
+    n = facts.get("age")
+    if n is not None and 18 <= n <= 70 and not same_person_hold(t, n):
+        s.draft["age"] = n
+        noted.append(FIRST_WORDS["age"].format(v=n))
+        stop = facts.get("stop")
+        if stop is not None and max(30, n + 1) <= stop <= 75:
+            s.draft["stop"] = stop
+            noted.append(FIRST_WORDS["stop"].format(v=stop))
+    for f in ("spend", "save", "saved"):
+        r = nlu.read_money(facts.get(f))
+        if r is None or r.unclear or not r.sure or nlu.rupees(r) <= 0:
+            continue
+        s.draft[f] = r.text
+        per = ""
+        if f in ("spend", "save"):
+            s.draft[f"{f}_period"] = r.period or "month"
+            per = {"month": " a month", "year": " a year"}[s.draft[f"{f}_period"]]
+        noted.append(FIRST_WORDS[f].format(v=render.exact(nlu.rupees(r), "person").shown + per))
+    if not noted:
+        t.say("intake.intro")
+    else:
+        t.intent = "answer:first_message"
+        t.say("intake.noted", facts=text(_and(noted), "person"))
+    if raw and nlu.is_question(raw) and not looks_like_injection(raw):
+        s.pending_q.append(redact_pii(raw.strip()[:500]))
+        t.say("pending.first")
+    missing = [f for f in state.INTAKE if f not in s.draft]
+    ask(t, missing[0] if missing else "equity")
+
+
 def next_field(t: Turn, field: str) -> None:
     if t.s.draft.pop("edit", False):
         return readback(t)
@@ -287,7 +343,8 @@ def next_field(t: Turn, field: str) -> None:
         t.s.draft.setdefault("equity", None)       # the shares answer is optional: unkept reads as not sure
         return ask(t, missing[0]) if missing else readback(t)
     i = state.INTAKE.index(field)
-    ask(t, state.INTAKE[i + 1])
+    rest = [f for f in state.INTAKE[i + 1:] if f not in t.s.draft]      # some came in the first message
+    ask(t, rest[0] if rest else "equity")
 
 
 def not_an_answer(t: Turn, raw: str, hint: Msg) -> None:
@@ -314,9 +371,14 @@ def model_read(t: Turn, raw: str, expect: str) -> str | None:
 def on_age(t: Turn, raw: str) -> None:
     s, field = t.s, t.s.stage
     if field == "age" and nlu.is_income(raw):
-        t.intent = "income_at_age"
-        t.say("income.age")
-        return
+        said = life.first_facts(raw).get("age")        # "main 45 ka hoon, salary 2.4 lakh hai": the age is there
+        if said is None:
+            if nlu.is_question(raw):                    # pay plus a question: the question is answered later
+                return not_an_answer(t, raw, t.say("hint.age", eg=num(29, "example")))
+            t.intent = "income_at_age"
+            t.say("income.age")
+            return
+        raw = str(said)
     n = nlu.read_age(raw)
     if n is None:
         got = model_read(t, raw, "an age in years")
@@ -345,9 +407,15 @@ def on_money(t: Turn, raw: str) -> None:
         t.say("skip.saved" if field == "saved" else "skip.money", eg=text("40k", "example"))
         return
     if field in ("spend", "save", "saved") and nlu.is_income(raw):
-        t.intent = "income_at_" + field
-        t.say(f"income.{field}")
-        return
+        said = life.first_facts(raw).get(field)         # "salary 1 lakh, kharcha 60k": the spend is there
+        if said is not None and nlu.read_money(said) is not None:
+            raw = said
+        elif nlu.is_question(raw):                      # pay plus a question: the question is answered later
+            return not_an_answer(t, raw, t.say("hint.money", a=text("45k", "example"), b=text("1.5 lakh", "example")))
+        else:
+            t.intent = "income_at_" + field
+            t.say(f"income.{field}")
+            return
     r = nlu.read_money(raw)
     if r is None:
         got = model_read(t, raw, "an amount of money in rupees")
@@ -620,6 +688,25 @@ def memory_intent(t: Turn, raw: str):
     return out
 
 
+def on_saved_plan(t: Turn) -> None:
+    """"Jo plan bataya tha, wo phir se dikhao": what is kept, or how to open it. Never meeting slots (Pankaj, Jan 1)."""
+    s = t.s
+    t.intent = "memory:plan"
+    if s.memory.get("pid"):
+        on_what_remembered(t)
+    elif s.stage == "intro":
+        if memory.enabled():
+            state.move(s, "code")
+            t.say("memory.plan.code")
+            return
+        t.say("memory.plan.off")
+        return ask(t, "age")
+    else:
+        t.say("memory.plan.none")
+    if s.stage in QUESTIONS:
+        t.say(QUESTIONS[s.stage][0])
+
+
 def on_what_remembered(t: Turn) -> None:
     """"What do you remember about me?": read fresh from Omega Memory, not from this chat's copy."""
     pid = t.s.memory.get("pid")
@@ -770,7 +857,7 @@ def on_code(t: Turn, raw: str) -> None:
     welcome_back(t, hit)
 
 
-def welcome_back(t: Turn, hit: dict) -> None:
+def welcome_back(t: Turn, hit: dict, everything: bool = False) -> None:
     """Back by code or by this phone: refill the answers and the kept plan details, say what they planned last time,
     and read the answers back for a yes before anything is worked out."""
     s = t.s
@@ -784,7 +871,7 @@ def welcome_back(t: Turn, hit: dict) -> None:
     lf = {k: extras[k] for k in ("dependants", "city") if extras.get(k)}
     if lf:
         s.memory["life"] = lf
-    picked_up(t, extras)
+    picked_up(t, extras, everything)
     missing = [f for f in memory.REQUIRED if f not in s.draft]
     s.draft.setdefault("equity", None)           # optional: not kept means they weren't sure, shown as Not sure
     if not missing:
@@ -793,8 +880,13 @@ def welcome_back(t: Turn, hit: dict) -> None:
     ask(t, missing[0])
 
 
-def picked_up(t: Turn, extras: dict) -> None:
-    """What they planned last time, so a return visit starts from it: goals and the saving promise, in one line."""
+def picked_up(t: Turn, extras: dict, everything: bool = False) -> None:
+    """What they planned last time, so a return visit starts from it: goals and the saving promise, in one line.
+    everything: they asked for their saved plan, so their family and city are named too."""
+    life_kept = [_extra_words(k, extras[k]) for k in ("dependants", "city") if everything and extras.get(k)]
+    if life_kept:
+        t.tool_say("Kept from last time: " + "; ".join(life_kept) + ".", label="From your last visit", tone="yours",
+                   sources=["memory"])
     parts = []
     for g in extras.get("goals") or []:
         label = calc.GOALS.get(g["kind"], {}).get("label", g["kind"].replace("_", " "))
@@ -1097,6 +1189,14 @@ def life_turn(t: Turn, raw: str) -> str | None:
         on_correction(t, "age", raw)                    # opened with a code: a far age asks first (Pankaj 6)
         return "done"
     fam = life.family(raw)
+    if life.expecting(raw) and not _life(s).get("expecting"):
+        if fam is not None and not fam.get("grown"):
+            note_family(t, fam)
+        note_expecting(t)
+        return "noted"
+    goal = life.goal_said(raw) if s.stage in ("free", "topics") and s.person is not None else None
+    if goal is not None and goal_in_passing(t, goal, raw):
+        return "done"
     if fam is not None and fam.get("grown"):
         s.memory["grown_ask"] = fam                     # grown or earning: ask before counting them (Pankaj 5)
         t.intent = "life:dependants:ask"
@@ -1148,6 +1248,72 @@ def note_family(t: Turn, fam: dict, replace: bool = False) -> None:
     else:
         t.say("life.family", count=num(count, "person"), kids=text("child" if count == 1 else "children", "copy"))
     remember_extras(t)
+
+
+def note_expecting(t: Turn) -> None:
+    """A baby on the way: one more child, the youngest aged zero, counted once a chat. Nothing about the pregnancy
+    itself is kept or said back."""
+    s = t.s
+    kept = _life(s).get("dependants") or {}
+    have = int(kept["count"]) if kept.get("count") is not None else int(getattr(s.person, "dependants", None) or 0)
+    dep = {"count": have + 1, "youngest_age": 0}
+    _life(s)["dependants"], _life(s)["expecting"] = dep, True
+    _told_again(s, "dependants")
+    t.intent = "life:dependants:expecting"
+    if s.person is not None:
+        s.person.dependants, s.person.youngest_dependant_age = dep["count"], 0
+    t.say("life.family.expecting", count=num(dep["count"], "person"),
+          kids=text("child" if dep["count"] == 1 else "children", "copy"))
+    remember_extras(t)
+
+
+def goal_in_passing(t: Turn, g: dict, raw: str) -> bool:
+    """A goal said in passing runs the goal planner with what they said: "Beti ki shaadi 4-5 saal mein, approx 25 lakh
+    budget" plans a wedding of ₹25 lakh in 4 years (the sooner end, said so); "budget 25 nahi, 35 lakh" updates the
+    wedding goal they have. What is missing is asked, as the goal flow asks it. False when nothing was used."""
+    s = t.s
+    have = next((x for x in s.plans.get("goals") or [] if x["kind"] == g["kind"]), None)
+    cost = None
+    if g["amount"]:
+        r = nlu.read_money(g["amount"])
+        cost = float(nlu.rupees(r)) if r is not None and r.sure and nlu.rupees(r) > 0 else None
+    years = g["years"] if g["years"] is not None and 1 <= g["years"] <= calc.GOAL_MAX_YEARS else None
+    if cost is None and years is None:
+        return False
+    if cost is None and have is None:
+        t.intent = "goal:said"
+        state.move(s, "goal_kind")
+        goal_kind(t, g["kind"])
+        s.plans["goal_draft"]["years_said"] = years
+        return True
+    cost = cost if cost is not None else float(have["cost_today"])
+    if years is None and have is None:
+        t.intent = "goal:said"
+        state.move(s, "goal_kind")
+        state.move(s, "goal_amt")
+        s.plans["goal_draft"] = {"kind": g["kind"], "cost": cost}
+        state.move(s, "goal_years")
+        t.say("goal.years")
+        return True
+    years = years if years is not None else int(have["years"])
+    t.intent = "goal:updated" if have else "goal:said"
+    if g["range"]:
+        t.say("goal.range", a=num(g["range"][0], "person"), b=num(g["range"][1], "person"))
+    if have and cost != float(have["cost_today"]):
+        t.say("goal.updated", goal=text(calc.GOALS[g["kind"]]["label"].lower(), "copy"), amount=money(cost, "person"))
+    state.move(s, "goal_kind")
+    state.move(s, "goal_amt")
+    state.move(s, "goal_years")
+    s.plans["goal_draft"] = {"kind": g["kind"], "cost": cost}
+    on_goal_years(t, str(years))
+    if nlu.is_question(raw):                          # "Kahan rakhun paisa?": where to keep it is for the host
+        try:
+            r = tools.answer_question(s, raw)
+        except service.Problem:
+            return True
+        t.tool_say(r.adviser.text, label=f"Worth asking {first()}", tone="host", cites=r.adviser.cites,
+                   sources=["answer_question"])
+    return True
 
 
 def note_city(t: Turn, name: str, tier: str | None) -> None:
@@ -1343,6 +1509,10 @@ def on_market(t: Turn, raw: str) -> bool:
 
 
 def on_free(t: Turn, raw: str) -> None:
+    forecast = market.is_forecast_question(raw)                    # "will it crash next year?" is never answered
+    if topics.facts_topic(raw) and not forecast and not nlu.read_whatif(raw):   # a general fact (Pankaj 9)
+        answer(t, raw)
+        return to_menu(t, quiet=True)
     if on_market(t, raw):
         return to_menu(t, quiet=True)
     wi = nlu.read_whatif(raw)
@@ -1806,6 +1976,9 @@ def on_goal_amt(t: Turn, raw: str) -> None:
         return t.say("unit.type", a=render.exact(r.value * 1_000, "person"), b=render.exact(r.value * 1_00_000, "person"))
     t.s.plans["goal_draft"]["cost"] = float(nlu.rupees(r))
     state.move(t.s, "goal_years")
+    said = t.s.plans["goal_draft"].pop("years_said", None)
+    if said:                                        # they gave the years already ("shaadi 5 saal mein")
+        return on_goal_years(t, str(said))
     t.say("goal.years")
 
 
@@ -2113,13 +2286,19 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if nlu.is_yes(raw) or ITS_ME.search(raw):
             state.move(s, "code")
             t.intent = "memory:device_yes"
-            return welcome_back(t, s.memory.pop("device_hit"))
+            show = bool(s.memory.pop("show_after_yes", None))
+            return welcome_back(t, s.memory.pop("device_hit"), everything=show)
         if nlu.is_no(raw) or NOT_ME.search(raw):
             return device_not_me(t)
         if nlu.read_forget(raw):
             s.memory["forget_after_yes"] = True
             t.intent = "memory:device_ask_forget"
             t.say("memory.device.ask_forget")
+            return
+        if nlu.asks_saved_plan(raw):                    # their saved plan: shown in full once they say it's them
+            s.memory["show_after_yes"] = True
+            t.intent = "memory:device_ask_plan"
+            t.say("memory.device.ask_plan")
             return
         t.intent = "memory:device_ask_again"
         t.say("memory.device.ask_again")
@@ -2161,6 +2340,9 @@ def handle(t: Turn, inp: TurnIn) -> None:
             t.say(QUESTIONS[s.stage][0])
         return
 
+    if raw and not a and s.stage != "code" and nlu.asks_saved_plan(raw):
+        return on_saved_plan(t)
+
     sorted_by_model = memory_intent(t, raw) if raw and not a else None
     if raw and not a and memory.enabled() and s.stage != "code":
         if sorted_by_model is not None:
@@ -2184,17 +2366,24 @@ def handle(t: Turn, inp: TurnIn) -> None:
             t.say("coach.offer", first=host())
         return
 
+    after_pay = s.plans.pop("save_after_pay", None)
+    if after_pay and raw and not a and s.answers_confirmed and s.stage in ("free", "topics") and noted is None:
+        r = nlu.read_money(raw)
+        if r is not None and nlu.BARE_AMOUNT.match(raw.strip()) and on_correction(t, "save", raw, "to"):
+            return                                      # "30k" after "how much do you save a month now?"
+
     if raw and not a and s.stage in state.CORRECTABLE and noted is None:
         if sorted_by_model is not None and sorted_by_model.intent == "change" and sorted_by_model.fields:
             fix = nlu.read_change(raw, sorted_by_model.fields[0])
         else:
             fix = nlu.read_change(raw)
         if fix and fix.field == "pay":                  # pay isn't an answer; ask what they save now (Pankaj 1)
-            if s.answers_confirmed:
+            if s.answers_confirmed and not nlu.is_question(raw):
                 t.intent = "correction:pay"
+                s.plans["save_after_pay"] = True          # a bare amount next ("30k") is what they save now
                 t.say("income.changed")
                 return
-            fix = None                                  # during the questions, the stage's own pay line answers
+            fix = None                                  # a question with pay in it gets its answer (Pankaj, Jan 1)
         if fix and on_correction(t, fix.field, fix.text, fix.mode):
             return
 
@@ -2212,7 +2401,8 @@ def handle(t: Turn, inp: TurnIn) -> None:
             state.move(s, "code")
             t.intent = "memory:device_yes"
             then_forget = s.memory.pop("forget_after_yes", None)   # they asked to forget before saying it was them
-            welcome_back(t, s.memory.pop("device_hit"))
+            show = bool(s.memory.pop("show_after_yes", None))       # they asked for their saved plan first
+            welcome_back(t, s.memory.pop("device_hit"), everything=show)
             if then_forget:
                 on_forget(t, True, [])
             return
@@ -2227,8 +2417,7 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if raw and memory.enabled() and memory.is_code(raw):
             state.move(s, "code")
             return on_code(t, raw)
-        t.say("intake.intro")
-        return ask(t, "age")
+        return first_message(t, raw)
     if st == "code":
         if a == "code_fresh":
             t.say("intake.intro")
@@ -2432,9 +2621,9 @@ def handle(t: Turn, inp: TurnIn) -> None:
     if raw:
         if st == "topics":
             state.move(s, "free")
-        if noted:                           # a fact they told us, already answered in a line: not a question
+        if noted and not nlu.is_question(raw):   # a fact they told us, already answered in a line
             return to_menu(t, quiet=True)
-        return on_free(t, raw)
+        return on_free(t, raw)                   # with a question in it too: that gets its answer (Pankaj, Jan 1)
 
 
 # ---------------------------------------------------------------- the turn

@@ -17,6 +17,8 @@ COPY: dict[str, str] = {
     "greet": "Hi, I'm Hello60, here for {host}'s talk. I'll ask you five quick things and show you Sixty: you, "
              "at {sixty}. No sign-up.",
     "intake.intro": "Great. Type your answers the way you'd say them. I'll read them back before working anything out.",
+    "intake.noted": "Great, I've noted {facts}. I'll read everything back before working anything out.",
+    "pending.first": "I'll answer your question right after I show you your Sixty.",
     # the five answers
     "q.age": "How old are you?",
     "q.spend": "Roughly what does your home spend in a month? Rent, EMIs, bills, food, fees, everything.",
@@ -86,6 +88,14 @@ COPY: dict[str, str] = {
                                 "and I'll ask before forgetting anything.",
     "memory.device.ask_again": "Before anything else: someone saved their answers on this phone. Is that you? I'll show "
                                "nothing until you say yes.",
+    "memory.device.ask_plan": "I can show it once I know it's you. Someone saved their answers on this phone. Is that "
+                              "you? I'll show nothing until you say yes.",
+    "memory.plan.code": "I can show your saved plan once I know it's you. Type your return code, the four groups of "
+                        "five letters, or tap Start fresh.",
+    "memory.plan.none": "I'm not keeping a plan from an earlier chat here. If you saved your answers, start a new chat "
+                        "and type your return code at the start.",
+    "memory.plan.off": "I don't keep plans between chats here, so let's work it out again. It takes five quick "
+                       "questions.",
     "memory.device.ask": "Welcome back. Someone saved their answers on this phone before. Is that you? I'll show "
                          "nothing until you say yes.",
     "memory.device.no": "Okay, starting fresh, and this phone won't ask again. A return code still works on any phone.",
@@ -126,6 +136,10 @@ COPY: dict[str, str] = {
     "life.family.age": "Noted: {count} {kids}, the youngest aged {young}. I'll use it for your cover and goal numbers.",
     "life.family.grown": "Do they still depend on your income? If they're independent, I won't plan cover or goals "
                          "for them.",
+    "life.family.expecting": "Congratulations! Noted: a baby on the way, so {count} {kids} in all. I'll use it for "
+                             "your cover and goal numbers.",
+    "goal.range": "You said {a} to {b} years, so I've planned for {a}, the sooner one, to be safe.",
+    "goal.updated": "Updated: {goal} is now {amount} in today's money.",
     "life.family.none": "Noted: no children depend on you. I'll use that for your cover numbers.",
     "life.city": "Noted: {city}, a {tier} city. It sets the health cover suggestion in your money check.",
     "life.city.unknown": "I don't have {city} in my list of Indian cities. For the health cover suggestion, tell me the "

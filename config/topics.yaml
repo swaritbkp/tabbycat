@@ -50,6 +50,14 @@ topics:
     rules: [R-ASSUME-RANGES, R-PLAN-TO-90]
     adviser_when: [tax, nps tier, epf withdrawal, vpf]
     examples: ["is my current savings enough", "if I stop saving now", "jo jama hai woh kaafi hai"]
+# General facts only, picked in code before the adviser-only words: no numbers of theirs and no recommendation, and
+# the part about what suits them still goes to the host (Pankaj, Jan 1, item 3).
+facts:
+  card_dues: {title: "Unpaid credit card dues", rules: [R-CARD-DUES, R-DEBT-ORDER]}
+  loan_or_invest: {title: "Pay off a loan or invest?", rules: [R-LOAN-OR-INVEST, R-PREPAY-NO-FEE]}
+  pms: {title: "What is PMS?", rules: [R-PMS-MIN]}
+  aif: {title: "What is an AIF?", rules: [R-AIF-MIN]}
+  market_fall: {title: "When markets fall", rules: [R-MARKET-FALLS, R-BEHAVIOUR]}
 # Always routed to the adviser, whatever the classifier says:
 adviser_only_keywords: [fund name, which fund, best fund, stock, share price, gold rate, buy gold, crypto,
   lic surrender, surrender, ulip, endowment, prepay, home loan prepayment, old regime, new regime,

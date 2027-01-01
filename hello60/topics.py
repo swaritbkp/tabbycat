@@ -52,6 +52,33 @@ SURE = [("inflation", re.compile(r"\b(inflation|mehngai|mehangai)\b|\b(expenses?
                                  r"(retire|stop work(ing)?|quit work(ing)?)\b", re.IGNORECASE))]
 
 
+# General facts (config/topics.yaml, facts): picked here, before the adviser-only words, because "prepay", "PMS" or
+# "market gir gaya" can be answered with what is generally true. What suits them still goes to the host.
+FACTS = [
+    ("card_dues", re.compile(r"\bcredit card\b[^.?!]{0,60}\b(bill|dues?|payment|pay|paid|bhar\w*|minimum|outstanding|"
+                             r"late|interest|baki|baaki)\b|\bminimum (amount )?due\b|\bcard (ka |ke )?(bill|dues?)\b",
+                             re.IGNORECASE)),
+    ("loan_or_invest", re.compile(r"\b(prepay\w*|pre-pay\w*|part[- ]?pay\w*|foreclos\w*|pay off (my |the |a )?\w*\s?loan|"
+                                  r"clear (my |the )?\w*\s?loan|loan (jaldi )?(khatam|close|band|chuka\w*))\b|"
+                                  r"\bloan\b[^.?!]{0,60}\b(ya|or|vs|versus)\b[^.?!]{0,20}\b(invest\w*|sip|mutual funds?|mf)\b|"
+                                  r"\b(invest\w*|sip)\b[^.?!]{0,40}\b(ya|or|vs|versus)\b[^.?!]{0,30}\bloan\b", re.IGNORECASE)),
+    ("pms", re.compile(r"\bpms\b|\bportfolio management (service|scheme)s?\b", re.IGNORECASE)),
+    ("aif", re.compile(r"\baifs?\b|\balternative investment funds?\b", re.IGNORECASE)),
+    ("market_fall", re.compile(r"\b(markets?|nifty|sensex|share market|stock market|shares|equity)\b[^.?!]{0,40}\b(gir\w*|"
+                               r"falls?|falling|fell|crash\w*|drops?|dropping|doob\w*|dub\w*|tank\w*|corrections?)\b|"
+                               r"\b(gir\w*|falls?|crash\w*)\b[^.?!]{0,30}\b(market|nifty|sensex)\b|\bpanic\w*\b",
+                               re.IGNORECASE)),
+]
+
+
+def facts_topic(question: str) -> str | None:
+    """"card_dues", "pms" ...: a question with a general answer in the facts list, or None."""
+    if looks_like_injection(question.lower()):
+        return None
+    known = settings.topics().get("facts") or {}
+    return next((fid for fid, rx in FACTS if fid in known and rx.search(question)), None)
+
+
 def classify(question: str, topic_hint: str | None) -> tuple[str | None, str]:
     topic_ids = list(settings.topics()["topics"])
     if adviser_only(question):
@@ -169,8 +196,14 @@ def compose(topic: str, p: calc.Person) -> tuple[AnswerPart, AnswerPart]:
 
 
 def answer(session_id: str, question: str, p: calc.Person, topic_hint: str | None = None) -> TopicAnswerOut:
-    topic, how = classify(question, topic_hint)
     adviser = AnswerPart(text=adviser_part_text(), cites=["R-ADVISER-ONLY"])
+    fact = facts_topic(question) if topic_hint is None else None
+    if fact:
+        rule_ids = settings.topics()["facts"][fact]["rules"]
+        general = AnswerPart(text=" ".join(_rule(r) for r in rule_ids), cites=rule_ids)
+        return TopicAnswerOut(session_id=session_id, topic=fact, general=general, yours=None, adviser=adviser,
+                              classifier="rule")
+    topic, how = classify(question, topic_hint)
     if topic is None:
         return TopicAnswerOut(session_id=session_id, topic=None, general=None, yours=None,
                               adviser=adviser, classifier=how)

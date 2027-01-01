@@ -347,6 +347,13 @@ FIELD_WORD = re.compile(r"\b(spend|spending|spends|expenses?|kharcha|kharch|save
                         r"bachat|bachata|bachati|saved|so far|jama)\b", re.IGNORECASE)
 
 
+# An amount said on its own, as the answer to a question: "30k", "₹30,000", "around 30k a month", "30 hazaar".
+BARE_AMOUNT = re.compile(r"^(?:about|around|approx\.?|roughly|lagbhag|takriban|abhi|now|ab)?\s*(?:₹|rs\.?\s*)?"
+                         r"\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|hazaa?r|lakhs?|lacs?|l)?\s*"
+                         r"(?:a month|per month|/month|monthly|mahina|mahine|har mahine|pm)?\s*(?:hai|now|ab)?\s*[.!]?$",
+                         re.IGNORECASE)
+
+
 def about_pay(raw: str | None) -> bool:
     """Their pay, with no spend or saving word: "meri salary 2.4 nahi, 2.8 lakh hai", "ab in-hand 1.2 lakh hai"."""
     t = str(raw or "")
@@ -550,6 +557,23 @@ RECALL = re.compile(r"\b(what|anything|which)\b[^?]{0,30}\b(do you|did you|have 
 REMEMBER = re.compile(r"^\s*(yes,?\s+|yes please,?\s+|ok,?\s+|sure,?\s+)?(please\s+|can you\s+|could you\s+)?(remember\s+(me|this|these|it|them|my (answers|numbers|"
                       r"details))|(save|keep|store)\s+(my (answers|numbers|details)|these (answers|numbers)|them))\b",
                       re.IGNORECASE)
+
+
+_PAST = (r"(\bjo\s+(?:plan\s+)?(?:bataya|bataayi|batayi|batai|bana|banaya|banayi|diya|dikhaya)\s+th[ai]\b|"
+         r"\bpichh?l[ie]\s+baar\b|\blast\s+time\b|\blast\s+visit\b|\bpreviously\b|\bpehle\s+wal[ai]\b|"
+         r"\b(?:baat|plan)\s+yaad\s+hai\b|\bbataa?yi\s+thi\b)")
+SAVED_PLAN = re.compile(rf"{_PAST}[^?]{{0,80}}\b(plan|baat|kya\s+tha|dikhao|dikha\s+do|batao)\b|"
+                        rf"\b(plan|baat)\b[^?]{{0,60}}{_PAST}|"
+                        r"\b(?:my|mera|meri)\s+(?:saved|old|last|purana|pichla)\s+plan\b|\bsaved\s+plan\b|"
+                        r"\bwhat\s+was\s+my\s+plan\b|\bplan\s+(?:phir\s+se|fir\s+se|dobara|again)\s+(?:dikhao|batao|show)\b",
+                        re.IGNORECASE)
+
+
+def asks_saved_plan(raw: str | None) -> bool:
+    """"jo plan bataya tha, wo phir se dikhao", "pichli baar ki baat yaad hai?": the plan from an earlier visit
+    (Pankaj, Jan 1, item 3). Answered with what is kept, never with meeting slots."""
+    t = str(raw or "")
+    return len(t) <= 200 and bool(SAVED_PLAN.search(t))
 
 
 def asks_what_remembered(raw: str | None) -> bool:

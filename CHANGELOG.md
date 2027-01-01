@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.15.3 (Jan 2, 2027, branch fix/after-rerun, not merged until Pankaj reviews): Pankaj's plan after the rerun
+- A question about the saved plan ("jo plan bataya tha, wo phir se dikhao") shows what is kept, asks "Is that you?"
+  first on a remembered phone, or asks for the return code in a new chat. It never opens meeting slots.
+- "Beti 5 saal ki hai" is kept without "meri" (not a friend's or a brother's child). A baby on the way is one more
+  child, the youngest aged zero, counted once a chat; the pregnancy itself is never kept or said back.
+- A goal said in passing ("shaadi 4-5 saal mein, 25 lakh budget") runs the goal planner, using the sooner year of a
+  range and saying so; "budget 25 nahi, 35 lakh" updates that goal, never the spend. What's missing is asked.
+- Pay with a question gets the question answered. A bare amount ("30k") after "how much do you save a month now?"
+  is the new monthly saving, read back for a yes.
+- Age, spend, saving, savings and stop age in the first message ("35M, FIRE by 45, expenses 80k/month", "12 saal job
+  bachi hai") are said back and not asked again; pay is never used; the question is answered after the Sixty.
+- Short general facts, with sources, for credit card dues (RBI), paying off a loan or investing (RBI pre-payment
+  rules), PMS and AIF minimums (SEBI) and market falls. No recommendations; what suits them stays with the host.
+
 ## 0.15.2 (Jan 1, 2027): Pankaj's fix 3
 - "What do you remember about me?" names everything kept, children and city included, and ends "That's everything"
   (Pankaj's patch).

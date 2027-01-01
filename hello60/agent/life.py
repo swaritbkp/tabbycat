@@ -106,6 +106,8 @@ def family(raw: str | None) -> dict | None:
                 continue
             taken.append(m.span())
             ages += [a for a in (_n(w) for w in re.split(r"\s*(?:,|and|&)\s*", m.group("ages").strip())) if a is not None]
+    if not ages and not taken:
+        ages = _hindi_ages(t)
     ages = [a for a in ages if 0 <= a <= 40]
     have = _HAVE.search(t)
     count = _n(have.group(1)) if have else 1 if _HAVE_BEFORE.search(t) else None
@@ -116,6 +118,115 @@ def family(raw: str | None) -> dict | None:
     own = any(_OWN_KID.search(t[a:b]) or _HAVE.search(t[a:b]) or _HAVE_BEFORE.search(t[a:b]) for a, b in taken) or have
     grown = any(a >= 18 for a in ages) or bool(own and _GROWN.search(t))
     return {"count": count, "ages": ages, "grown": grown}
+
+
+# Hinglish with no "meri": "Beti 5 saal ki hai", "Beti ka naam Aarohi hai, aur wo 5 saal ki hai" (Pankaj, Jan 1).
+_HI_KID = r"(?:beti|beta|bitiya|bitiyaa|bachcha|bachchi|bacha|bachi|bete|betiyan)"
+_HI_AGE = re.compile(rf"\b{_HI_KID}\b[^.?!\d]{{0,40}}?(?P<ages>\d{{1,2}})\s*(?:saal|sal|years?|yrs?)\s*(?:k[aie]|old)\b",
+                     re.IGNORECASE)
+# Someone else's child: "dost ki beti", "bhaiya ka beta", "my friend's son".
+_OTHERS = re.compile(r"\b(?:dost|friend|bhai|bhaiya|behen|behan|didi|colleague|padosi|neighbou?r|uncle|aunty|chacha|"
+                     r"chachi|mama|mami|sister|brother|cousin|boss|bhabhi)\w*\s*(?:'s|ki|ka|ke)\s*$", re.IGNORECASE)
+
+
+def _hindi_ages(t: str) -> list[int]:
+    out = []
+    for m in _HI_AGE.finditer(t):
+        if _OTHERS.search(t[max(0, m.start() - 30):m.start()]):
+            continue
+        out.append(int(m.group("ages")))
+    return out
+
+
+# A baby on the way is one more child (Pankaj, Jan 1). "expecting a raise" is not, nor is a sister's pregnancy.
+_EXPECTING = re.compile(r"\b(?:pregnant|expecting\s+(?:a\s+|our\s+|my\s+)?(?:baby|child|first|second|third)|"
+                        r"baby\s+(?:is\s+)?(?:expected|due|on the way|aane wal[ai]|aa rah[ai])|"
+                        r"(?:bachcha|baby)\s+hone\s+wal[ai])\b", re.IGNORECASE)
+_OTHERS_EXPECTING = re.compile(r"\b(?:behen|behan|didi|sister|bhabhi|friend|dost|colleague|cousin|padosi|neighbou?r)\w*"
+                               r"\b[^.?!]{0,25}\b(?:pregnant|expecting|baby)", re.IGNORECASE)
+
+
+def expecting(raw: str | None) -> bool:
+    t = str(raw or "")
+    return bool(_EXPECTING.search(t)) and not _OTHERS_EXPECTING.search(t)
+
+
+# A goal said in passing: "Beti ki shaadi 4-5 saal mein, approx 25 lakh budget" (kind, amount and years).
+GOAL_WORDS = [("wedding", re.compile(r"\b(shaadi|shadi|wedding|marriage|vivah)\b", re.IGNORECASE)),
+              ("education", re.compile(r"\b(padhai|padhaai|padai|education|college|higher studies|school fees?)\b",
+                                       re.IGNORECASE)),
+              ("home", re.compile(r"\b(ghar|house|flat|makaan|makan)\b(?!\s*loan)|\bhome\b(?!\s*loan)", re.IGNORECASE)),
+              ("car", re.compile(r"\b(car|gaadi|gadi)\b(?!\s*loan)", re.IGNORECASE)),
+              ("travel", re.compile(r"\b(trip|travel|vacation|holiday|foreign tour)\b", re.IGNORECASE))]
+_GOAL_YEARS = re.compile(r"(?<![\d.])(?P<a>\d{1,2})(?:\s*(?:-|to|se|–)\s*(?P<b>\d{1,2}))?\s*(?:saal|sal|years?|yrs?)\b"
+                         r"(?!\s*(?:k[aie]\b|old))", re.IGNORECASE)
+_NOT_GOAL = re.compile(r"\b(loan|emi)\b", re.IGNORECASE)
+
+
+def goal_kind(raw: str | None) -> str | None:
+    t = str(raw or "")
+    kinds = [k for k, rx in GOAL_WORDS if rx.search(t)]
+    return kinds[0] if len(kinds) == 1 else None
+
+
+def goal_said(raw: str | None) -> dict | None:
+    """{"kind", "amount" (text with its unit), "years" (the sooner end of a range), "range": (a, b) | None}, or None.
+    Each part is read by rules; a loan or an EMI is never a goal. Years or an amount left out are None."""
+    t = str(raw or "")
+    kind = goal_kind(t)
+    if kind is None or _NOT_GOAL.search(t):
+        return None
+    y = _GOAL_YEARS.search(t)
+    years = rng = None
+    if y:
+        a, b = int(y.group("a")), int(y.group("b")) if y.group("b") else None
+        years, rng = (min(a, b), (min(a, b), max(a, b))) if b and b != a else (a, None)
+    rest = t[:y.start()] + " " + t[y.end():] if y else t
+    found = re.findall(r"(?<![\w.])\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|l|crores?|cr|k|thousand|hazaa?r)\b", rest, re.IGNORECASE)
+    fixed = re.search(r"\b(nahi|nahin|not|instead|badal\w*|change\w*|rather)\b", rest, re.IGNORECASE)
+    amount = (found[-1] if fixed else found[0]) if found else None        # "25 lakh nahi, 35 lakh" is the 35
+    if amount is None and years is None:
+        return None
+    return {"kind": kind, "amount": amount, "years": years, "range": rng}
+
+
+# Facts in a first message (Pankaj, Jan 1): "Hey, 35M, in-hand 2L/month. FIRE by 45 possible hai kya? Expenses around
+# 80k/month". Each is read by rules only; pay is never one of them, and the chat reads every one back.
+_AMT = r"(\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|l|thousand|hazaa?r|crores?|cr)\b(?:\s*(?:/|a|per|har)\s*(?:month|mahina|mahine|year|saal))?)"
+_FIRST = {
+    "age": [re.compile(r"\b(?:main|mai|mein)\s+(\d{2})\s*(?:saal\s+)?k[aie]\s+h(?:oo|u)n?\b", re.IGNORECASE),
+            re.compile(r"\b(?:my|meri)\s+age\s*(?:is|hai|:)?\s*(\d{2})\b|\bage\s*(?:is|:)\s*(\d{2})\b", re.IGNORECASE),
+            re.compile(r"(?<![\w.])(\d{2})\s*(?:M|F)\b"),
+            re.compile(r"\b(\d{2})\s*(?:years?|yrs?|saal)\s*(?:old|k[aie]\s+h(?:oo|u)n?)\b", re.IGNORECASE),
+            re.compile(r"\bi'?\s*a?m\s+(\d{2})\b(?!\s*(?:k|lakh|l|%|years? of))", re.IGNORECASE)],
+    "stop": [re.compile(r"\b(?:fire|retire\w*|retirement|financial freedom|stop work\w*|kaam chhod\w*)\b[^.?!\d]{0,20}?"
+                        r"\b(?:by|at|pe|par|tak|before|till)\s*(?:age\s*)?(\d{2})\b", re.IGNORECASE),
+             re.compile(r"\b(\d{2})\s*(?:pe|par|tak|by|mein|me)\s*(?:retire|fire)\b", re.IGNORECASE)],
+    "spend": [re.compile(rf"\b(?:expenses?|kharch[ae]?|spend(?:ing)?|spends)\b[^.?!\d]{{0,20}}?{_AMT}", re.IGNORECASE)],
+    "save": [re.compile(rf"\b(?:saving|save|sip|sips|invest(?:ing)?|bachat)\b(?!\s+so far)[^.?!\d]{{0,20}}?{_AMT}",
+                        re.IGNORECASE)],
+    "saved": [re.compile(rf"\b(?:savings|saved|jama|total corpus)\b[^.?!\d]{{0,20}}?{_AMT}", re.IGNORECASE)],
+}
+_YEARS_LEFT = re.compile(r"\b(\d{1,2})\s*(?:saal|sal|years?|yrs?)\s*(?:ki\s+|of\s+)?(?:job|naukri|service|kaam|work)\s*"
+                         r"(?:bachi|bachee|baaki|baki|left|remaining)\b", re.IGNORECASE)
+
+
+def first_facts(raw: str | None) -> dict:
+    """{"age": 35, "spend": "80k/month", "stop": 45, ...}: the answers a first message already gives, as text for
+    the money ones. "12 saal job bachi hai" is a stop age of age + 12. Pay is left out on purpose."""
+    t = str(raw or "")
+    out: dict = {}
+    for field, rxs in _FIRST.items():
+        for rx in rxs:
+            m = rx.search(t)
+            if m:
+                v = next(g for g in m.groups() if g)
+                out[field] = int(v) if field in ("age", "stop") else v
+                break
+    left = _YEARS_LEFT.search(t)
+    if "stop" not in out and left and "age" in out:
+        out["stop"] = out["age"] + int(left.group(1))
+    return out
 
 
 def city(raw: str | None) -> tuple[str, str | None] | None:

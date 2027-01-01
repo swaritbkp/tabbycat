@@ -150,6 +150,11 @@ def problems() -> list[str]:
         if check(Topic, t, f"topics/{tid}"):
             out += [f"topics/{tid}: unknown rule {r}" for r in t["rules"] if r not in rules]
 
+    for fid, f in (tp.get("facts") or {}).items():
+        if not f.get("title") or not f.get("rules"):
+            out.append(f"topics/facts/{fid}: needs a title and rules")
+        out += [f"topics/facts/{fid}: unknown rule {r}" for r in f.get("rules", []) if r not in rules]
+
     pl = load("knowledge/planning.yaml")
     areas = {a["id"] for a in pl["areas"]}
     for q in pl["questions"]:
