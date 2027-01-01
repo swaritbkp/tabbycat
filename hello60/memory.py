@@ -59,8 +59,15 @@ class Backend(Protocol):
     def call(self, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...
 
 
+# Pankaj (Jan 1): a forget on a big store holds the single memory process for seconds, and at 2.5 s eight forgets at
+# once told everyone memory was down. Forgets now run one at a time in the service, and the app waits up to 10 s.
+TIMEOUT = float(os.getenv("HELLO60_MEMORY_TIMEOUT", "10"))
+SLOW_PATHS = ("/v1/forget", "/v1/forget-all", "/v1/devices/forget")   # queued one at a time in the service
+SLOW_TIMEOUT = 3 * TIMEOUT
+
+
 class HttpBackend:
-    def __init__(self, url: str, token: str, timeout: float = 2.5) -> None:
+    def __init__(self, url: str, token: str, timeout: float = TIMEOUT) -> None:
         self.url, self.token, self.timeout = url.rstrip("/"), token, timeout
 
     def health(self) -> bool:
@@ -73,7 +80,8 @@ class HttpBackend:
     def call(self, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         try:
             # trust_env=False: the token goes straight to the memory service, never through a proxy from the env.
-            with httpx.Client(timeout=self.timeout, trust_env=False) as c:
+            wait = max(self.timeout, SLOW_TIMEOUT) if path in SLOW_PATHS else self.timeout
+            with httpx.Client(timeout=wait, trust_env=False) as c:
                 r = c.post(self.url + path, json=body, headers={"authorization": f"Bearer {self.token}"})
         except httpx.HTTPError as e:
             raise MemoryDown(type(e).__name__) from None

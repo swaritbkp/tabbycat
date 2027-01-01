@@ -311,6 +311,12 @@ class PostgresRepo:
             self.log_consent(session_id, "all", "deleted", c)
 
     # host funnel, retention and reminders
+    def memory_people(self) -> list[tuple[str, str, str | None]]:
+        """(session id, event id, memory person id or None) for every chat; for clearing a test event."""
+        with self._conn() as c:
+            rows = c.execute("select session_id, event_id, state->'memory'->>'pid' as pid from sessions").fetchall()
+        return [(r["session_id"], r["event_id"], r["pid"]) for r in rows]
+
     def event_sessions(self, event_id: str, limit: int = 500) -> list[Session]:
         with self._conn() as c:
             rows = c.execute("select session_id, event_id, state, version from sessions where event_id = %s "

@@ -170,6 +170,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/AGENT_DESIGN.md]
 | `FI_GATEWAY_URL`, `FI_GATEWAY_KEY` | Future AGI model gateway | empty: deterministic wording |
 | `HELLO60_DATA_KEYS` | Keys that encrypt names, emails and mobiles at rest, newest first; make one with the command in hello60/vault.py | empty: stored as given, /ready says so |
 | `HELLO60_WEBHOOK_URL`, `HELLO60_WEBHOOK_SECRET` | The host's CRM gets `lead.booked`, `lead.emailed` and `lead.deleted`, signed (HMAC-SHA256), retried five times; https only, never an internal address | empty: off |
+| `HELLO60_MEMORY_TIMEOUT` | Seconds to wait for the memory service; forgets, queued one at a time, wait three times this | 10 |
 | `HELLO60_MEMORY_URL`, `HELLO60_MEMORY_TOKEN` | The memory service ([memory-service/](memory-service/README.md), Omega Memory) and its shared token; the chat then offers to remember the six answers | empty: off |
 | `FI_BASE_URL`, `HELLO60_EVAL_MODEL` | Future AGI evals API and eval model (uses the tracing keys) | `https://api.futureagi.com`, `turing_flash` |
 | `HELLO60_EVAL_SAMPLE`, `HELLO60_EVAL_PER_HOUR` | Share of model rewordings Future AGI checks afterwards; cap on eval calls an hour | 1, 300 |
@@ -194,7 +195,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 684 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 709 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -248,7 +249,7 @@ back to the person before it is used, so a misread (one case tried "say 10 crore
 
 **Evals on the live model (Dec 28):** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
-the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 684 tests.
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 709 tests.
 
 ## By the numbers
 60 endpoints, 51 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).

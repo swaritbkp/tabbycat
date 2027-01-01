@@ -406,11 +406,24 @@ def on_equity(t: Turn, value: str | None) -> None:
     readback(t)
 
 
+# Typed shares answers, matched as whole words (Pankaj, Jan 1: "kitna" held "it" and read as "Most of it"), and the
+# ways people say they hold none.
+EQUITY_TYPED = [
+    ("hardly_any", re.compile(r"^\s*(none|zero|0|nil|nothing|no(ne)? (shares|equity|mf|mutual funds?|funds?)( yet)?|"
+                              r"no mf yet|kuch nahi|kuch bhi nahi|bilkul nahi|nahi hai|hardly( any)?|very little|"
+                              r"thoda sa|bahut kam)\s*[.!]?\s*$", re.IGNORECASE)),
+    ("about_a_quarter", re.compile(r"\b(a )?quarter\b|\b25\s*%|\bchautha(i)?\b", re.IGNORECASE)),
+    ("about_half", re.compile(r"\bhalf\b|\b50\s*%|\baadha\b|\baadhe\b", re.IGNORECASE)),
+    ("most", re.compile(r"\bmost( of it)?\b|\bmostly\b|\ball of it\b|\bzyada(tar)?\b|\b(75|80|90|100)\s*%", re.IGNORECASE)),
+]
+
+
 def on_equity_text(t: Turn, raw: str) -> None:
     low = raw.lower()
-    hit = next((v for v, label in EQUITY if label.lower().split()[-1] in low), None)
-    if hit:
-        return on_equity(t, hit)
+    if not nlu.is_question(raw) and "?" not in raw and len(raw) <= 60:
+        hit = next((v for v, rx in EQUITY_TYPED if rx.search(raw)), None)
+        if hit:
+            return on_equity(t, hit)
     if nlu.is_skip(raw) or "not sure" in low:
         return on_equity(t, None)
     hint = t.say("hint.equity")
@@ -855,6 +868,10 @@ def erase_followup(t: Turn) -> None:
         for f in names:
             drop_from_chat(s, f)
         t.say("memory.forget.done_later", what=text(_and([memory.SLOT_WORDS[f] for f in names]), "copy"))
+
+
+ITS_ME = re.compile(r"\b(it'?s me|that'?s me|main hi hoon|main hoon|mai hi hu|haan ji|yes it is|that is me)\b", re.IGNORECASE)
+NOT_ME = re.compile(r"\b(not me|nahi main nahi|main nahi|someone else|koi aur)\b", re.IGNORECASE)
 
 
 def device_hello(t: Turn) -> None:
@@ -2088,6 +2105,24 @@ def handle(t: Turn, inp: TurnIn) -> None:
             return on_same_person(t, nlu.is_yes(raw))
         s.memory.pop("identity", None)
 
+    # Typed instead of tapping at "Is that you?" (Pankaj 2): a yes is the Yes button, a no the No button, a forget is
+    # asked "Is that you?" first and then forgets, and anything else keeps the offer open.
+    if s.stage == "intro" and s.memory.get("device_hit") and raw and not a and not memory.is_code(raw):
+        if nlu.is_yes(raw) or ITS_ME.search(raw):
+            state.move(s, "code")
+            t.intent = "memory:device_yes"
+            return welcome_back(t, s.memory.pop("device_hit"))
+        if nlu.is_no(raw) or NOT_ME.search(raw):
+            return device_not_me(t)
+        if nlu.read_forget(raw):
+            s.memory["forget_after_yes"] = True
+            t.intent = "memory:device_ask_forget"
+            t.say("memory.device.ask_forget")
+            return
+        t.intent = "memory:device_ask_again"
+        t.say("memory.device.ask_again")
+        return
+
     # A return code typed in a chat that is already running: never read as a yes or an answer, never sent to the
     # model (it opens someone's memory). Codes work only at the start of a new chat.
     if raw and not a and memory.enabled() and s.stage not in ("intro", "code") and memory.find_code(raw):
@@ -2152,6 +2187,12 @@ def handle(t: Turn, inp: TurnIn) -> None:
             fix = nlu.read_change(raw, sorted_by_model.fields[0])
         else:
             fix = nlu.read_change(raw)
+        if fix and fix.field == "pay":                  # pay isn't an answer; ask what they save now (Pankaj 1)
+            if s.answers_confirmed:
+                t.intent = "correction:pay"
+                t.say("income.changed")
+                return
+            fix = None                                  # during the questions, the stage's own pay line answers
         if fix and on_correction(t, fix.field, fix.text, fix.mode):
             return
 
@@ -2168,7 +2209,11 @@ def handle(t: Turn, inp: TurnIn) -> None:
         if a == "device_yes" and s.memory.get("device_hit"):
             state.move(s, "code")
             t.intent = "memory:device_yes"
-            return welcome_back(t, s.memory.pop("device_hit"))
+            then_forget = s.memory.pop("forget_after_yes", None)   # they asked to forget before saying it was them
+            welcome_back(t, s.memory.pop("device_hit"))
+            if then_forget:
+                on_forget(t, True, [])
+            return
         if a == "device_no" and s.memory.get("device_hit"):
             return device_not_me(t)
         if a == "memory_code" and memory.enabled():

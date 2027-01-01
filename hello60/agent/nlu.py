@@ -337,10 +337,31 @@ class Change:
     mode: str = "to"
 
 
+# Pankaj (Jan 1): pay, or a budget for one event, is never spend, save or savings, whatever the model picked.
+EVENT_BUDGET = re.compile(r"\b(shaadi|shadi|wedding|marriage|vivah|trip|travel|vacation|holiday|tour|car|bike|house|"
+                          r"flat|plot|home loan|education|padhai|college|school|fees?|party|function)\b[^.?!]{0,30}"
+                          r"\bbudget\b|\bbudget\b[^.?!]{0,20}\b(for|of)\s+(the\s+|my\s+|her\s+|his\s+)?"
+                          r"(shaadi|wedding|marriage|trip|vacation|holiday|car|house|flat|education|college)\b",
+                          re.IGNORECASE)
+FIELD_WORD = re.compile(r"\b(spend|spending|spends|expenses?|kharcha|kharch|save|saving|savings|invest|investing|sip|"
+                        r"bachat|bachata|bachati|saved|so far|jama)\b", re.IGNORECASE)
+
+
+def about_pay(raw: str | None) -> bool:
+    """Their pay, with no spend or saving word: "meri salary 2.4 nahi, 2.8 lakh hai", "ab in-hand 1.2 lakh hai"."""
+    t = str(raw or "")
+    return bool(INCOME.search(t)) and not FIELD_WORD.search(t) and read_money(t) is not None
+
+
 def read_change(raw: str | None, field: str | None = None) -> Change | None:
     """A changed answer in their words. With field (the model chose it), the rules still read the amount; without,
-    the message must also say it changed ("actually", "now", "went up", ...). Questions and what-ifs never count."""
+    the message must also say it changed ("actually", "now", "went up", ...). Questions and what-ifs never count.
+    Pay is its own kind ("pay"), and a budget for one event is not a change at all."""
     t = str(raw or "")
+    if about_pay(t):
+        return Change("pay", t, "pay")
+    if EVENT_BUDGET.search(t):
+        return None
     if field is None:
         plain = not is_question(t) and not WHATIF_CUE.search(t)
         if not CORRECTION.search(t) and not (plain and (CHANGED_NOW.search(t) or CHANGE_VERB.search(t))):
@@ -491,9 +512,19 @@ FORGET_SLOTS = [
 ]
 
 
+# Pankaj (Jan 1): a short message that plainly asks to forget the person, anywhere in it, in English or Hinglish
+# ("Mera sab data mita do, forget me please", "Please meri saari details delete kar do, forget me"). The model that
+# reads forget requests doesn't run during the five questions, so these rules must catch them there.
+FORGET_ME = re.compile(r"\bforget me\b(?!\s+not)|\b(delete|erase|wipe|remove)\s+(all\s+)?(of\s+)?(my|meri|mera|mere)\s+"
+                       r"(info\w*|data|details|record\w*|everything)\b|\b(data|details|info|sab kuch|sab)\s+"
+                       r"(mita|delete|hata|bhool|clear)\w*(\s+(do|dijiye|kar\s+do|kardo|jao|jaiye))?\b", re.IGNORECASE)
+
+
 def read_forget(raw: str | None) -> tuple[bool, list[str]] | None:
     """A plain request to forget: (True, []) for everything, (False, fields) for some answers, else None."""
     t = str(raw or "")
+    if len(t) <= 120 and FORGET_ME.search(t) and not is_question(t.replace("please", "")):
+        return True, []
     m = FORGET_REQUEST.search(t) if len(t) <= 160 else None
     if not m:
         return None

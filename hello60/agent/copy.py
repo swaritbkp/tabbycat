@@ -41,6 +41,8 @@ COPY: dict[str, str] = {
     "income.save": "That sounds like your income, thanks. How much of it do you save or invest each month?",
     "income.saved": "That sounds like your income, thanks. For this I need what you've saved and invested so far, "
                     "all of it together. Roughly how much?",
+    "income.changed": "Thanks, that's your pay, and I don't use pay for your numbers. If your saving changed with it, "
+                      "how much do you save a month now?",
     "income.age": "That sounds like your pay, thanks. I'll ask about money next. First, how old are you?",
     "hint.money": "I didn't catch an amount. Try {a}, {b} or dedh lakh.",
     "hint.total": "I see more than one amount there, and I don't want to pick the wrong one. What's the one total?",
@@ -80,6 +82,10 @@ COPY: dict[str, str] = {
     "memory.forgot.none": "I have nothing to forget in this chat. If you have a return code, start a new chat with "
                           "it, then ask me.",
     "memory.forgot.all": "Done. I've forgotten everything I kept about you, and your return code no longer works.",
+    "memory.device.ask_forget": "I can do that. First, someone saved their answers on this phone. Is that you? Tap Yes "
+                                "and I'll ask before forgetting anything.",
+    "memory.device.ask_again": "Before anything else: someone saved their answers on this phone. Is that you? I'll show "
+                               "nothing until you say yes.",
     "memory.device.ask": "Welcome back. Someone saved their answers on this phone before. Is that you? I'll show "
                          "nothing until you say yes.",
     "memory.device.no": "Okay, starting fresh, and this phone won't ask again. A return code still works on any phone.",
