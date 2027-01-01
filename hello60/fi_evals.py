@@ -167,6 +167,45 @@ def _problem(r: httpx.Response) -> str:
     return redact_pii(str(msg))[:160]
 
 
+# ---------------------------------------------------------------- the guard that acts on its own
+
+# If Future AGI's checks fail the model's live wording too often in an hour, Hello60 switches to checked wording only
+# (the calculators' and templates' own text, no model rewording, no polished letter) and flags the host, until a
+# person clears it on the Quality page. Planted tests (where="planted-...") never count: they are meant to fail.
+GUARD_WINDOW = 3600
+GUARD_MIN_FAILS = int(os.getenv("HELLO60_GUARD_MIN_FAILS", "3"))
+GUARD_RATE = float(os.getenv("HELLO60_GUARD_RATE", "0.2"))
+WATCHED = ("reword", "letter")
+GUARD: dict = {"tripped_at": None, "why": "", "since": 0.0, "cleared_at": None}
+_guard_lock = threading.Lock()
+_seen: deque[tuple[float, bool]] = deque(maxlen=1000)
+
+
+def _watch(r: EvalResult) -> None:
+    if r.passed is None or not r.where.startswith(WATCHED):
+        return
+    now = time.time()
+    with _guard_lock:
+        _seen.append((now, bool(r.passed)))
+        recent = [ok for t, ok in _seen if now - t < GUARD_WINDOW and t >= GUARD["since"]]
+        fails = recent.count(False)
+        if GUARD["tripped_at"] is None and fails >= GUARD_MIN_FAILS and fails / len(recent) >= GUARD_RATE:
+            GUARD["tripped_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+            GUARD["why"] = f"{fails} of the last {len(recent)} checks of the model's wording failed in the past hour"
+            metrics.ERRORS.inc(kind="guard_tripped")
+
+
+def checked_only() -> bool:
+    """True while the guard holds: show checked wording only."""
+    return GUARD["tripped_at"] is not None
+
+
+def clear_guard() -> None:
+    """A person cleared it on the Quality page. Failures before now no longer count."""
+    with _guard_lock:
+        GUARD.update(tripped_at=None, why="", since=time.time(), cleared_at=datetime.now(UTC).isoformat(timespec="seconds"))
+
+
 def run(eval_name: str, inputs: dict[str, str], where: str, timeout: float = 6.0,
         client: httpx.Client | None = None) -> EvalResult:
     """One Future AGI eval. Never raises."""
@@ -176,6 +215,7 @@ def run(eval_name: str, inputs: dict[str, str], where: str, timeout: float = 6.0
     def done(passed: bool | None, status: str, reason: str = "") -> EvalResult:
         r = EvalResult(eval_name, passed, reason, int(1000 * (time.monotonic() - started)), status, where)
         LOG.append(r)
+        _watch(r)
         metrics.FI_EVALS.inc(eval=eval_name, result="error" if passed is None else "passed" if passed else "failed")
         return r
 
@@ -230,7 +270,8 @@ def summary() -> dict:
     for d in per.values():
         judged = d["passed"] + d["failed"]
         d["pass_rate"] = round(100 * d["passed"] / judged) if judged else None
-    return {"enabled": enabled(), "model": MODEL, "evals": per, "latest": [asdict(r) for r in reversed(rows)][:50]}
+    return {"enabled": enabled(), "model": MODEL, "evals": per, "latest": [asdict(r) for r in reversed(rows)][:50],
+            "guard": dict(GUARD)}
 
 
 def our_evals() -> list[dict]:

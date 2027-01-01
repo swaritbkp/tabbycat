@@ -49,6 +49,8 @@ def checked_letter(s) -> str:
 
 def polish(checked: str, prompt_name: str, where: str, max_tokens: int = 320) -> dict:
     """Checked text, polished by a model only if our guard and Future AGI's checks all pass; else the checked text."""
+    if fi_evals.checked_only():                      # the guard tripped: the checked letter, until a person clears it
+        return {"text": checked, "origin": "template", "checks": [], "why": "Future AGI guard: checked wording only"}
     p = llm.prompt(prompt_name)
     system = p.text.replace("{{HOST_NOUN}}", settings.active_profile()["host_noun"])
     polished = llm._chat(system, f"<checked>{checked}</checked>", max_tokens, p)

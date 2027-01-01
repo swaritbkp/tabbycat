@@ -100,3 +100,18 @@ create table if not exists webhook_outbox (  -- event and session id only: the p
 create index if not exists webhook_due on webhook_outbox(state, next_at);
 
 insert into schema_migrations (version) values ('0.13-whatsapp-webhook') on conflict do nothing;
+
+-- Forgets that couldn't reach the memory service: kept until Omega confirms the erase. A random person id and the
+-- answer's name only ("*" is everything); never a value. Done rows keep only when, for the ops page.
+create table if not exists memory_erase_queue (
+  id         bigserial primary key,
+  person_id  text not null,
+  slot       text not null,
+  state      text not null default 'queued' check (state in ('queued','done','failed')),
+  tries      integer not null default 0,
+  next_at    timestamptz not null default now(),
+  note       text not null default '',
+  created_at timestamptz not null default now());
+create index if not exists memory_erase_due on memory_erase_queue(state, next_at);
+
+insert into schema_migrations (version) values ('0.15-memory-erase-queue') on conflict do nothing;

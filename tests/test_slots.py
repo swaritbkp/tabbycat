@@ -57,3 +57,26 @@ def test_unoffered_slot_rejected():
     body = {"slot_iso": "2020-01-01T10:00:00+05:30", "mode": "call", "name": "A", "email": "a@example.com",
             "consent": True}
     assert client.post(f"/sessions/{sid}/booking", json=body).status_code == 409
+
+
+def test_a_full_set_of_slots_is_offered_at_any_time_of_the_week_even_after_many_bookings():
+    # Pankaj (Jan 1): with a 48-hour horizon the booking tests ran out of slots on Friday afternoon, and on
+    # Saturday 9 Jan at 11 am the live app would offer only 7. Every half hour of a week, after 24 bookings,
+    # six slots are still offered.
+    start = datetime(2027, 1, 4, 0, 0, tzinfo=IST)
+    short = []
+    for k in range(7 * 48):
+        now = start + timedelta(minutes=30 * k)
+        taken: set[str] = set()
+        for _ in range(4):
+            got = slots.offered(now, taken)
+            if len(got) < 6:
+                short.append((now.strftime("%a %H:%M"), len(taken), len(got)))
+                break
+            taken |= {s.isoformat() for s in got}
+    assert not short, short[:5]
+
+
+def test_saturday_9_january_at_11_am_offers_a_full_set():
+    s = slots.offered(datetime(2027, 1, 9, 11, 0, tzinfo=IST))
+    assert len(s) == 6 and s[0] == datetime(2027, 1, 9, 13, 0, tzinfo=IST)

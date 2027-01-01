@@ -5,6 +5,13 @@ tool (a calculator), the person, a product constant or an example. So "where did
 answered by the transcript, and a model can never slip a number into the agent's own words.
 Keys ending in ".hi" are the Hinglish version, used once the person writes in Hinglish.
 """
+# What memory holds, said the same way wherever someone offers a fact Hello60 doesn't keep.
+# Everything Omega Memory can hold, named in one place (Pankaj 4): the offer, the saved line and KEEPS all use it.
+KEPT = ("your number of children and youngest child's age, your city, your goals, your saving promise, your risk "
+        "profile, the kinds of investments you hold (types only, no amounts or account numbers), and the topics you "
+        "ask about")
+KEEPS = ("Memory holds only your six answers and, if they come up, " + KEPT + ", and only after you tap Remember me.")
+
 COPY: dict[str, str] = {
     # start
     "greet": "Hi, I'm Hello60, here for {host}'s talk. I'll ask you five quick things and show you Sixty: you, "
@@ -55,9 +62,10 @@ COPY: dict[str, str] = {
     "readback.later": "I'll answer that right after your Sixty. Is the summary above right?",
     "readback.hint": "Tap That's right, or Change something.",
     # memory (Omega Memory): only the six answers, only on a yes, forgotten on request
-    "memory.offer": "One more thing: I can remember these six answers for next time, so you won't need to type them "
-                    "again. I keep nothing unless you tap Remember me, and never your name, email or phone.",
-    "memory.saved": "Done. I'll remember your six answers, and nothing else.",
+    "memory.offer": "One more thing: I can remember your six answers for next time, so you won't need to type them "
+                    "again. If they come up, I'd also keep " + KEPT + ". I keep nothing unless you tap Remember me, "
+                    "and never your name, email or phone.",
+    "memory.saved": "Done. I'll remember your six answers and, if they come up, " + KEPT + ". Nothing else.",
     "memory.updated": "I've updated what I remember.",
     "memory.code.ask": "Type your return code. It's four groups of five letters.",
     "memory.code.elsewhere": "That looks like a return code. To use it, open a new chat (Start over in the menu) and "
@@ -66,10 +74,26 @@ COPY: dict[str, str] = {
     "memory.code.locked": "Too many tries with codes from this chat. Please wait a while, or start fresh.",
     "memory.found": "Welcome back. Here's what you asked me to remember. Is it still right?",
     "memory.found.part": "Welcome back. I have some of your answers, and need the rest first.",
-    "memory.forgot": "Done. I've forgotten {what}. I'll ask for {them} again next time.",
+    "memory.forgot": "Done. I've forgotten {what} from memory and checked, and taken {them} out of this chat's record. "
+                     "I'll ask for {them} again next time. This chat still uses {them} until you close it; Delete my "
+                     "answers in the menu clears the chat too.",
     "memory.forgot.none": "I have nothing to forget in this chat. If you have a return code, start a new chat with "
                           "it, then ask me.",
     "memory.forgot.all": "Done. I've forgotten everything I kept about you, and your return code no longer works.",
+    "memory.device.ask": "Welcome back. Someone saved their answers on this phone before. Is that you? I'll show "
+                         "nothing until you say yes.",
+    "memory.device.no": "Okay, starting fresh, and this phone won't ask again. A return code still works on any phone.",
+    "memory.device.forgot": "Done. This phone won't ask for you again. Your answers stay, and your return code still "
+                            "works.",
+    "memory.same_person": "That's quite far from what I kept: {kept} by now, and you said {new}. Are you the same "
+                          "person who saved these answers? I won't change anything until you say.",
+    "memory.same.no": "Okay. I haven't changed anything that person kept, and this chat has let go of their answers. "
+                      "Tap Let's start to begin with yours.",
+    "memory.forget.queued": "I couldn't reach my memory just now, so it isn't forgotten yet. I've queued the forget and "
+                            "will finish it as soon as memory is back. I won't say it's gone until it is.",
+    "memory.forget.done_later": "The forget you asked for is done now: I've erased {what} from memory and checked.",
+    "memory.forget.done_later.all": "The forget you asked for is done now: I've erased everything I kept about you "
+                                    "and checked. Your return code no longer works.",
     "memory.down": "I can't remember things right now, so this chat carries on without that.",
     "memory.forget.kept": "Okay, I'll keep it.",
     "memory.forgot.nothing": "I'm not keeping {what}, so there's nothing to forget.",
@@ -80,12 +104,42 @@ COPY: dict[str, str] = {
                               "choose Delete my answers in the menu.",
     "hint.item": "Is that one part of your spending? Tell me what your home spends in all, like this: I spend about "
                  "{eg} a month now.",
-    "memory.code.keep": "Keep the code private, like a PIN. Type it, or open your return link, at the start of a new chat.",
+    "memory.code.keep": "Keep the code private, like a PIN. Type it, or open your return link, at the start of a new "
+                        "chat. It works on any phone.",
+    "memory.phone.ask": "Is this your own phone? If it is, I can remember you on it too, so next time it just asks if "
+                        "it's you. On a shared phone, say no: the code is enough.",
+    "memory.phone.yes": "Done. Next time on this phone I'll ask if it's you before showing anything.",
+    "memory.phone.no": "Okay, this phone won't remember you. Use your code next time.",
     "memory.recall.none": "I'm not remembering anything for this chat. If you have a return code, start a new chat "
                           "with it.",
     "memory.recall.empty": "I don't have any of your answers now. You asked me to forget them.",
     "memory.already": "I'm already remembering your six answers, and your return code still works.",
     "memory.later": "I can remember your six answers once you've seen your Sixty, you at {sixty}.",
+    # facts said in passing (life.py): each one kept, asked about, or declined in words
+    "life.family": "Noted: {count} {kids}. I'll use it for your cover and goal numbers.",
+    "life.family.age": "Noted: {count} {kids}, the youngest aged {young}. I'll use it for your cover and goal numbers.",
+    "life.family.grown": "Do they still depend on your income? If they're independent, I won't plan cover or goals "
+                         "for them.",
+    "life.family.none": "Noted: no children depend on you. I'll use that for your cover numbers.",
+    "life.city": "Noted: {city}, a {tier} city. It sets the health cover suggestion in your money check.",
+    "life.city.unknown": "I don't have {city} in my list of Indian cities. For the health cover suggestion, tell me the "
+                         "nearest big city, like this: I live in Pune.",
+    "life.remembered": "I'll remember that too, since you asked me to remember you. Say forget it any time.",
+    "life.not_kept.name": "Nice to meet you. I won't keep your name. " + KEEPS,
+    "life.not_kept.contact": "I won't keep contact details here. {first} gets them only from the booking form. " + KEEPS,
+    "life.not_kept.id": "Please don't share ID or account numbers here. I don't keep them, and nothing here needs "
+                        "them. " + KEEPS,
+    "life.not_kept.health": "I don't keep health details. {first} can talk through health cover with you. " + KEEPS,
+    "life.not_kept.work": "Thanks. I don't keep where you work or what you do. " + KEEPS,
+    "life.not_kept.belief": "I don't keep anything like that. " + KEEPS,
+    "life.not_kept.taste": "Good to know, but I don't keep that. " + KEEPS,
+    "life.unknown": "I don't know {thing}. You haven't told me, and I don't keep that kind of detail. " + KEEPS,
+    "life.unknown.name": "I don't know your name. I never ask for it, and I don't keep it. " + KEEPS,
+    "life.self": "You told me {what}: {value}.",
+    "life.self.memory": "From your last visit, kept in Omega Memory: {what}, {value}.",
+    "life.self.none": "I don't know {what} yet. Tell me and I'll use it.",
+    "life.either": "You said two things for {what}: {a} or {b}. Which should I use?",
+    "life.either.kept": "Okay, I'll keep {what} as it is.",
     "change.ask": "Which one?",
     "updated": "Updated: {what} {value}.",
     "stop.after": "Your stop age needs to be after {age}.",

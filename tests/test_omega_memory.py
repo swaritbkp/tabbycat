@@ -48,7 +48,9 @@ def backend(request, monkeypatch):
 
 
 class Chat:
-    def __init__(self) -> None:
+    def __init__(self, same_phone: bool = False) -> None:
+        if not same_phone:
+            c.cookies.clear()             # a new chat is a new phone unless the test says otherwise
         self.sid = c.post("/sessions").json()["session_id"]
         self.last: dict = {}
 
@@ -114,7 +116,7 @@ def come_back(code: str) -> Chat:
 def test_new_person_changes_a_fact_comes_back_forgets_one_and_it_is_gone(backend):
     # 1. A stranger talks to it and says yes to being remembered.
     a = answered(Chat())
-    assert "remember these six answers" in a.said and "remember_yes" in a.chips()
+    assert "remember your six answers" in a.said and "remember_yes" in a.chips()
     assert a.card("sixty"), "the numbers come first; remembering is offered after"
     a.tap("remember_yes")
     code = code_of(a)
@@ -352,3 +354,46 @@ def test_ready_says_when_memory_is_down(monkeypatch):
     monkeypatch.setattr(memory, "BACKEND", Down())
     body = c.get("/ready").json()
     assert "memory: service not reachable, the chat carries on without it" in body["degraded"]
+
+
+def test_v2_on_both_backends_extras_device_panel_and_export(backend):
+    """The angels pass on the real Omega service too: plan details kept, this phone asks first, the panel reads the
+    journal, and the export verifies."""
+    a = answered(Chat())
+    a.tap("remember_yes")
+    a.tap("device_keep_yes")
+    a.tap("coach_no")
+    a("My daughter is 5")
+    a("I moved to Pune")
+    a.tap("memory_panel")
+    rows = {r[0]: r[1] for r in a.card("memory_panel")["rows"]}
+    assert rows["Family details"].startswith("1 child") and rows["City"].startswith("Pune")
+    assert a.card("memory_panel")["chain_ok"]
+    r = c.get(f"/sessions/{a.sid}/memory/export")
+    assert r.status_code == 200 and r.json()["verified"] is True and "Pune" in r.text
+    back = Chat(same_phone=True)
+    back.tap("hello")
+    assert "Is that you?" in back.said and "Pune" not in str(back.last)
+    back.tap("device_yes")
+    assert back.card("readback")["remembered"]
+    a("forget everything about me")
+    a.tap("forget_yes")
+    again = Chat(same_phone=True)
+    again.tap("hello")
+    assert "Is that you?" not in again.said
+
+
+@pytest.mark.parametrize("detail, forget, done", [
+    ("My daughter is 5", "forget everything about me", "forgotten everything"),
+    ("I moved to Pune", "forget my city", "forgotten your city"),
+    ("My daughter is 5", "forget my savings", "forgotten your savings so far"),
+])
+def test_pankajs_orders_a_detail_added_then_a_forget_is_done_not_queued(backend, detail, forget, done):
+    """Pankaj, Dec 31: after a detail is added, a forget must not be reported as failed while the service is up."""
+    ch = answered(Chat())
+    ch.tap("remember_yes")
+    ch.tap("coach_no")
+    ch(detail)
+    ch(forget)
+    ch.tap("forget_yes")
+    assert done in ch.said and "isn't forgotten yet" not in ch.said

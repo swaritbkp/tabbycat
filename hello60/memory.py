@@ -1,14 +1,17 @@
 """Remembering a person between chats, through the memory service (memory-service/, Omega Memory).
 
-Only the six answers a person confirmed on the read-back card, and only when they tap Remember me or ask for it.
-Never a name, email or phone. The Python calculators still do all the maths: memory only
-refills the six answers, and the person confirms them again before anything is worked out.
+Only the six answers a person confirmed on the read-back card, plus a few structured plan details (dependants, city,
+goals, the pledge, a risk band, holdings by category, topics asked), and only when they tap Remember me or ask for it.
+Never a name, email or phone, and never free text. The Python calculators still do all the maths: memory only
+refills answers, and the person confirms them again before anything is worked out.
 
-    save(pid, facts)  -> pid       new person when pid is None; an answer that changed replaces the old one
+    save(pid, facts, extras) -> pid  new person when pid is None; a value that changed supersedes the old one
     code(pid)         -> code, expires_at
-    recall(code, client) -> (pid, facts) | None, or raises TooManyTries
+    recall(code, client) -> (pid, facts) | None, or raises TooManyTries; lookup() gives the whole profile
+    device(pid) / device_recall(token, client) / device_forget(pid)   a sealed token for this phone (a cookie)
     forget(pid, slot) / forget_all(pid)
-    facts(pid)        -> what is remembered now, read from Omega (for "what do you remember about me?")
+    facts(pid) / profile(pid)  what is remembered now, read from Omega; profile adds extras, since, previous
+    history(pid) / export(pid) the journal (key names only) and a verifiable Omega portable bundle
 
 Every call is one traced span (memory.<op>, with the operation, outcome and time; never a value, id or code), a
 /metrics count and latency, and a line in the turn's "How I got this" tools.
@@ -31,12 +34,17 @@ from .money import parse_money
 from .tracing import note_tool, step
 
 SLOTS = ("age", "spend", "save", "saved", "stop", "equity")
+EXTRAS = ("dependants", "city", "goals", "pledge", "risk", "holdings", "topics")
+DEVICE = re.compile(r"^d_[A-Za-z0-9_-]{43}$")
 REQUIRED = ("age", "spend", "save", "saved", "stop")          # the shares answer is optional, as in the chat
 EQUITY = ("hardly_any", "about_a_quarter", "about_half", "most", "not_sure")
 CODE = re.compile(r"^[A-HJKMNP-Za-hjkmnp-z]{5}([\s-]?[A-HJKMNP-Za-hjkmnp-z]{5}){3}$")
 SLOT_WORDS = {"age": "your age", "spend": "what your home spends", "save": "what you save each month",
               "saved": "your savings so far", "stop": "the age you'd like work to be optional",
-              "equity": "how much of your savings is in shares"}
+              "equity": "how much of your savings is in shares",
+              "dependants": "your family details", "city": "your city", "goals": "your goals",
+              "pledge": "your saving promise", "risk": "your risk profile", "holdings": "what you own",
+              "topics": "the topics you asked about"}
 
 
 class MemoryDown(RuntimeError):
@@ -90,9 +98,15 @@ def enabled() -> bool:
 TOOL_WORDS = {"memory_save": "Kept your confirmed answers in Omega Memory", "memory_code": "Made your return code",
               "memory_recall": "Found your answers by your return code", "memory_read": "Read what Omega Memory keeps",
               "memory_forget": "Erased one answer from Omega Memory, and checked it's gone",
-              "memory_forget_all": "Erased everything Omega Memory kept about you, and checked"}
+              "memory_forget_all": "Erased everything Omega Memory kept about you, and checked",
+              "memory_device": "Let this phone ask \"is this you?\" next time", "memory_device_recall":
+              "Found who this phone belongs to", "memory_device_forget": "Made this phone forget you",
+              "memory_history": "Read what happened to your memory, by name only", "memory_export":
+              "Packed what Omega Memory keeps for you into a file anyone can check"}
 OPS = {"/v1/facts": "save", "/v1/codes": "code", "/v1/recall": "recall", "/v1/facts/get": "read",
-       "/v1/forget": "forget", "/v1/forget-all": "forget_all"}
+       "/v1/forget": "forget", "/v1/forget-all": "forget_all", "/v1/devices": "device",
+       "/v1/devices/recall": "device_recall", "/v1/devices/forget": "device_forget", "/v1/history": "history",
+       "/v1/export": "export"}
 
 
 def _call(path: str, body: dict[str, Any], ok: tuple[int, ...] = (200,)) -> tuple[int, dict[str, Any]]:
@@ -166,11 +180,66 @@ def draft_from_facts(facts: dict[str, dict]) -> dict:
     return d
 
 
-def save(pid: str | None, facts: dict[str, dict]) -> str:
-    body: dict[str, Any] = {"facts": facts}
+def save(pid: str | None, facts: dict[str, dict], extras: dict | None = None) -> str:
+    body: dict[str, Any] = {}
+    if facts:
+        body["facts"] = facts
+    if extras:
+        body["extras"] = extras
     if pid:
         body["person_id"] = pid
+    if not facts and not extras:
+        if not pid:
+            raise ValueError("nothing to remember")
+        return pid
     return str(_call("/v1/facts", body)[1]["person_id"])
+
+
+def _profile(d: dict) -> dict:
+    """The profile as the chat uses it: facts, extras, since (per key), previous (the revision before, or None)."""
+    prev = d.get("previous") if isinstance(d.get("previous"), dict) else None
+    return {"facts": dict(d.get("facts") or {}), "extras": dict(d.get("extras") or {}), "since": dict(d.get("since") or {}),
+            "revision": int(d.get("revision") or 0),
+            "previous": {"facts": dict(prev.get("facts") or {}), "extras": dict(prev.get("extras") or {}),
+                         "at": prev.get("at")} if prev else None}
+
+
+def profile(pid: str) -> dict:
+    return _profile(_call("/v1/facts/get", {"person_id": pid})[1])
+
+
+def lookup(raw_code: str, session_id: str) -> dict | None:
+    """The whole profile a code opens, with person_id; None for a wrong or old code. Raises TooManyTries."""
+    status, d = _call("/v1/recall", {"code": raw_code.strip(), "client": client_id(session_id)}, ok=(200, 404, 429))
+    if status == 429:
+        raise TooManyTries()
+    return None if status == 404 else {"person_id": str(d["person_id"]), **_profile(d)}
+
+
+def device(pid: str) -> tuple[str, str]:
+    d = _call("/v1/devices", {"person_id": pid})[1]
+    return str(d["token"]), str(d["expires_at"])
+
+
+def device_recall(token: str, session_id: str) -> dict | None:
+    if not DEVICE.match(token or ""):
+        return None
+    status, d = _call("/v1/devices/recall", {"token": token, "client": client_id(session_id)}, ok=(200, 404, 429))
+    if status == 429:
+        raise TooManyTries()
+    return None if status == 404 else {"person_id": str(d["person_id"]), **_profile(d)}
+
+
+def device_forget(pid: str) -> bool:
+    return bool(_call("/v1/devices/forget", {"person_id": pid})[1].get("verified"))
+
+
+def history(pid: str) -> dict:
+    return dict(_call("/v1/history", {"person_id": pid})[1])
+
+
+def export(pid: str) -> dict:
+    return dict(_call("/v1/export", {"person_id": pid})[1])
 
 
 def code(pid: str) -> tuple[str, str]:
@@ -179,12 +248,8 @@ def code(pid: str) -> tuple[str, str]:
 
 
 def recall(raw_code: str, session_id: str) -> tuple[str, dict] | None:
-    status, d = _call("/v1/recall", {"code": raw_code.strip(), "client": client_id(session_id)}, ok=(200, 404, 429))
-    if status == 429:
-        raise TooManyTries()
-    if status == 404:
-        return None
-    return str(d["person_id"]), dict(d.get("facts") or {})
+    hit = lookup(raw_code, session_id)
+    return None if hit is None else (hit["person_id"], hit["facts"])
 
 
 def facts(pid: str) -> dict[str, dict]:
@@ -223,9 +288,13 @@ def has_code(text: str | None) -> bool:
     return bool(_CODE_ANYWHERE.search(str(text or "")))
 
 
+_DEVICE_ANYWHERE = re.compile(r"d_[A-Za-z0-9_-]{43}")
+
+
 def scrub(text: str) -> str:
-    """A return code never goes into the transcript, the reply cache or a log: it opens someone's memory."""
-    return _CODE_ANYWHERE.sub("[return code]", text)
+    """A return code or device token never goes into the transcript, the reply cache or a log: it opens someone's
+    memory."""
+    return _DEVICE_ANYWHERE.sub("[device]", _CODE_ANYWHERE.sub("[return code]", text))
 
 
 def scrub_reply(reply: dict) -> dict:

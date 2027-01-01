@@ -76,7 +76,8 @@ def money_check(s, answers: dict, emi_end_age: int | None = None):
     dep = answers.get("dependants")
     return service.money_check(s, raw, dependants=int(dep) if dep is not None else None,
                                household=answers.get("household"), income_type=answers.get("income_type"),
-                               city=answers.get("city"), emi_end_age=emi_end_age)
+                               city=answers.get("city"), emi_end_age=emi_end_age,
+                               youngest_dependant_age=answers.get("youngest"))
 
 
 @register("free_slots", "The host's nearest free meeting times, in India time")

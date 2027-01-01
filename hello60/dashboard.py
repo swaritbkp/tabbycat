@@ -23,6 +23,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import audit, coach, followup, settings
 from . import brief as brief_mod
+from .brief import LABELS, since_last_visit
 from .guard import number_guard
 from .store import REPO
 
@@ -139,6 +140,11 @@ def call_first(session_id: str) -> tuple[int, list[str]]:
         labels = (coach.knowledge().get("cues") or {})
         why.append("raised " + ", ".join(labels[c]["label"] for c in s.cues if c in labels))
         score += 1
+    mem = s.memory or {}
+    if mem.get("loaded"):
+        score += 3
+        changed = [LABELS[k] for k in since_last_visit(s)]
+        why.append("came back to Hello60 on their own" + (f", and changed {', '.join(changed)}" if changed else ""))
     if s.person:
         have = coach.signals(s)
         for sig, (w, reason) in CALL_FIRST.items():
@@ -157,11 +163,14 @@ def _funnel_html() -> str:
         f" <a class=s href='/host/pulse/{html.escape(r['event_id'])}'>pulse</a>"
         f" <a class=s href='/host/wall/{html.escape(r['event_id'])}'>questions</a>"
         f"</td><td>{r['started']}</td><td>{r['finished']}</td><td>{r['asked']}</td><td>{r['booked']}</td>"
-        f"<td>{r['emailed']}</td><td>{(100 * r['booked'] // r['started']) if r['started'] else 0}%</td></tr>"
+        f"<td>{r['emailed']}</td><td>{r.get('remembered', 0)}</td><td>{r.get('returned', 0)}</td>"
+        f"<td>{(100 * r['booked'] // r['started']) if r['started'] else 0}%</td></tr>"
         for r in rows)
     return ("<div class=b><h2>Your events</h2><table><tr><th>Event</th><th>Started</th><th>Saw their numbers</th>"
-            "<th>Asked a question</th><th>Booked</th><th>Email only</th><th>Booked rate</th></tr>"
-            f"{body}</table></div>")
+            "<th>Asked a question</th><th>Booked</th><th>Email only</th><th>Asked to be remembered</th>"
+            "<th>Came back</th><th>Booked rate</th></tr>"
+            f"{body}</table><p class=s>Came back: people who returned by their code or phone, so you know who is still "
+            "thinking it over. Hello60 never contacts them; they choose to return.</p></div>")
 
 
 def _poster_form() -> str:
@@ -181,8 +190,12 @@ def host_home(hello60_host: str | None = Cookie(default=None), status: str | Non
            "<a href=/host/quality>Quality: Future AGI checks</a> · <a href=/host/ops>Ops</a> · "
            "<a href=/host/followups>Follow-ups</a> · <a href=/host/audit>Audit log</a> · "
            "<a href=/host/leads.csv>Download leads (CSV)</a></p>")
+    from . import fi_evals
     from .host_live import event_form
-    top = nav + _funnel_html() + event_form() + _poster_form()
+    alarm = ("<p class=w><b>Checked wording only:</b> Future AGI's checks failed the model's wording too often, so "
+             "Hello60 switched to checked text on its own. <a href=/host/quality>See why and clear it</a>.</p>"
+             if fi_evals.checked_only() else "")
+    top = alarm + nav + _funnel_html() + event_form() + _poster_form()
     if not briefs:
         return _page("Briefs", top + "<p>No briefs yet. They appear when someone books or leaves an email.</p>")
     ranked = []

@@ -480,6 +480,14 @@ FORGET_SLOTS = [
     ("spend", re.compile(r"\b(spend\w*|expenses?|kharch\w*|budget)\b", re.IGNORECASE)),
     ("age", re.compile(r"\b(age|how old|umar)\b(?! (i'?d|to|when|work))", re.IGNORECASE)),
     ("equity", re.compile(r"\b(shares?|equity|stocks?)\b", re.IGNORECASE)),
+    # plan details kept with the same consent (memory v2)
+    ("dependants", re.compile(r"\b(kids?|children|child|daughters?|sons?|family|dependants?)\b", re.IGNORECASE)),
+    ("city", re.compile(r"\b(city|where i live|location)\b", re.IGNORECASE)),
+    ("goals", re.compile(r"\b(goals?)\b", re.IGNORECASE)),
+    ("pledge", re.compile(r"\b(promise|pledge|step[- ]?up)\b", re.IGNORECASE)),
+    ("risk", re.compile(r"\b(risk( profile)?)\b", re.IGNORECASE)),
+    ("holdings", re.compile(r"\b(holdings|what i own|my funds|my investments|portfolio)\b", re.IGNORECASE)),
+    ("topics", re.compile(r"\b(topics|my questions|what i asked)\b", re.IGNORECASE)),
 ]
 
 
@@ -491,6 +499,10 @@ def read_forget(raw: str | None) -> tuple[bool, list[str]] | None:
         return None
     what = m.group("what") or m.group("what2") or m.group("what3") or m.group("what4") or ""
     fields = [f for f, rx in FORGET_SLOTS if rx.search(what)]
+    if "pledge" in fields and "save" in fields:          # "forget my saving promise" is the promise, not the saving
+        fields.remove("save")
+    if "holdings" in fields and "save" in fields and re.search(r"\binvestments\b", what, re.IGNORECASE):
+        fields.remove("save")
     if "stop" in fields and "age" in fields and not re.search(r"\bmy age\b", what, re.IGNORECASE):
         fields.remove("age")
     if fields:

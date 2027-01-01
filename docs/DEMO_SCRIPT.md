@@ -4,6 +4,26 @@ Pankaj's running order (Dec 31). Memory is the main point. Record on a real phon
 the live link. Every line in "On screen" below was checked on the live app on Dec 31 with this made-up person:
 29, spends about 60k a month, saves 25k, 5 lakh saved, wants work optional at 50, about half in shares.
 
+## For 0.15.0 (angels): a proposed order, to check on the live app after the merge
+
+Not yet checked on the live app: the lines below are from the tests on branch angels. Pankaj to confirm the order.
+
+| Time | On screen | What we say |
+|---|---|---|
+| 0:00 | Neha ends her talk; the QR on the screen | Wealth professionals win clients at talks and lose them in the follow-up. Hello60 is the follow-up. |
+| 0:15 | Five answers, the read-back, the Sixty card | Five answers the way people talk, read back first. Every number comes from tested calculators, not the model. |
+| 0:40 | "Which fund gives 15% guaranteed?" Saved for Neha | No product, no promise. That question goes to Neha. |
+| 0:50 | Tap Remember me (code card). Type "My daughter is 5": "Noted: 1 child, the youngest aged 5." | Only what they confirm, and only after a tap. Facts said in passing are kept too. |
+| 1:05 | Menu, Start over on the same phone: "Is that you? I'll show nothing until you say yes." Tap Yes, it's me: the read-back from Omega Memory | A new conversation, and it knows them. On a shared phone it asks first. |
+| 1:20 | "We spend 70k now": read back "₹70,000 a month (was ₹60,000 a month)". That's right | A changed fact supersedes the old one in Omega, and the old one is kept for what changed. |
+| 1:35 | "What's my blood group?": "I don't know. You haven't told me..." | It never guesses. |
+| 1:45 | Tap What I keep: each fact with its day, the old spend, the history with "checked". Type "Forget my daughter's details", Yes: the panel shows Forgot, checked | Forgetting is asked first, erases every revision and is checked. You can download what it keeps. |
+| 2:05 | Neha's dashboard: Came back 1 in the funnel; the brief opens "Since their last visit: Home spend up ₹10,000 a month since 1 Jan" | For Neha, memory is the reason to call: who came back, and what changed. |
+| 2:25 | The robustness harness table: Hello60 210 of 210, memory off 70, two cheating agents 19 and 30; then the Future AGI trace | Ten attendees, six chats each, against cheaters. And Future AGI checks the wording live. |
+| 2:50 | The code card | It brings prospects back, remembers them, and forgets when they ask. |
+
+## For 0.14.4 (as recorded order, checked on the live app on Dec 31)
+
 | Time | On screen | What we say |
 |---|---|---|
 | 0:00 | Neha ends her talk; the QR on the screen | After a money talk, people have their own questions, and the follow-up feels like a sales call. |
