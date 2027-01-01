@@ -4,6 +4,8 @@
 Future AGI Hacks. Problem statement 01 (Real business problems); track: Best agent that remembers (Omega Memory). Team BilotaAI.
 Built for the hackathon from Dec 27, 2026 (first commit); Omega Memory 1.15.3, Future AGI tracing and evals. [MIT](LICENSE).
 
+**Try it live:** https://tabbycat-production-daab37b3.up.railway.app (a made-up host, Neha Sharma; open it on a phone).
+
 ## The problem
 Mutual fund distributors, bank RMs, advisers and wealth firms win clients at talks and seminars, then lose them in
 the follow-up. Days later they call a cold list, the call feels like a sales pitch, and people keep what they have.
