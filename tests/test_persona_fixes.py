@@ -150,7 +150,6 @@ def test_pankaj_2_forget_during_the_five_questions(fake):
 
 # ---------------------------------------------------------------- 3. what do you remember
 
-@pytest.mark.xfail(strict=True, reason="waits for Pankaj's recall_sentence.patch, not applied yet")
 def test_pankaj_3_what_do_you_remember_names_children_and_city(fake):
     ch = answered()
     ch.tap("coach_no")

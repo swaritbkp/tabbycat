@@ -628,18 +628,20 @@ def on_what_remembered(t: Turn) -> None:
         t.say("memory.recall.none")
         return
     try:
-        facts = memory.facts(pid)
+        prof = memory.profile(pid)
     except memory.MemoryDown:
         t.say("memory.down")
         return
-    if not facts:
+    facts, extras = prof["facts"], prof["extras"]
+    if not facts and not extras:
         t.say("memory.recall.empty")
         return
     words = {"age": "your age, {v}", "spend": "your home spends {v}", "save": "you save {v}",
              "saved": "your savings so far, {v}", "stop": "you'd like work to be optional from {v}",
              "equity": "in shares or equity funds: {v}"}
     lines = [words[k].format(v=_value_words(k, facts[k])) for k in memory.SLOTS if k in facts]
-    t.tool_say("Here's what I remember: " + "; ".join(lines) + ". Nothing else: no name, email or phone.",
+    lines += [f"{memory.SLOT_WORDS[k]}: {_extra_words(k, extras[k])}" for k in memory.EXTRAS if k in extras]
+    t.tool_say("Here's what I remember: " + "; ".join(lines) + ". That's everything: no name, email or phone.",
                label="From Omega Memory", tone="yours", sources=["memory"])
     show_memory_panel(t, quiet=True)
 

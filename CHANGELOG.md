@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2 (Jan 1, 2027): Pankaj's fix 3
+- "What do you remember about me?" names everything kept, children and city included, and ends "That's everything"
+  (Pankaj's patch).
+
 ## 0.15.1 (Jan 1, 2027): Pankaj's persona test (60 Hinglish questions on live)
 - Pay, or a budget for one event ("beti ki shaadi ka budget 25 nahi, 35 lakh rakho"), never changes spend, save or
   savings, whatever the model picked; pay after the money check is said back with a question about saving.
