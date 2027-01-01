@@ -9,6 +9,8 @@
   longer tell everyone memory is down.
 - The shares question reads whole words ("kitna" no longer means "Most of it"), and none, zero, nothing, no MF yet
   and kuch nahi are answers.
+- `python -m hello60.clear_event <event>` clears test people's memory: a dry run first, only people seen under that
+  event alone, counts only.
 
 ## 0.15.0 (Jan 1, 2027): angels, a client acquisition agent with memory that grows (freeze lifted by Swarit and Pankaj)
 - Memory service v2 on Omega Memory: revisions that supersede (bitemporal envelope, provenance header, per-answer

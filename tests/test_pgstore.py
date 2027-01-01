@@ -59,3 +59,13 @@ def test_only_contacts_holds_email_columns():
         rows = c.execute("select table_name from information_schema.columns "
                          "where column_name in ('email','name') and table_schema = 'public'").fetchall()
     assert {r[0] for r in rows} == {"contacts"}
+
+
+def test_memory_people_lists_each_chat_with_its_event_and_memory_id():
+    r = _repo()
+    s = r.create_session("heldout-pg-test")
+    s.memory["pid"] = "p_test_only"
+    r.save(s)
+    rows = {(ev, pid) for sid, ev, pid in r.memory_people() if sid == s.session_id}
+    assert rows == {("heldout-pg-test", "p_test_only")}
+    r.delete_person(s.session_id)
