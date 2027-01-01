@@ -6,7 +6,12 @@ the live link. Every line in "On screen" below was checked on the live app on De
 
 ## For 0.15.0 (angels): a proposed order, to check on the live app after the merge
 
-Not yet checked on the live app: the lines below are from the tests on branch angels. Pankaj to confirm the order.
+Checked on live 0.15.2 on Jan 2, 2027, from 0:00 to 1:45, with the made-up person above (then Delete my answers):
+every line matched. Two small differences: at 0:50 the reply is "Noted: 1 child, the youngest aged 5. I'll use it for
+your cover and goal numbers.", and the forget at 1:45 asks "Forget your family details (1 child, youngest aged 5)?".
+After That's right at 1:20 a "Since last time" line names the new spend and the new age range. Not checked here:
+2:05 (Neha's dashboard needs the host sign-in) and 2:25 (the harness table and trace are recorded from the repo and
+Future AGI). Pankaj to confirm the order.
 
 | Time | On screen | What we say |
 |---|---|---|
