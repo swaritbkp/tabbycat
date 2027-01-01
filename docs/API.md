@@ -15,7 +15,7 @@ confirmed) · 413 body too large · 422 invalid input · 429 rate limit (with `R
 | GET /ready | - | ready, checks (config, storage), degraded parts, store, knowledge_version | 503 if config or storage fails; a missing model key or tracing shows as degraded, not down |
 | GET /disclosures | - | profile, host, label, disclaimer lines, consent text, check name, list labels | Shown on every screen |
 | GET /explain/{calc_id} | - | plain-words text for "explain this number" | SIXTY_A, SIXTY_B, FREEDOM, GAP, IDLE, COVER, SPEND_AT_STOP, SAVINGS_ALONE |
-| GET /slots | - | slot_minutes, nearest free slots (IST, ISO) | From config/host_availability.yaml; 2-hour lead, 48-hour horizon |
+| GET /slots | - | slot_minutes, nearest free slots (IST, ISO) | From config/host_availability.yaml; 2-hour lead, 120-hour horizon |
 
 ## The agent (what the phone uses)
 | Method and path | Body | Returns | Notes |

@@ -18,6 +18,7 @@
   checked, not "queued"; a queued forget that finishes clears this chat's copy too; the phone is remembered only when
   they say it is their own; the offer names everything kept; only their own children count, each age is one child,
   and grown children are asked about; a plain "I'm 61" after someone's code asks "are you the same person?".
+- Booking slots look 120 hours ahead, not 48, so a full set of six is offered at any time of the week (Pankaj).
 - MIT licence.
 
 ## Dec 31, 2026: ready for the video (docs and proof; the only code change is one error message saying six answers)
