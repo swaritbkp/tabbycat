@@ -2,7 +2,7 @@
 timezone: "+05:30"
 slot_minutes: 20
 min_lead_hours: 2
-horizon_hours: 48
+horizon_hours: 120
 max_offered: 6
 weekly:            # day: [[start, end], ...] in 24-hour HH:MM
   mon: [["10:00", "13:00"], ["14:00", "19:00"]]
