@@ -1,7 +1,7 @@
 """Remembering a person between chats, through the memory service (memory-service/, Omega Memory).
 
 Only the six answers a person confirmed on the read-back card, plus a few structured plan details (dependants, city,
-goals, the pledge, a risk band, holdings by category, topics asked), and only when they tap Remember me or ask for it.
+goals, the pledge, a risk band, kinds of investments held (no amounts), topics asked), and only when they tap Remember me or ask for it.
 Never a name, email or phone, and never free text. The Python calculators still do all the maths: memory only
 refills answers, and the person confirms them again before anything is worked out.
 

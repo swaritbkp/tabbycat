@@ -293,3 +293,86 @@ def test_e_no_fact_text_recommends():
         for rid in f["rules"]:
             t = settings.rules()[rid]["text"].lower()
             assert not any(w in t for w in ("you should", "we recommend", "best option", "buy ", "sell "))
+
+
+# ---------------------------------------------------------------- everyday sentences that are not a child or a goal
+
+@pytest.mark.parametrize("said", [
+    "Home loan bacha hai 10 saal ka", "EMI bacha hai sirf 3 saal ka", "Loan 15 saal ka bacha hai, prepay karun?",
+    "Meri beti ki dost 9 saal ki hai", "Padosi ki beti 5 saal ki hai"])
+def test_a_loan_or_someone_elses_child_is_not_their_child(said):
+    assert life._hindi_ages(said) == []
+
+
+@pytest.mark.parametrize("said, ages", [
+    ("Beti 5 saal ki hai", [5]), ("mera bacha 4 saal ka hai", [4]), ("Ek bacha 6 saal ka hai", [6]),
+    ("Beti ka naam Aarohi hai, aur wo 5 saal ki hai.", [5])])
+def test_their_own_child_is_still_read(said, ages):
+    assert life._hindi_ages(said) == ages
+
+
+@pytest.mark.parametrize("said", ["Wife not pregnant yet, planning baby", "Meri wife pregnant nahi hai",
+                                  "Agar wife pregnant ho jaye to?"])
+def test_not_pregnant_yet_is_not_a_baby_on_the_way(said):
+    assert not life.expecting(said)
+
+
+@pytest.mark.parametrize("said", [
+    "15 lakh ka gold ghar mein hai. Isko kuch karna chahiye?", "Ghar mein 5 lakh cash hai", "I sold my car for 5 lakh",
+    "My house is worth 90 lakh", "College ki fees 2 lakh de di last year", "meri behen ki shaadi mein 10 lakh kharch hue",
+    "ghar ka kharcha 60k hai", "car ki service 20k lagti hai", "school fees 2 lakh saal ki hai",
+    "Flat lena hai Zirakpur mein, 90 lakh ka. Buy vs rent \u2013 numbers se batao"])
+def test_something_owned_or_already_paid_is_not_a_goal(said):
+    assert life.goal_said(said) is None
+
+
+@pytest.mark.parametrize("said, kind", [
+    ("Beti ki shaadi 4-5 saal mein, approx 25 lakh budget. Kahan rakhun paisa?", "wedding"),
+    ("Ek baat \u2013 beti ki shaadi ka budget 25 nahi, 35 lakh rakho.", "wedding"),
+    ("Ghar ki down payment ke liye 20 lakh chahiye 3 saal mein", "home"),
+    ("I want to buy a car for 10 lakh in 2 years", "car")])
+def test_a_real_goal_is_still_read(said, kind):
+    assert life.goal_said(said)["kind"] == kind
+
+
+def test_years_in_a_job_are_not_an_age():
+    assert "age" not in life.first_facts("I'm 25 years into my job, want to retire at 60")
+    assert life.first_facts("I'm 35, want to retire at 60")["age"] == 35
+
+
+def test_next_year_is_one_year():
+    assert life.goal_said("Next year Europe trip ka plan hai, 2.5L. Kaise save karun?")["years"] == 1
+
+
+@pytest.mark.parametrize("said", ["AIF ke baare mein suna hai, Cat 3 long-short. Is it for someone like me?",
+                                  "29 pe retirement ka sochna jaldi nahi hai? Seriously kitna save karun?"])
+def test_a_new_question_leaves_the_goal_and_saves_nothing(fake, said):
+    ch = answered()
+    ch.tap("coach_no")
+    ch("I want to buy a car for 10 lakh")
+    assert ch.last["stage"] == "goal_years"
+    ch(said)
+    assert ch.last["stage"] != "goal_years" and ch.card("goal") is None
+
+
+@pytest.mark.parametrize("said", ["3", "in 3 years", "mujhe ye 3 saal mein chahiye hoga", "three years"])
+def test_plain_years_still_finish_the_goal(fake, said):
+    ch = answered()
+    ch.tap("coach_no")
+    ch("I want to buy a car for 10 lakh")
+    ch(said)
+    assert ch.card("goal")["years"] == 3
+
+
+# ---------------------------------------------------------------- what is kept of holdings: kinds only
+
+def test_holdings_are_kept_as_kinds_only_never_amounts():
+    from hello60.agent import loop
+    from hello60.store import Session
+    s = Session(session_id="t-holdings", event_id="test")
+    s.deep = {"holdings": [{"asset": "equity_funds", "value": 400000}, {"asset": "equity_funds", "value": 1},
+                           {"asset": "fd", "value": 250000}]}
+    out = loop.extras_from(s)
+    assert out["holdings"] == ["equity_funds", "fd"]
+    assert "400000" not in str(out) and "250000" not in str(out)
+    assert loop._extra_words("holdings", out["holdings"]) == "equity funds and fd"

@@ -1,7 +1,7 @@
 # Hello60 memory service (Omega Memory)
 
 Remembers the six answers a person confirmed (age, spend, saving, savings so far, stop age, shares) and the plan
-details they add (family, city, goals, a saving promise, risk band, holdings by category, topics asked), only after
+details they add (family, city, goals, a saving promise, risk band, kinds of investments held (no amounts), topics asked), only after
 they say yes, so a new chat can start from them. Omega Memory (`@future-agi/omega-memory`, pinned to 1.15.3) is the store of
 record. Only the Python app calls this service, with a shared token. The Python calculators still do all the maths.
 

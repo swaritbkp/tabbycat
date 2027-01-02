@@ -11,6 +11,10 @@
   is the new monthly saving, read back for a yes.
 - Age, spend, saving, savings and stop age in the first message ("35M, FIRE by 45, expenses 80k/month", "12 saal job
   bachi hai") are said back and not asked again; pay is never used; the question is answered after the Sixty.
+- Pankaj's patch (Jan 2): a loan term ("loan bacha hai 10 saal ka"), a friend's child, "not pregnant yet", and
+  things owned, sold or paid for are no longer read as a child, a baby or a goal; a new question while a goal's
+  amount or years is asked leaves the goal and saves nothing; "next year" is one year.
+- Memory keeps only the kinds of investments held, never amounts, as the offer says (memory service too).
 - Short general facts, with sources, for credit card dues (RBI), paying off a loan or investing (RBI pre-payment
   rules), PMS and AIF minimums (SEBI) and market falls. No recommendations; what suits them stays with the host.
 

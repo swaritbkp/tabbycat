@@ -121,7 +121,13 @@ def family(raw: str | None) -> dict | None:
 
 
 # Hinglish with no "meri": "Beti 5 saal ki hai", "Beti ka naam Aarohi hai, aur wo 5 saal ki hai" (Pankaj, Jan 1).
-_HI_KID = r"(?:beti|beta|bitiya|bitiyaa|bachcha|bachchi|bacha|bachi|bete|betiyan)"
+# "bacha" alone also means "left" ("loan bacha hai 10 saal ka"), so it counts only after "mera", "ek" and the like.
+_HI_KID = (r"(?:beti|beta|bitiya|bitiyaa|bachcha|bachchi|bete|betiyan|"
+           r"(?:(?<=mera )|(?<=meri )|(?<=mere )|(?<=hamara )|(?<=hamari )|(?<=ek ))(?:bacha|bachi))")
+# "beti ki dost 9 saal ki hai" is the friend's age.
+_KIDS_OTHER = re.compile(r"\bk[aie]\s+(?:dost|friend|saheli|teacher|classmate|cousin|tutor|boyfriend|girlfriend|sasural)",
+                         re.IGNORECASE)
+_LOAN_TERM = re.compile(r"\b(?:loan|emi|policy|fd|rd|tenure)\b", re.IGNORECASE)
 _HI_AGE = re.compile(rf"\b{_HI_KID}\b[^.?!\d]{{0,40}}?(?P<ages>\d{{1,2}})\s*(?:saal|sal|years?|yrs?)\s*(?:k[aie]|old)\b",
                      re.IGNORECASE)
 # Someone else's child: "dost ki beti", "bhaiya ka beta", "my friend's son".
@@ -132,7 +138,8 @@ _OTHERS = re.compile(r"\b(?:dost|friend|bhai|bhaiya|behen|behan|didi|colleague|p
 def _hindi_ages(t: str) -> list[int]:
     out = []
     for m in _HI_AGE.finditer(t):
-        if _OTHERS.search(t[max(0, m.start() - 30):m.start()]):
+        if _OTHERS.search(t[max(0, m.start() - 30):m.start()]) or _KIDS_OTHER.search(m.group(0)) \
+                or _LOAN_TERM.search(m.group(0)):
             continue
         out.append(int(m.group("ages")))
     return out
@@ -145,10 +152,14 @@ _EXPECTING = re.compile(r"\b(?:pregnant|expecting\s+(?:a\s+|our\s+|my\s+)?(?:bab
 _OTHERS_EXPECTING = re.compile(r"\b(?:behen|behan|didi|sister|bhabhi|friend|dost|colleague|cousin|padosi|neighbou?r)\w*"
                                r"\b[^.?!]{0,25}\b(?:pregnant|expecting|baby)", re.IGNORECASE)
 
+_NOT_YET = re.compile(r"\b(?:not|isn'?t|aren'?t|nahi|nahin|never)\b[^.?!]{0,15}\b(?:pregnant|expecting)|"
+                      r"\b(?:pregnant|expecting)\s+(?:nahi|nahin)\b|\b(?:if|agar|jab|when)\b[^.?!]{0,25}\bpregnant",
+                      re.IGNORECASE)
+
 
 def expecting(raw: str | None) -> bool:
     t = str(raw or "")
-    return bool(_EXPECTING.search(t)) and not _OTHERS_EXPECTING.search(t)
+    return bool(_EXPECTING.search(t)) and not _OTHERS_EXPECTING.search(t) and not _NOT_YET.search(t)
 
 
 # A goal said in passing: "Beti ki shaadi 4-5 saal mein, approx 25 lakh budget" (kind, amount and years).
@@ -160,12 +171,34 @@ GOAL_WORDS = [("wedding", re.compile(r"\b(shaadi|shadi|wedding|marriage|vivah)\b
               ("travel", re.compile(r"\b(trip|travel|vacation|holiday|foreign tour)\b", re.IGNORECASE))]
 _GOAL_YEARS = re.compile(r"(?<![\d.])(?P<a>\d{1,2})(?:\s*(?:-|to|se|–)\s*(?P<b>\d{1,2}))?\s*(?:saal|sal|years?|yrs?)\b"
                          r"(?!\s*(?:k[aie]\b|old))", re.IGNORECASE)
+_NEXT_YEAR = re.compile(r"\b(next year|agle saal|agle sal)\b", re.IGNORECASE)
 _NOT_GOAL = re.compile(r"\b(loan|emi)\b", re.IGNORECASE)
+# Something they own, sold or already paid for is not a goal: "15 lakh ka gold ghar mein hai", "I sold my car for 5 lakh".
+_OWNED = re.compile(r"\b(sold|worth|valued?|paid|spent|bought|own|owned|gold|sona|jewell?ery|cash|rent|kiraya|insurance|"
+                    r"bech\w*|khar[ie]+d[aie]? th?[aie]|kharida|khareeda|hu[eai]|ho gay[aie]|ho chuk\w*|di thi|diya tha|"
+                    r"de di|de diya|last year|pichh?le saal|"
+                    # running costs, not goals: "ghar ka kharcha 60k hai", "car ki service 20k"
+                    r"ghar k[aie] kharch\w*|(?:home|house|household) expenses?|school fees?|service|repairs?|maintenance|"
+                    r"monthly|mahin[ae]|(?:per|a|har) month)\b", re.IGNORECASE)
+_BUY_VS_RENT = re.compile(r"\bbuy\b[^.?!]{0,12}\brent\b|\brent\b[^.?!]{0,12}\bbuy\b", re.IGNORECASE)
+
+
+def leaves_goal(raw: str | None, stage: str) -> bool:
+    """While a goal's amount or years is being asked, is this message about something else? "AIF, Cat 3 long-short?"
+    is not 3 years, and "29 pe retirement ka sochna" is not 29. A short reply or plain years is still the answer."""
+    t = str(raw or "").strip()
+    if len(t.split()) <= 4 and "?" not in t:
+        return False
+    if stage == "goal_years":
+        return not (_GOAL_YEARS.search(t) or _NEXT_YEAR.search(t)) or "?" in t
+    return "?" in t or not re.search(r"\d", t)
 
 
 def goal_kind(raw: str | None) -> str | None:
     t = str(raw or "")
     kinds = [k for k, rx in GOAL_WORDS if rx.search(t)]
+    if kinds == ["home"] and not re.search(r"\bdown[\s-]*payment\b", t, re.IGNORECASE):
+        return None                  # the planner's home goal is a down payment: a flat's full price is not one
     return kinds[0] if len(kinds) == 1 else None
 
 
@@ -174,13 +207,15 @@ def goal_said(raw: str | None) -> dict | None:
     Each part is read by rules; a loan or an EMI is never a goal. Years or an amount left out are None."""
     t = str(raw or "")
     kind = goal_kind(t)
-    if kind is None or _NOT_GOAL.search(t):
+    if kind is None or _NOT_GOAL.search(t) or (_OWNED.search(_BUY_VS_RENT.sub(" ", t))):
         return None
     y = _GOAL_YEARS.search(t)
     years = rng = None
     if y:
         a, b = int(y.group("a")), int(y.group("b")) if y.group("b") else None
         years, rng = (min(a, b), (min(a, b), max(a, b))) if b and b != a else (a, None)
+    elif _NEXT_YEAR.search(t):
+        years = 1
     rest = t[:y.start()] + " " + t[y.end():] if y else t
     found = re.findall(r"(?<![\w.])\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|l|crores?|cr|k|thousand|hazaa?r)\b", rest, re.IGNORECASE)
     fixed = re.search(r"\b(nahi|nahin|not|instead|badal\w*|change\w*|rather)\b", rest, re.IGNORECASE)
@@ -198,7 +233,7 @@ _FIRST = {
             re.compile(r"\b(?:my|meri)\s+age\s*(?:is|hai|:)?\s*(\d{2})\b|\bage\s*(?:is|:)\s*(\d{2})\b", re.IGNORECASE),
             re.compile(r"(?<![\w.])(\d{2})\s*(?:M|F)\b"),
             re.compile(r"\b(\d{2})\s*(?:years?|yrs?|saal)\s*(?:old|k[aie]\s+h(?:oo|u)n?)\b", re.IGNORECASE),
-            re.compile(r"\bi'?\s*a?m\s+(\d{2})\b(?!\s*(?:k|lakh|l|%|years? of))", re.IGNORECASE)],
+            re.compile(r"\bi'?\s*a?m\s+(\d{2})\b(?!\s*(?:k|lakh|l|%|years?\s+(?:of|into|in|from|away)))", re.IGNORECASE)],
     "stop": [re.compile(r"\b(?:fire|retire\w*|retirement|financial freedom|stop work\w*|kaam chhod\w*)\b[^.?!\d]{0,20}?"
                         r"\b(?:by|at|pe|par|tak|before|till)\s*(?:age\s*)?(\d{2})\b", re.IGNORECASE),
              re.compile(r"\b(\d{2})\s*(?:pe|par|tak|by|mein|me)\s*(?:retire|fire)\b", re.IGNORECASE)],

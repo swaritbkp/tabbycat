@@ -753,7 +753,7 @@ def _extra_words(k: str, v) -> str:
     if k == "risk":
         return str(v.get("name", "")).replace("_", " ")
     if k == "holdings":
-        return _and([f"{h['category'].replace('_', ' ')} {render.money(h['amount'], 'memory').shown}" for h in v])
+        return _and([str(h).replace("_", " ") for h in v])
     if k == "topics":
         return _and([str(x).replace("_", " ") for x in v])
     return ""
@@ -1396,13 +1396,11 @@ def extras_from(s: Session) -> dict:
     risk = (s.deep.get("risk") or {}).get("profile")
     if risk and _TOPIC_ID.match(str(risk)):
         out["risk"] = {"name": str(risk)}
-    sums: dict[str, int] = {}
-    for h in s.deep.get("holdings") or []:
-        cat = str(h.get("asset") or "other")
-        if _TOPIC_ID.match(cat) and h.get("value"):
-            sums[cat] = sums.get(cat, 0) + round(float(h["value"]))
-    if sums:
-        out["holdings"] = [{"category": k, "amount": v} for k, v in sorted(sums.items())][:12]
+    # The kinds of investments only, never amounts: the offer says "types only, no amounts" (Pankaj, Jan 2).
+    kinds = sorted({str(h.get("asset") or "other") for h in s.deep.get("holdings") or []
+                    if _TOPIC_ID.match(str(h.get("asset") or "other"))})
+    if kinds:
+        out["holdings"] = kinds[:12]
     topics = list(dict.fromkeys(q["topic"] for q in s.questions if q.get("topic") and _TOPIC_ID.match(str(q["topic"]))))
     if topics:
         out["topics"] = topics[-12:]
@@ -1983,7 +1981,7 @@ def on_goal_amt(t: Turn, raw: str) -> None:
 
 
 def on_goal_years(t: Turn, raw: str) -> None:
-    y = nlu.read_years(raw)
+    y = 1 if life._NEXT_YEAR.search(raw or "") else nlu.read_years(raw)
     if y is None or not 1 <= y <= calc.GOAL_MAX_YEARS:
         return t.say("goal.years.hint", eg=num(8, "example"))
     d = t.s.plans.pop("goal_draft")
@@ -2242,6 +2240,10 @@ def _corrected(t: Turn, field: str, shown: Val) -> bool:
 # ---------------------------------------------------------------- dispatch
 
 def handle(t: Turn, inp: TurnIn) -> None:
+    if t.s.stage in ("goal_amt", "goal_years") and inp.text and not inp.action \
+            and life.leaves_goal(inp.text, t.s.stage):
+        t.s.plans.pop("goal_draft", None)           # they moved on: nothing is saved, and this gets its own answer
+        state.move(t.s, "free")
     s, a, raw = t.s, inp.action, (inp.text or "").strip()
     if a == "say":
         raw, a = (inp.value or "").strip(), None

@@ -14,7 +14,7 @@ const EXTRAS = {
   goals: [{ kind: "child_education", cost: 2500000, years: 14 }],
   pledge: { pct: 0.1, month: "Apr" },
   risk: { name: "balanced" },
-  holdings: [{ category: "equity_funds", amount: 400000 }],
+  holdings: ["equity_funds"],
   topics: ["term_cover", "sip_step_up"],
 } as const;
 
@@ -32,7 +32,8 @@ test("extras are structured only: numbers, short ids and choices; anything else 
     { name: "Asha" }, { city: { tier: "metro", name: "asha@example.com" } }, { city: { tier: "village" } },
     { goals: [{ kind: "a house", cost: 1, years: 1 }] }, { goals: [{ kind: "home", cost: 1, years: 1, note: "x" }] },
     { topics: ["call me on 98765"] }, { pledge: { pct: 0.9, month: "Apr" } }, { dependants: { count: 3, phone: 1 } },
-    { holdings: Array.from({ length: 13 }, () => ({ category: "equity_funds", amount: 1 })) },
+    { holdings: Array.from({ length: 13 }, (_, i) => `kind_${i}`) },
+    { holdings: [{ category: "equity_funds", amount: 400000 }] },
   ]) assert.throws(() => parseExtras(bad), BadInput, JSON.stringify(bad));
 });
 

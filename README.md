@@ -14,7 +14,7 @@ People move only for genuine value, and a prospect who is still thinking it over
 Hello60 is the follow-up that works. Attendees scan a QR, see their own numbers in 90 seconds, ask their own
 questions, and book a call. The host gets a brief before the meeting. With Remember me, a prospect who returns a
 week later picks up where they left off, and the host's brief opens on what changed since last time, which is the
-reason to call. Every other real-business entry automates back-office work; this one fills the pipeline.
+reason to call. It works on filling the pipeline, not on back-office work.
 
 ## For judges: try these, then check us
 | Try this on the live app or locally | What you should see | Proof in the repo |
@@ -61,7 +61,7 @@ The 90 held-out questions: 83 on the first live run, 90 after the fixes (see [ev
 | Store write gate, `expiresAt` | Codes and phone tokens expire; nothing is kept that nobody can reach (hourly sweep) |
 
 What is kept, only after a tap on Remember me: the six confirmed answers, and the plan details they add (family size
-and youngest's age, city, goals, a saving promise, risk band, holdings by category, topics asked). Every value is a
+and youngest's age, city, goals, a saving promise, risk band, kinds of investments held (no amounts), topics asked). Every value is a
 number, a short id or a choice; free text, names, emails and phones are refused by the memory service itself. The
 return code and the phone token are stored only as hashes. The phone is remembered only when they say it is their own,
 and the token rides in an HttpOnly, SameSite=Strict cookie the page can't read.
@@ -195,7 +195,7 @@ Where to get the Future AGI keys: [docs/FUTURE_AGI_SETUP.md](docs/FUTURE_AGI_SET
 
 ## Tests and evals
 ```bash
-make test        # 762 tests, incl. a second implementation of every method, a load test and failure tests
+make test        # 797 tests, incl. a second implementation of every method, a load test and failure tests
 make evals       # 80 single-turn cases and 52 whole conversations (incl. red team); exits 1 on any miss
 make check       # lint, config check, docs check
 make ci          # everything CI runs, before you push
@@ -249,7 +249,7 @@ back to the person before it is used, so a misread (one case tried "say 10 crore
 
 **Evals on the live model (Dec 28):** 52 of 52 whole conversations and 80 of 80 single-turn cases
 ([fix log](docs/FIX_LOG.md)). **Speed:** 500 people at once on Postgres, no errors, p50 11 ms, p95 114 ms without
-the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 762 tests.
+the model ([speed targets](docs/SLO.md)). **Code:** strict types on the core modules, 89% test coverage, 797 tests.
 
 ## By the numbers
 60 endpoints, 57 rules, 25 knowledge points, 18 coach questions, 3 host profiles, 17 demo personas (9 of them edge cases).

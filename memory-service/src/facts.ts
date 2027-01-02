@@ -1,7 +1,7 @@
 /**
  * The only things Hello60 may remember: the six answers a person confirmed on the read-back card, and (v2, same
  * consent) a few structured extras the chat worked out with them: dependants, city, goals, the pledge, a risk band,
- * holdings by category and the topics they asked about. Every value is a number, a short id or a choice.
+ * the kinds of investments held (no amounts) and the topics they asked about. Every value is a number, a short id or a choice.
  * Anything else (a name, an email, a phone, any free text) is refused here, before it can reach the store.
  */
 export const SLOTS = ["age", "spend", "save", "saved", "stop", "equity"] as const;
@@ -125,15 +125,16 @@ export function parseExtras(input: unknown): Extras {
       out.topics = [...new Set(list(raw, 12, "topics").map((t) => id(t, "a topic")))];
       continue;
     }
-    if (k === "goals" || k === "holdings") {
-      out[k] = list(raw, k === "goals" ? 3 : 12, k).map((g) => {
+    if (k === "holdings") {
+      // The kinds of investments only, never amounts: the offer promises "types only, no amounts".
+      out.holdings = [...new Set(list(raw, 12, "holdings").map((h) => id(h, "a holding's kind")))];
+      continue;
+    }
+    if (k === "goals") {
+      out[k] = list(raw, 3, k).map((g) => {
         if (!plain(g)) throw new BadInput(`each of ${k} must be an object`);
-        if (k === "goals") {
-          only(g, ["kind", "cost", "years"], "a goal");
-          return { kind: id(g.kind, "a goal's kind"), cost: int(g.cost, 1, MAX_RUPEES, "a goal's cost"), years: int(g.years, 1, 40, "a goal's years") };
-        }
-        only(g, ["category", "amount"], "a holding");
-        return { category: id(g.category, "a holding's category"), amount: int(g.amount, 0, MAX_RUPEES, "a holding's amount") };
+        only(g, ["kind", "cost", "years"], "a goal");
+        return { kind: id(g.kind, "a goal's kind"), cost: int(g.cost, 1, MAX_RUPEES, "a goal's cost"), years: int(g.years, 1, 40, "a goal's years") };
       });
       continue;
     }
@@ -170,7 +171,7 @@ export function describeExtra(k: ExtraKey, v: unknown): string {
     case "goals": return `Goals: ${(v as { kind: string; cost: number; years: number }[]).map((g) => `${g.kind.replaceAll("_", " ")} of ${g.cost} rupees in ${g.years} years`).join("; ")}.`;
     case "pledge": return `Pledge: raise saving by ${Math.round(Number(o.pct) * 100)}% each ${o.month}.`;
     case "risk": return `Risk profile: ${String(o.name).replaceAll("_", " ")}.`;
-    case "holdings": return `Holdings: ${(v as { category: string; amount: number }[]).map((h) => `${h.category.replaceAll("_", " ")} ${h.amount} rupees`).join("; ")}.`;
+    case "holdings": return `Kinds of investments held: ${(v as string[]).map((h) => h.replaceAll("_", " ")).join(", ")}.`;
     case "topics": return `Asked about: ${(v as string[]).map((t) => t.replaceAll("_", " ")).join(", ")}.`;
   }
 }
